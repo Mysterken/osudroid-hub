@@ -1,22 +1,27 @@
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
-COPY package.json yarn.lock ./
-RUN yarn install
+RUN corepack enable
+
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN yarn run build
+RUN pnpm run build
 
-FROM node:22-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 
-COPY package.json yarn.lock ./
-RUN yarn install --production
-RUN yarn cache clean --force
+RUN corepack enable
+
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --prod --frozen-lockfile && pnpm store prune
 
 COPY --from=builder /app/build ./build
+
+USER node
 
 EXPOSE 3000
 

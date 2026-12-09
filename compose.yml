@@ -9,6 +9,6 @@ services:
     volumes:
       - .:/app
       - /app/node_modules
-    command: yarn run dev --host
+    command: pnpm run dev --host
     environment:
       - NODE_ENV=development

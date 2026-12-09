@@ -1,7 +1,7 @@
 {
 	"name": "osudroid-hub-devcontainer",
 	"image": "mcr.microsoft.com/devcontainers/typescript-node:22",
-	"postCreateCommand": "yarn install",
+	"postCreateCommand": "corepack enable && pnpm install",
 	"forwardPorts": [5173],
 	"remoteUser": "node",
 	"features": {

@@ -1,13 +1,14 @@
-FROM node:22-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 
-COPY package.json yarn.lock ./
-RUN yarn install
-RUN yarn cache clean --force
+RUN corepack enable
 
-COPY .. .
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
-EXPOSE 3000
+COPY . .
 
-CMD ["yarn", "run", "dev"]
+EXPOSE 5173
+
+CMD ["pnpm", "run", "dev", "--", "--host"]
