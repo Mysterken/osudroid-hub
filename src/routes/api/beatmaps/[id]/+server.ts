@@ -1,9 +1,9 @@
+import * as v from 'valibot';
 import type { RequestHandler } from '@sveltejs/kit';
-import { getBeatmaps, lookupBeatmap, refreshTokenIfNeeded } from '#lib/services/osuApi.ts';
+import { getBeatmaps, lookupBeatmap } from '#lib/services/osuApi.ts';
 import { NotFoundError } from '#lib/services/errors/osuApiError.ts';
 import logger from '#lib/utils/logger.ts';
-
-const MD5_REGEX = /^[a-fA-F0-9]{32}$/i;
+import { beatmapHashSchema, beatmapIdOrHashSchema } from '#lib/validation/apiSchemas.ts';
 
 const createFallbackBeatmap = (hash: string) => ({
 	id: hash,
@@ -21,36 +21,31 @@ const createFallbackBeatmap = (hash: string) => ({
 });
 
 export const GET: RequestHandler = async ({ params }) => {
-	const raw = String(params.id ?? '').trim();
-
-	if (!raw) {
-		return Response.json({ error: 'Missing beatmap identifier' }, { status: 400 });
-	}
-
-	const isHash = MD5_REGEX.test(raw);
-	const isNumericId = /^\d+$/.test(raw);
-
-	if (!isHash && !isNumericId) {
+	const parsed = v.safeParse(beatmapIdOrHashSchema, params.id ?? '');
+	if (!parsed.success) {
 		return Response.json(
-			{ error: 'Invalid beatmap identifier. Must be a numeric beatmap ID or 32-char MD5 hash.' },
+			{
+				error:
+					parsed.issues[0]?.message ??
+					'Invalid beatmap identifier. Must be a numeric beatmap ID or 32-char MD5 hash.'
+			},
 			{ status: 400 }
 		);
 	}
 
-	try {
-		await refreshTokenIfNeeded();
+	const identifier = parsed.output;
+	const isHash = v.safeParse(beatmapHashSchema, identifier).success;
 
-		// Resolve by Hash (with Fallback)
+	try {
 		if (isHash) {
-			const hash = raw.toLowerCase();
-			logger.info(`🎵 Fetching beatmap by hash: ${hash}`);
+			logger.info(`🎵 Fetching beatmap by hash: ${identifier}`);
 
 			try {
-				const beatmap = await lookupBeatmap(undefined, hash);
-				return Response.json(beatmap || createFallbackBeatmap(hash));
+				const beatmap = await lookupBeatmap(undefined, identifier);
+				return Response.json(beatmap || createFallbackBeatmap(identifier));
 			} catch (error) {
 				if (error instanceof NotFoundError) {
-					return Response.json(createFallbackBeatmap(hash));
+					return Response.json(createFallbackBeatmap(identifier));
 				}
 
 				logger.error({ error }, '❌ Failed to fetch beatmap');
@@ -58,8 +53,7 @@ export const GET: RequestHandler = async ({ params }) => {
 			}
 		}
 
-		// Resolve by Numeric ID
-		const id = parseInt(raw, 10);
+		const id = parseInt(identifier, 10);
 		logger.info(`🎵 Fetching beatmap by ID: ${id}`);
 
 		const beatmaps = await getBeatmaps([id]);

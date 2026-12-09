@@ -1,34 +1,37 @@
+import * as v from 'valibot';
 import type { RequestHandler } from './$types';
 import { fetchBeatmapScoresFromApi } from '#lib/services/osudroidApi.ts';
 import { NotFoundError, ApiError } from '#lib/services/errors/userErrors.ts';
-import { wrapCache } from '#lib/services/cache.ts';
 import logger from '#lib/utils/logger.ts';
+import { beatmapHashSchema, beatmapScoresQuerySchema } from '#lib/validation/apiSchemas.ts';
 
 export const GET: RequestHandler = async ({ params, url }) => {
-	const rawHash = String(params.hash ?? '').trim();
-	const order = (url.searchParams.get('order') ?? 'score') as 'sid' | 'date' | 'score' | 'pp';
-	const page = parseInt(url.searchParams.get('page') ?? '0', 10);
-
-	// Validate MD5-style hex
-	const md5hex = /^[a-fA-F0-9]{32}$/;
-	if (!md5hex.test(rawHash)) {
+	const parsedHash = v.safeParse(beatmapHashSchema, params.hash);
+	if (!parsedHash.success) {
 		return Response.json(
-			{ error: 'Invalid beatmap hash. Must be a 32-character hexadecimal MD5 string.' },
+			{ error: parsedHash.issues[0]?.message ?? 'Invalid beatmap hash' },
 			{ status: 400 }
 		);
 	}
 
-	// Normalize hash to lowercase for consistent caching and downstream requests
-	const hash = rawHash.toLowerCase();
+	const parsedQuery = v.safeParse(beatmapScoresQuerySchema, {
+		order: url.searchParams.get('order') ?? undefined,
+		page: url.searchParams.get('page') ?? undefined
+	});
+
+	if (!parsedQuery.success) {
+		return Response.json(
+			{ error: parsedQuery.issues[0]?.message ?? 'Invalid query parameters' },
+			{ status: 400 }
+		);
+	}
+
+	const hash = parsedHash.output;
+	const { order, page } = parsedQuery.output;
 
 	try {
-		const cacheKey = `beatmapScores:${hash}:${order}:${page}`;
-
-		const scores = await wrapCache(cacheKey, 5 * 60 * 1000, async () => {
-			logger.info(`🎵 Fetching scores for beatmap hash: ${hash}, order=${order}, page=${page}`);
-			return await fetchBeatmapScoresFromApi(hash, order, page);
-		});
-
+		logger.info(`🎵 Fetching scores for beatmap hash: ${hash}, order=${order}, page=${page}`);
+		const scores = await fetchBeatmapScoresFromApi(hash, order, page);
 		return Response.json(scores);
 	} catch (error) {
 		if (error instanceof NotFoundError) {

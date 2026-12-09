@@ -1,0 +1,104 @@
+import * as v from 'valibot';
+
+export const uidSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.regex(/^\d{1,12}$/, 'Invalid user ID. Must be a numeric ID.')
+);
+
+export const usernameSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.minLength(1, 'Username is required.'),
+	v.maxLength(64, 'Username is too long.'),
+	v.regex(/^[^/\\\r\n\0]+$/, 'Invalid username.')
+);
+
+export const countryParamSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.transform((value) => (value.toLowerCase() === 'all' ? 'all' : value.toUpperCase())),
+	v.regex(/^(all|[A-Z]{2})$/, 'Invalid country filter. Expected "all" or ISO alpha-2 code.')
+);
+
+function boundedIntStringSchema(min: number, max: number, label: string) {
+	return v.pipe(
+		v.string(),
+		v.trim(),
+		v.regex(/^\d+$/, `${label} must be a non-negative integer.`),
+		v.transform((value) => Number(value)),
+		v.integer(`${label} must be an integer.`),
+		v.minValue(min, `${label} must be at least ${min}.`),
+		v.maxValue(max, `${label} must be at most ${max}.`)
+	);
+}
+
+export const leaderboardQuerySchema = v.object({
+	type: v.optional(v.picklist(['pp', 'score']), 'pp'),
+	country: v.optional(countryParamSchema, 'all'),
+	page: v.optional(boundedIntStringSchema(1, 10_000, 'page'), '1'),
+	limit: v.optional(boundedIntStringSchema(1, 100, 'limit'), '50')
+});
+
+export const beatmapHashSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.regex(
+		/^[a-fA-F0-9]{32}$/,
+		'Invalid beatmap hash. Must be a 32-character hexadecimal MD5 string.'
+	),
+	v.transform((value) => value.toLowerCase())
+);
+
+export const beatmapScoresQuerySchema = v.object({
+	order: v.optional(v.picklist(['sid', 'date', 'score', 'pp']), 'score'),
+	page: v.optional(boundedIntStringSchema(0, 10_000, 'page'), '0')
+});
+
+export const beatmapNumericIdSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.regex(/^\d{1,12}$/, 'Invalid numeric beatmap ID.')
+);
+
+export const beatmapIdOrHashSchema = v.union(
+	[beatmapNumericIdSchema, beatmapHashSchema],
+	'Invalid beatmap identifier. Must be a numeric beatmap ID or 32-char MD5 hash.'
+);
+
+export const beatmapsetIdSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.regex(/^\d{1,10}$/, 'Invalid beatmapset ID.'),
+	v.transform((value) => Number(value)),
+	v.integer('Invalid beatmapset ID.'),
+	v.minValue(0, 'Invalid beatmapset ID.'),
+	v.maxValue(999_999_999, 'Invalid beatmapset ID.')
+);
+
+const optionalHashSchema = v.pipe(
+	v.nullish(v.string()),
+	v.transform((value) => {
+		const trimmed = value?.trim();
+		return trimmed ? trimmed : undefined;
+	}),
+	v.optional(beatmapHashSchema)
+);
+
+export const batchBeatmapLookupSchema = v.pipe(
+	v.object({
+		filename: v.optional(v.pipe(v.string(), v.maxLength(300)), ''),
+		hash: optionalHashSchema
+	}),
+	v.check(
+		(item) => Boolean(item.filename.trim() || item.hash),
+		'Each lookup must include filename or hash.'
+	)
+);
+
+export const batchBeatmapsBodySchema = v.object({
+	lookups: v.pipe(
+		v.array(batchBeatmapLookupSchema),
+		v.maxLength(100, 'Too many lookups. Maximum is 100.')
+	)
+});

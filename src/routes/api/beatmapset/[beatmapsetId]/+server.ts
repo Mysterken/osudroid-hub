@@ -1,7 +1,9 @@
+import * as v from 'valibot';
 import type { RequestHandler } from '@sveltejs/kit';
 import { getBeatmapset } from '#lib/services/osuApi.ts';
 import { NotFoundError } from '#lib/services/errors/osuApiError.ts';
 import logger from '#lib/utils/logger.ts';
+import { beatmapsetIdSchema } from '#lib/validation/apiSchemas.ts';
 
 const createFallbackBeatmapset = () => ({
 	id: 0,
@@ -14,14 +16,16 @@ const createFallbackBeatmapset = () => ({
 });
 
 export const GET: RequestHandler = async ({ params }) => {
-	const rawId = String(params.beatmapsetId ?? '').trim();
-	const beatmapsetId = parseInt(rawId, 10);
-
-	if (isNaN(beatmapsetId)) {
-		return Response.json({ error: 'Invalid beatmapset ID' }, { status: 400 });
+	const parsed = v.safeParse(beatmapsetIdSchema, params.beatmapsetId ?? '');
+	if (!parsed.success) {
+		return Response.json(
+			{ error: parsed.issues[0]?.message ?? 'Invalid beatmapset ID' },
+			{ status: 400 }
+		);
 	}
 
-	// Handle Fallback Mode (beatmapsetId = 0)
+	const beatmapsetId = parsed.output;
+
 	if (beatmapsetId === 0) {
 		logger.info('📦 Returning fallback mock beatmapset for ID 0');
 		return Response.json(createFallbackBeatmapset());
