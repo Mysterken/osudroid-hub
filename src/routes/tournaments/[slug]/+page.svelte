@@ -9,9 +9,11 @@
 	import MatchDetailModal from '#lib/components/tournaments/MatchDetailModal.svelte';
 	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { buildTournamentDetailSeo } from '#lib/utils/tournamentSeo.ts';
 	import { tick } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import type { PageData } from './$types';
 	import type { Tournament, TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
 	import {
@@ -72,10 +74,55 @@
 		standingsSortDir = 'asc';
 	});
 
-	function openMatchModal(match: TournamentMatch) {
-		selectedMatch = match;
-		matchDialog?.showModal();
+	function syncMatchUrl(matchId?: string) {
+		if (typeof window === 'undefined' || !slug) return;
+		const nextParams = new SvelteURLSearchParams(page.url.search);
+		if (matchId) {
+			if (nextParams.get('match') === matchId) return;
+			nextParams.set('match', matchId);
+		} else {
+			if (!nextParams.has('match')) return;
+			nextParams.delete('match');
+		}
+		const qs = nextParams.toString();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(qs ? `${resolve(`tournaments/${slug}`)}?${qs}` : resolve(`tournaments/${slug}`), {
+			replaceState: !matchId,
+			reset: false
+		});
 	}
+
+	function openMatchModal(match: TournamentMatch, updateUrl = true) {
+		selectedMatch = match;
+		if (matchDialog && !matchDialog.open) {
+			matchDialog.showModal();
+		}
+		if (updateUrl && match.id) {
+			syncMatchUrl(match.id);
+		}
+	}
+
+	function handleMatchModalClose() {
+		selectedMatch = null;
+		syncMatchUrl();
+	}
+
+	$effect(() => {
+		if (typeof document === 'undefined' || !tournament) return;
+		const matchParam = page.url.searchParams.get('match')?.trim();
+		if (!matchParam) return;
+		const found = (tournament.matches ?? []).find(
+			(m) => m.id?.toLowerCase() === matchParam.toLowerCase()
+		);
+		if (!found) return;
+		activeTab = 'matches';
+		selectedMatch = found;
+		if (matchDialog && !matchDialog.open) {
+			tick().then(() => {
+				if (matchDialog && !matchDialog.open) matchDialog.showModal();
+			});
+		}
+	});
 
 	function toggleStandingsSort(col: StandingSortCol) {
 		if (standingsSortCol === col) {
@@ -362,10 +409,35 @@
 		if (rank <= 8) return 'bg-pink-500/15 text-pink-300 border-pink-500/30';
 		return 'bg-[#1C1C1C] text-gray-300 border-[#3C3C3C]';
 	}
+	const seoMatch = $derived(selectedMatch ?? data.initialMatch ?? null);
+	const seo = $derived(
+		tournament
+			? buildTournamentDetailSeo(tournament, data.origin ?? page.url.origin, seoMatch)
+			: null
+	);
 </script>
 
 <svelte:head>
-	<title>{tournament ? `${tournament.name} - osu!droid` : 'Tournament - osu!droid'}</title>
+	{#if seo}
+		<title>{seo.title}</title>
+		<meta name="description" content={seo.description} />
+		<link rel="canonical" href={seo.canonicalUrl} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="osu!droid Hub" />
+		<meta property="og:title" content={seo.title} />
+		<meta property="og:description" content={seo.description} />
+		<meta property="og:url" content={seo.canonicalUrl} />
+		{#if seo.imageUrl}
+			<meta property="og:image" content={seo.imageUrl} />
+			<meta name="twitter:image" content={seo.imageUrl} />
+		{/if}
+		<meta name="twitter:card" content={seo.twitterCard} />
+		<meta name="twitter:title" content={seo.title} />
+		<meta name="twitter:description" content={seo.description} />
+		<svelte:element this={'script'} type="application/ld+json">{seo.jsonLd}</svelte:element>
+	{:else}
+		<title>Tournament - osu!droid Hub</title>
+	{/if}
 </svelte:head>
 
 <SearchBar />
@@ -375,6 +447,7 @@
 		bind:dialog={matchDialog}
 		match={selectedMatch}
 		mappools={tournament?.mappools ?? []}
+		onclose={handleMatchModalClose}
 	/>
 
 	<div class="flex flex-col gap-6 py-6">

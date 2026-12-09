@@ -7,7 +7,9 @@
 	import HallOfFame from '#lib/components/tournaments/HallOfFame.svelte';
 	import type { PageData } from './$types';
 	import type { HallOfFameEntry, TournamentSummary } from '#lib/models/tournament.ts';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { buildTournamentArchiveSeo } from '#lib/utils/tournamentSeo.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		ExternalLinkIcon,
@@ -195,15 +197,26 @@
 		if (rankIndex === 1) return 'text-slate-300';
 		return 'text-orange-400';
 	}
+	let seo = $derived(buildTournamentArchiveSeo(tournaments, data.origin ?? page.url.origin));
 </script>
 
 <svelte:head>
-	<title>Tournaments - osu!droid</title>
-	<meta property="og:title" content="Tournaments - osu!droid" />
-	<meta
-		property="og:description"
-		content="Unified archive of osu!droid Discord Tournaments: standings, mappools, brackets, winners, and player histories."
-	/>
+	<title>{seo.title}</title>
+	<meta name="description" content={seo.description} />
+	<link rel="canonical" href={seo.canonicalUrl} />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="osu!droid Hub" />
+	<meta property="og:title" content={seo.title} />
+	<meta property="og:description" content={seo.description} />
+	<meta property="og:url" content={seo.canonicalUrl} />
+	{#if seo.imageUrl}
+		<meta property="og:image" content={seo.imageUrl} />
+		<meta name="twitter:image" content={seo.imageUrl} />
+	{/if}
+	<meta name="twitter:card" content={seo.twitterCard} />
+	<meta name="twitter:title" content={seo.title} />
+	<meta name="twitter:description" content={seo.description} />
+	<svelte:element this={'script'} type="application/ld+json">{seo.jsonLd}</svelte:element>
 </svelte:head>
 
 <SearchBar />

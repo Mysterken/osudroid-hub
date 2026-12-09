@@ -23,11 +23,13 @@
 	let {
 		match = null,
 		mappools = [],
-		dialog = $bindable()
+		dialog = $bindable(),
+		onclose
 	}: {
 		match: TournamentMatch | null;
 		mappools?: TournamentMappoolRound[];
 		dialog?: HTMLDialogElement;
+		onclose?: () => void;
 	} = $props();
 
 	let expandedMapIndices = new SvelteSet<number>();
@@ -101,6 +103,7 @@
 <dialog
 	bind:this={dialog}
 	onclick={handleBackdropClick}
+	onclose={() => onclose?.()}
 	class="backdrop:bg-black/75 backdrop:backdrop-blur-xs bg-transparent p-2.5 phone-lg:p-4 m-auto max-w-2xl w-full max-h-[90vh] overflow-y-auto"
 >
 	{#if match}
