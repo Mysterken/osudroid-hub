@@ -4,6 +4,8 @@
 		ChartNoAxesColumn,
 		ChevronDownIcon,
 		MedalIcon,
+		RefreshCwIcon,
+		RotateCcwIcon,
 		SearchIcon,
 		SquareIcon,
 		TargetIcon,
@@ -38,8 +40,9 @@
 
 		let left = 0;
 		if (
-			scanner.status === 'scraping_profile' ||
-			(scanner.status === 'rate_limited' && scanner.hashesTotal === 0)
+			(scanner.status === 'scraping_profile' ||
+				(scanner.status === 'rate_limited' && scanner.hashesTotal === 0)) &&
+			scanner.lastScoreId === 0
 		) {
 			left += Math.max(0, estimatedPages - scanner.pagesFetched);
 		}
@@ -166,30 +169,51 @@
 				<SquareIcon size={16} class="fill-current shrink-0" /> Stop Scanner
 			</button>
 		{:else}
-			<div class="flex flex-row w-full xl:w-auto gap-3">
+			<div class="flex flex-row w-full xl:w-auto gap-2.5">
 				<button
 					type="button"
 					onclick={() => {
 						open = true;
-						scanner.start(true, 'quick', top50Plays);
+						scanner.start(false, 'quick', top50Plays);
 					}}
 					class="btn preset-tonal-secondary flex-1 xl:flex-none py-2 px-3 rounded-lg text-sm font-medium transition-all hover:preset-filled-secondary-500 flex items-center justify-center gap-1.5 whitespace-nowrap"
-					title="Scan recent plays quickly"
+					title={scanner.stats.playCount > 0
+						? 'Fetch only newly submitted plays'
+						: 'Scan plays quickly without #1 checks'}
 				>
-					<ZapIcon size={16} class="text-yellow-400 shrink-0" /> Quick Scan
+					{#if scanner.stats.playCount > 0}
+						<RefreshCwIcon size={15} class="text-emerald-400 shrink-0" /> Sync New Plays
+					{:else}
+						<ZapIcon size={16} class="text-yellow-400 shrink-0" /> Quick Scan
+					{/if}
 				</button>
 
 				<button
 					type="button"
 					onclick={() => {
 						open = true;
-						scanner.start(true, 'deep', top50Plays);
+						scanner.start(false, 'deep', top50Plays);
 					}}
 					class="btn preset-filled-primary-500 flex-1 xl:flex-none py-2 px-3 rounded-lg text-sm font-bold shadow-md shadow-pink-500/20 transition-all hover:scale-[1.02] flex items-center justify-center gap-1.5 whitespace-nowrap"
-					title="Thoroughly scan entire history"
+					title="Verify unchecked #1 scores using shared leader cache"
 				>
 					<SearchIcon size={16} class="shrink-0" /> Deep Scan
 				</button>
+
+				{#if scanner.stats.playCount > 0}
+					<button
+						type="button"
+						onclick={() => {
+							open = true;
+							scanner.start(true, 'deep', top50Plays);
+						}}
+						class="btn preset-tonal-surface p-2 rounded-lg text-gray-300 hover:text-white transition-colors shrink-0"
+						title="Reset cache and run full rescan from scratch"
+						aria-label="Full Rescan"
+					>
+						<RotateCcwIcon size={16} />
+					</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -272,6 +296,14 @@
 					<p class="text-xs text-gray-400 mt-1">
 						Processed {scanner.stats.playCount.toLocaleString()} plays • Scanned {scanner.hashesChecked.toLocaleString()}
 						leaderboards
+						{#if scanner.prunedCount > 0}
+							<span class="ml-2 text-emerald-400 hidden tablet-sm:inline">
+								• {scanner.prunedCount.toLocaleString()} skipped via shared cache
+							</span>
+						{/if}
+						{#if scanner.source === 'shared'}
+							<span class="ml-2 text-indigo-400 hidden phone-sm:inline">• Shared snapshot</span>
+						{/if}
 						{#if scanner.lastUpdated}
 							<span class="ml-2 hidden phone-sm:inline">
 								• Last updated {formatRelativeTime(scanner.lastUpdated)}
