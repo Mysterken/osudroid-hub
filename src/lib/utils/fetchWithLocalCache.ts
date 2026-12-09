@@ -61,12 +61,3 @@ export async function fetchWithLocalCache(
 
 	return data;
 }
-
-/**
- * Optional helper to clear a cached key
- */
-export function clearLocalFetchCache(url: string, init?: RequestInit) {
-	if (typeof window === 'undefined') return;
-	const key = buildKey(url, init);
-	localStorage.removeItem(key);
-}

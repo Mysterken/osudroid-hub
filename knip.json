@@ -1,0 +1,17 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"entry": ["src/env.ts", "src/lib/index.ts"],
+	"project": ["src/**/*.{ts,js,svelte,css}"],
+	"ignoreExportsUsedInFile": true,
+	"ignoreIssues": {
+		"package.json": ["subpaths"]
+	},
+	"ignoreDependencies": [
+		"@fontsource/quicksand",
+		"@skeletonlabs/skeleton",
+		"@tailwindcss/forms",
+		"flag-icons",
+		"pino-pretty",
+		"tailwindcss"
+	]
+}

@@ -117,10 +117,6 @@ export function getCache<T>(key: string): T | undefined {
 	return e.value as T;
 }
 
-export function delCache(key: string) {
-	store.delete(key);
-}
-
 export function clearCache() {
 	store.clear();
 }

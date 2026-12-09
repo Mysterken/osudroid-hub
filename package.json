@@ -15,6 +15,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
+		"knip": "knip",
 		"lint": "prettier --check . && eslint .",
 		"test:unit": "vitest",
 		"test": "vitest run"
@@ -32,6 +33,7 @@
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-svelte": "^3.24.1",
 		"globals": "^17.15.0",
+		"knip": "^6.54.0",
 		"mdsvex": "^1.2.0",
 		"pino-pretty": "^13.2.0",
 		"prettier": "^3.10.2",

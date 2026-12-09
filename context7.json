@@ -1,0 +1,23 @@
+{
+	"$schema": "https://context7.com/schema/context7.json",
+	"projectTitle": "osudroid-hub",
+	"description": "SvelteKit 3 + Svelte 5 analytics and leaderboard platform for osu!droid.",
+	"folders": ["src"],
+	"excludeFolders": [
+		"src/lib/paraglide",
+		"node_modules",
+		"build",
+		".svelte-kit",
+		".claude",
+		".agents",
+		".codex",
+		".git"
+	],
+	"excludeFiles": ["CHANGELOG.md", "pnpm-lock.yaml"],
+	"rules": [
+		"Use SvelteKit 3 conventions: Vite config in vite.config.ts, #lib/* subpath imports with explicit extensions, $app/env/private via src/env.ts, and Response.json() in +server.ts.",
+		"Use Svelte 5 runes ($state, $derived, $effect, $props) and svelte/reactivity primitives (SvelteMap, SvelteSet, SvelteDate) instead of legacy Svelte stores.",
+		"Validate all API route parameters and request bodies with valibot schemas in src/lib/validation/apiSchemas.ts, and route external HTTP requests through src/lib/utils/httpClient.ts and src/lib/services/cache.ts.",
+		"Verify edits with `just check` (or `just quick` during fast iteration)."
+	]
+}
