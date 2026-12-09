@@ -31,7 +31,7 @@ export async function fetchUserFromApi(uid: string) {
 		try {
 			logger.debug(`Fetching user by UID from osu!droid API: ${uid}`);
 			const data = await httpGetJson<Parameters<typeof parsePlayerFromApi>[0]>(
-				`${API_BASE_URL}/profile-uid/${uid}`
+				`${API_BASE_URL}/profile-uid/${encodeURIComponent(uid)}`
 			);
 			return parsePlayerFromApi(data);
 		} catch (error: unknown) {
@@ -52,28 +52,33 @@ export async function fetchUserFromApi(uid: string) {
 }
 
 export async function fetchUserFromApiByUsername(username: string) {
-	try {
-		logger.debug(`Fetching user by username from osu!droid API: ${username}`);
-		const data = await httpGetJson<Parameters<typeof parsePlayerFromApi>[0]>(
-			`${API_BASE_URL}/profile-username/${username}`
-		);
-		return parsePlayerFromApi(data);
-	} catch (error: unknown) {
-		if (isHttpError(error)) {
-			const status = error.status;
+	const key = `osudroid:user:username:${username.toLowerCase()}`;
+	const ttl = 2 * 60 * 1000; // 2 minutes
 
-			if (status === 404) {
-				logger.warn(`🔍 User ${username} not found in API.`);
-				throw new NotFoundError(`User ${username} not found in API`);
+	return wrapCache(key, ttl, async () => {
+		try {
+			logger.debug(`Fetching user by username from osu!droid API: ${username}`);
+			const data = await httpGetJson<Parameters<typeof parsePlayerFromApi>[0]>(
+				`${API_BASE_URL}/profile-username/${encodeURIComponent(username)}`
+			);
+			return parsePlayerFromApi(data);
+		} catch (error: unknown) {
+			if (isHttpError(error)) {
+				const status = error.status;
+
+				if (status === 404) {
+					logger.warn(`🔍 User ${username} not found in API.`);
+					throw new NotFoundError(`User ${username} not found in API`);
+				}
+
+				logger.error({ error }, `❌ osu!droid API error`);
+				throw new ApiError(`osu!droid API request failed with status ${status}`);
 			}
 
-			logger.error({ error }, `❌ osu!droid API error`);
-			throw new ApiError(`osu!droid API request failed with status ${status}`);
+			logger.error({ error }, `❌ Unexpected error fetching user ${username}`);
+			throw new ApiError(`Unexpected error fetching user ${username}`);
 		}
-
-		logger.error({ error }, `❌ Unexpected error fetching user ${username}`);
-		throw new ApiError(`Unexpected error fetching user ${username}`);
-	}
+	});
 }
 
 export async function fetchLeaderboardFromApi(
@@ -91,7 +96,7 @@ export async function fetchLeaderboardFromApi(
 				`Fetching leaderboard from osu!droid API: ${type}, ${region}, ${page}, ${limit}`
 			);
 			return await httpGetJson<ApiLeaderboardResponse>(
-				`${API_BASE_URL}/leaderboard/type=${type}/region=${region}/page=${page}/limit=${limit}`
+				`${API_BASE_URL}/leaderboard/type=${encodeURIComponent(type)}/region=${encodeURIComponent(region)}/page=${page}/limit=${limit}`
 			);
 		} catch (error: unknown) {
 			if (isHttpError(error)) {

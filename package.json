@@ -53,7 +53,8 @@
 		"crawler-user-agents": "^1.89.0",
 		"flag-icons": "^7.7.0",
 		"pino": "^10.4.0",
-		"tailwindcss": "^4.3.5"
+		"tailwindcss": "^4.3.5",
+		"valibot": "^1.6.0"
 	},
 	"imports": {
 		"#lib": "./src/lib/index.js",

@@ -38,6 +38,9 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
+      valibot:
+        specifier: ^1.6.0
+        version: 1.6.0(typescript@6.0.3)
     devDependencies:
       '@eslint/compat':
         specifier: ^2.1.1

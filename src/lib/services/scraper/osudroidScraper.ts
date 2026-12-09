@@ -8,13 +8,12 @@ const OSUDROID_PROFILE_URL = 'https://osudroid.moe/profile.php';
 
 export async function scrapeUserData(uid: string) {
 	try {
-		const html = await httpGetText(`${OSUDROID_PROFILE_URL}?uid=${uid}`);
+		const html = await httpGetText(OSUDROID_PROFILE_URL, { params: { uid } });
 		const $ = cheerio.load(html);
 
 		// Check if user does not exist
 		if ($('main.content-wrapper').text().includes('User not found.')) {
 			logger.warn(`🔍 User ${uid} not found in scraper.`);
-			// noinspection ExceptionCaughtLocallyJS
 			throw new NotFoundError(`User ${uid} not found in scraper`);
 		}
 
@@ -99,6 +98,9 @@ export async function scrapeUserData(uid: string) {
 
 		return parsePlayerFromScraper(returnData);
 	} catch (error) {
+		if (error instanceof NotFoundError) {
+			throw error;
+		}
 		logger.error(`❌ Error scraping user ${uid}: ${error}`);
 		throw new ScraperError(`Failed to fetch user data from scraper`);
 	}
