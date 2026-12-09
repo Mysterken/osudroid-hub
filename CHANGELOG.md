@@ -10,33 +10,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Tournaments Archive (`/tournaments` & `/tournaments/[slug]`):**
-  - Unified archive covering **19 osu!droid Discord Tournament editions (ODDT 1–19)** with automated Google Sheets importers (`pnpm run import:tournaments`), local override & enrichment support (`pnpm run enrich:tournaments`), and an empty double-elimination bracket skeleton for upcoming **ODDT 19**.
-  - **Interactive SVG Tournament Bracket:** True visual Upper, Lower, and Grand Finals trees with automatic feeder-to-winner alignment (`alignBracketColumns`), `WBD` / `FF` / `DQ` tags, clickable match detail modals (map-by-map scores, picks/bans, player breakdowns, stream VOD links), and Google-style mobile round tabs with horizontal swipe snapping.
-  - **All-Time Hall of Fame:** Cross-edition leaderboard sortable by Titles, Podiums, Appearances, and Best Rank with single-metric cards and full breakdown tooltips.
+  - Unified SSR-rendered archive covering **19 osu!droid Discord Tournament editions (ODDT 1–19)** with automated Google Sheets importers (`pnpm run import:tournaments`), local override & enrichment support (`pnpm run enrich:tournaments`), in-memory catalog caching, and an empty double-elimination bracket skeleton for upcoming **ODDT 19**.
+  - **Interactive SVG Tournament Bracket:** Visual Upper, Lower, and Grand Finals trees with automatic feeder-to-winner alignment (`alignBracketColumns`), `WBD` / `FF` / `DQ` tags, clickable match detail modals (map-by-map scores, picks/bans, player breakdowns, stream VOD links), and Google-style mobile round tabs with horizontal swipe snapping.
+  - **All-Time Hall of Fame:** Cross-edition leaderboard sortable by Titles, Podiums, Appearances, and Best Rank with full breakdown tooltips.
   - **Full Archive Search & Sorting:** Search across tournament names, editions, players, teams, staff, and mappool maps with clickable deep-link pills (`#standings=`, `#staff=`, `#mappools`, `#match=`), plus filters by year, format, and sort order.
-  - **Mappools, Qualifiers, Rules & Staff:** Collapsible round mappool accordions with direct pack downloads, individual & team qualifier scoreboards, tournament rules, split team avatars (`TeamAvatar`), and auto-generated Tiebreaker background banners (`TournamentBanner`).
+  - **Mappools, Qualifiers, Rules & Staff:** Collapsible round mappool accordions with direct pack downloads, individual & team qualifier scoreboards, tournament rules, split team avatars (`TeamAvatar`), and Tiebreaker background banners (`TournamentBanner`).
   - **Unofficial Tournaments Tab & Dev CLI:** Dedicated `Official (ODDT)` / `Unofficial` archive tabs backed by `data/tournaments/unofficial/*.json` (excluded from official Hall of Fame), with `pnpm run tournament:init` and `pnpm run tournament:validate` developer scripts.
 - **Profile Badges & Tournament History:**
-  - Redesigned horizontal tournament & staff profile banners (`ProfileBadges`) using final Tiebreaker backgrounds, accent stripes, and a collapsible `Show more` pill toggle.
-  - Added a collapsible **Tournament History** accordion on user profiles with summary counts and direct deep-links to each tournament's standings or staff tab.
+  - Horizontal tournament & staff profile banners (`ProfileBadges`) using final Tiebreaker backgrounds, accent stripes, and a `Show more` pill toggle.
+  - Collapsible **Tournament History** accordion on user profiles with summary counts and direct deep-links to each tournament's standings or staff tab.
 - **Shared Analytics & Faster Scanning:**
-  - Added a shared SQLite analytics store (`data/analytics.db`) with global beatmap `#1` leader pruning and incremental delta sync so returning visitors load cached scans immediately and only fetch new plays.
+  - Shared SQLite analytics store (`data/analytics.db`) with global beatmap `#1` leader pruning and incremental delta sync so returning visitors load cached scans immediately and only fetch new plays.
 - **Testing, CI/CD & Developer Experience:**
   - Added **Vitest** unit/route test suite (`59` tests) and **Playwright** E2E smoke & mobile viewport (`390×844`) test suite (`8` tests).
-  - Added hardened GitHub Actions workflows (CI, Security, Docker, Dependabot), `justfile` quality gates (`just check` / `just quick`), `knip`, `typos`, `git-cliff`, and portable Git hooks (`pre-commit`, `commit-msg`, `pre-push`).
+  - Added hardened GitHub Actions workflows (CI with production Docker build check, Security, Docker release publishing, Dependabot), `justfile` quality gates (`just check` / `just quick`), `knip`, `typos`, `git-cliff`, and portable Git hooks (`pre-commit`, `commit-msg`, `pre-push`).
 
 ### Changed
 
 - **Stack Modernization:** Migrated from `yarn` to `pnpm`, replaced `axios` with a typed native `fetch` wrapper (`httpClient.ts`), and upgraded to **SvelteKit 3**, **Svelte 5** runes (`.svelte.ts` stores & `SvelteMap`/`SvelteSet`), **Vite 8**, **Paraglide JS 3**, **ApexCharts 8**, and **MDsveX 1** with zero security advisories.
 - **osu!droid API v2.3.0 & Input Validation:** Upgraded avatar/banner endpoints and scraper caching, added `valibot` validation across all API routes, and added `/api/health`.
-- **Faster Tournament Page Loads:** Added SSR loaders (`+page.server.ts`), in-memory catalog caching with throttled stat checks, HTTP `Cache-Control` headers, and downshifted compact card cover images.
-- **Consistent Squared Avatars & Mobile Polish:** Standardized squared avatars (`rounded-lg` / `rounded-md`) across global leaderboards, beatmap leaderboards, and larger tournament standings rows, and fixed mobile layout responsiveness across all tournament views.
+- **Consistent Squared Avatars:** Standardized squared avatars (`rounded-lg` / `rounded-md`) across global and beatmap leaderboards.
 
 ### Fixed
 
-- **osu!droid PP Calculation & Progression Timeline:** Corrected `calculateTotalPP` and `getSimulatedPerformancePoints` to match osu!droid's exact top-100 weighted formula (no osu!standard Bonus PP), fetched `order=pp&page=0` top-100 plays into the scanner timeline, decoupled the Playcount chart from `ppTimeline`, and added a Top 50 fallback for mod combinations when upstream `score-search` omits `mods`.
-- **Tournament Bracket & Spreadsheet Accuracy:** Reconciled all 19 edition brackets against their spreadsheets (and the official ODDT 5 bracket): recovered missing Match 1 rows in ODDT 11 & 12, restored ODDT 5's missing WBD match (`HiroXTaka` vs `aio12`), parsed ODDT 9's complete 94-match `Bracket` tab, separated Losers/Cross-Bracket finals (`CBF`, `GF-L`, `GF-AN`) and double-elimination lower sub-rounds across ODDT 6–18, fixed ODDT 4 cumulative ScoreV2 winners, reclassified ODDT 7's 3rd Place match, and eliminated all duplicate match IDs.
-- **Profile & Modal UI Fixes:** Fixed squished user profile avatars when badges wrap, widened beatmap titles in `MatchDetailModal`, tightened Standings table column widths, and fixed `pino-pretty` transport loading in dev/SSR.
+- **osu!droid PP Calculation & Progression Timeline:** Corrected `calculateTotalPP` and `getSimulatedPerformancePoints` to match osu!droid's exact top-100 weighted formula (no osu!standard Bonus PP), merged `order=pp&page=0` top-100 plays into the scanner timeline, decoupled the Playcount chart from `ppTimeline`, and added a Top 50 mod fallback when upstream `score-search` omits `mods`.
+- **Dev/SSR Logging:** Fixed `pino-pretty` transport loading in Vite dev/SSR environments.
 
 <br>
 
