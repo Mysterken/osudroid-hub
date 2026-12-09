@@ -1,0 +1,47 @@
+#!/usr/bin/env sh
+# osudroid-hub commit-msg hook: enforces Conventional Commits specification.
+
+COMMIT_MSG_FILE="$1"
+FIRST_LINE=$(head -n 1 "$COMMIT_MSG_FILE")
+
+# Skip merge commits
+if echo "$FIRST_LINE" | grep -Eq '^Merge '; then
+	exit 0
+fi
+
+# 1. Enforce Conventional Commits on header
+CONVENTIONAL_PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9_, -]+\))?!?: .+$'
+
+if ! echo "$FIRST_LINE" | grep -Eq "$CONVENTIONAL_PATTERN"; then
+	echo "ERROR [commit-msg hook]: Invalid commit header format." >&2
+	echo "Current header: '$FIRST_LINE'" >&2
+	echo "" >&2
+	echo "Must follow Conventional Commits: type(scope): subject" >&2
+	echo "Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert" >&2
+	echo "Example: feat(api): add valibot validation for leaderboard query" >&2
+	exit 1
+fi
+
+# 2. Subject must not end with a period
+if echo "$FIRST_LINE" | grep -Eq '\.$'; then
+	echo "ERROR [commit-msg hook]: Commit header must not end with a period ('.')." >&2
+	echo "Current header: '$FIRST_LINE'" >&2
+	exit 1
+fi
+
+# 3. Header line length limit (max 100 chars)
+HEADER_LEN=$(printf '%s' "$FIRST_LINE" | wc -c)
+if [ "$HEADER_LEN" -gt 100 ]; then
+	echo "ERROR [commit-msg hook]: Commit header is too long ($HEADER_LEN chars; max 100)." >&2
+	echo "Current header: '$FIRST_LINE'" >&2
+	exit 1
+fi
+
+# 4. If commit message has more than 1 line, line 2 must be blank
+SECOND_LINE=$(sed -n '2p' "$COMMIT_MSG_FILE")
+if [ -n "$SECOND_LINE" ]; then
+	echo "ERROR [commit-msg hook]: Second line of commit message must be empty to separate header from body." >&2
+	exit 1
+fi
+
+exit 0

@@ -1,0 +1,52 @@
+#!/usr/bin/env sh
+# osudroid-hub pre-push hook: runs `just quick` before commits leave the machine.
+# Skip once with: git push --no-verify  (or OSUDROID_SKIP_PRE_PUSH=1 git push)
+
+if [ -n "$OSUDROID_SKIP_PRE_PUSH" ]; then
+	echo "pre-push: skipped (OSUDROID_SKIP_PRE_PUSH is set)" >&2
+	exit 0
+fi
+
+ZERO=0000000000000000000000000000000000000000
+CHANGED=""
+PUSHED_SHAS=""
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+	case "$local_sha" in
+		"$ZERO" | 0000000000000000000000000000000000000000000000000000000000000000) continue ;;
+	esac
+	PUSHED_SHAS="$PUSHED_SHAS $local_sha"
+	if [ "$remote_sha" = "$ZERO" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+		base=$(git merge-base "$local_sha" "$(git for-each-ref --format='%(objectname)' refs/remotes | head -n 1)" 2>/dev/null)
+	else
+		base=$remote_sha
+	fi
+	if [ -n "$base" ]; then
+		CHANGED="$CHANGED
+$(git diff --name-only "$base" "$local_sha")"
+	else
+		CHANGED="$CHANGED
+src/"
+	fi
+done
+
+[ -z "$PUSHED_SHAS" ] && exit 0
+
+if ! printf '%s\n' "$CHANGED" | grep -Eq '^(src/|package\.json$|pnpm-lock\.yaml$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig\.json$|eslint\.config\.js$|knip\.json$|justfile$|\.github/workflows/)'; then
+	echo "pre-push: no source, manifest, or workflow changes; checks skipped" >&2
+	exit 0
+fi
+
+if ! command -v just >/dev/null 2>&1; then
+	echo "pre-push: 'just' is not installed; checks skipped" >&2
+	exit 0
+fi
+
+echo "pre-push: running 'just quick'..." >&2
+if ! just quick; then
+	echo "ERROR [pre-push hook]: 'just quick' failed; CI would fail the same way." >&2
+	echo "Fix it and push again, or skip once with 'git push --no-verify'." >&2
+	exit 1
+fi
+
+exit 0

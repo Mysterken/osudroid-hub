@@ -1,0 +1,71 @@
+#!/usr/bin/env sh
+# osudroid-hub pre-commit hook: fast sanity checks before creating a commit.
+
+# 1. Check for unresolved merge conflict markers in staged changes
+CONFLICT_FILES=$(git diff --cached --name-only | while read -r file; do
+	if [ -f "$file" ]; then
+		if git diff --cached -- "$file" | grep -Eq '^\+(<{7}|={7}|>{7})'; then
+			echo "  - $file"
+		fi
+	fi
+done)
+
+if [ -n "$CONFLICT_FILES" ]; then
+	echo "ERROR [pre-commit hook]: Staged files contain unresolved merge conflict markers:" >&2
+	echo "$CONFLICT_FILES" >&2
+	echo "Resolve conflicts before committing." >&2
+	exit 1
+fi
+
+# 2. Check for staged .env secrets, large files (> 10 MiB), or binary executables
+MAX_FILE_BYTES=10485760
+FOUND_BAD_FILES=""
+
+while IFS= read -r file; do
+	[ -z "$file" ] && continue
+
+	case "$(basename "$file")" in
+		.env|.env.*)
+			case "$(basename "$file")" in
+				.env.example|.env.test) ;;
+				*)
+					echo "ERROR [pre-commit hook]: Refusing to commit secret env file: '$file'" >&2
+					FOUND_BAD_FILES="yes"
+					;;
+			esac
+			;;
+	esac
+
+	if [ -f "$file" ]; then
+		FILE_SIZE=$(wc -c < "$file" 2>/dev/null || echo 0)
+		if [ "$FILE_SIZE" -gt "$MAX_FILE_BYTES" ]; then
+			echo "ERROR [pre-commit hook]: File '$file' exceeds maximum allowed size (10 MiB): $((FILE_SIZE / 1024 / 1024)) MiB" >&2
+			FOUND_BAD_FILES="yes"
+		fi
+
+		case "$file" in
+			*.apk|*.exe|*.iso|*.dll|*.dylib)
+				echo "ERROR [pre-commit hook]: Accidental binary executable/package staged: '$file'" >&2
+				FOUND_BAD_FILES="yes"
+				;;
+		esac
+	fi
+done <<EOF
+$(git diff --cached --name-only --diff-filter=ACM)
+EOF
+
+if [ -n "$FOUND_BAD_FILES" ]; then
+	echo "Commit aborted. Unstage restricted or oversized files before committing." >&2
+	exit 1
+fi
+
+# 3. Secret scan of staged changes (when gitleaks is installed)
+if command -v gitleaks >/dev/null 2>&1; then
+	if ! gitleaks git --staged --redact --no-banner >/dev/null 2>&1; then
+		echo "ERROR [pre-commit hook]: gitleaks found a possible secret in staged changes." >&2
+		echo "Run 'gitleaks git --staged --redact -v' to inspect; remove the secret or add a false-positive entry to .gitleaksignore." >&2
+		exit 1
+	fi
+fi
+
+exit 0
