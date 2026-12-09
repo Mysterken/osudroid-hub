@@ -249,6 +249,13 @@ function flushLegacyPoolRound(
 	}
 }
 
+function extractOddt12PackUrl(row: Grid[number], texts: string[]): string | undefined {
+	const c1 = texts[1] ?? '';
+	const c3 = texts[3] ?? '';
+	if (!/download link/i.test(c1) && !/https?:\/\/drive\.google/i.test(c3)) return undefined;
+	return row[3]?.href || c3.match(/https?:\/\/\S+/)?.[0];
+}
+
 export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<Tournament>> {
 	const sheetUrl = `https://docs.google.com/spreadsheets/d/${spec.sheetId}/edit?usp=sharing`;
 	const tabs = await fetchSpreadsheetTabs(spec.sheetId);
@@ -282,12 +289,8 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 
 		recordOddt12Col0(texts[0] ?? '', inMainParticipantList, refs, players);
 		if (/tournament rules/i.test(c1)) inMainParticipantList = false;
-
-		if (/download link/i.test(c1) || /https?:\/\/drive\.google/i.test(texts[3] ?? '')) {
-			const url = row[3]?.href || texts[3]?.match(/https?:\/\/\S+/)?.[0];
-			if (url && !currentPackUrl) currentPackUrl = url;
-		}
-		if (c1 && MOD_LABEL_REGEX.test(c1)) currentModPrefix = detectModPrefix(c1);
+		currentPackUrl ??= extractOddt12PackUrl(row, texts);
+		if (MOD_LABEL_REGEX.test(c1)) currentModPrefix = detectModPrefix(c1);
 
 		const mapEntry = parseLegacyPoolMapRow(
 			currentModPrefix,
@@ -371,6 +374,22 @@ function parseOddt3SingleBan(cellText?: string): string[] | undefined {
 	return SLOT_REGEX.test(upper) ? [upper] : undefined;
 }
 
+function resolveOddt3MatchScores(
+	texts: string[],
+	nextTexts: string[],
+	picksA: string[],
+	picksB: string[],
+	isWbd: boolean
+): { scoreA: number; scoreB: number } {
+	const resA = (texts[21] ?? '').trim();
+	const resB = (nextTexts[21] ?? '').trim();
+	if (/^\d+$/.test(resA) && /^\d+$/.test(resB)) {
+		return { scoreA: Number(resA), scoreB: Number(resB) };
+	}
+	if (isWbd) return { scoreA: 1, scoreB: 0 };
+	return { scoreA: picksA.length, scoreB: picksB.length };
+}
+
 function parseOddt3MatchRow(
 	texts: string[],
 	nextTexts: string[],
@@ -386,18 +405,7 @@ function parseOddt3MatchRow(
 	const picksA = extractOddt3SlotTokens(texts);
 	const picksB = extractOddt3SlotTokens(nextTexts);
 	const isWbd = /win by default/i.test(texts[14] ?? '');
-	const resA = (texts[21] ?? '').trim();
-	const resB = (nextTexts[21] ?? '').trim();
-
-	let scoreA = /^\d+$/.test(resA) ? Number(resA) : Number.NaN;
-	let scoreB = /^\d+$/.test(resB) ? Number(resB) : Number.NaN;
-	if (isWbd && !Number.isFinite(scoreA)) {
-		scoreA = 1;
-		scoreB = 0;
-	} else if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) {
-		scoreA = picksA.length;
-		scoreB = picksB.length;
-	}
+	const { scoreA, scoreB } = resolveOddt3MatchScores(texts, nextTexts, picksA, picksB, isWbd);
 
 	return compact({
 		id: matchLetter,
@@ -416,6 +424,27 @@ function parseOddt3MatchRow(
 	});
 }
 
+function processOddt3MappoolRow(
+	row: Grid[number],
+	texts: string[],
+	state: { modPrefix: string; maps: TournamentMappoolMap[]; packUrl?: string }
+): void {
+	const c6 = texts[6] ?? '';
+	if (/download link/i.test(c6)) {
+		state.packUrl ??= row[8]?.href || texts[8]?.match(/https?:\/\/\S+/)?.[0];
+		return;
+	}
+	if (MOD_LABEL_REGEX.test(c6)) state.modPrefix = detectModPrefix(c6);
+	const mapEntry = parseLegacyPoolMapRow(
+		state.modPrefix,
+		texts[7] ?? '',
+		texts[8] ?? '',
+		row[8]?.href,
+		state.maps.length
+	);
+	if (mapEntry) state.maps.push(mapEntry);
+}
+
 export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<Tournament>> {
 	const sheetUrl = `https://docs.google.com/spreadsheets/d/${spec.sheetId}/edit?usp=sharing`;
 	const tabs = await fetchSpreadsheetTabs(spec.sheetId);
@@ -427,9 +456,10 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 	const matches: TournamentMatch[] = [];
 
 	let currentRound = 'Qualifiers';
-	let currentMaps: TournamentMappoolMap[] = [];
-	let currentPackUrl: string | undefined;
-	let currentModPrefix = 'NM';
+	const poolState: { modPrefix: string; maps: TournamentMappoolMap[]; packUrl?: string } = {
+		modPrefix: 'NM',
+		maps: []
+	};
 
 	for (let r = 0; r < grid.length; r++) {
 		const row = grid[r];
@@ -438,36 +468,22 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 		const standing = parseOddt3ParticipantRow(texts, seenPlayers);
 		if (standing) standings.push(standing);
 
-		const c6 = texts[6] ?? '';
-		const headingMatch = ROUND_HEADINGS.find((h) => c6.toUpperCase() === h);
+		const headingMatch = ROUND_HEADINGS.find((h) => (texts[6] ?? '').toUpperCase() === h);
 		if (headingMatch) {
-			flushLegacyPoolRound(mappools, currentRound, currentMaps, currentPackUrl);
+			flushLegacyPoolRound(mappools, currentRound, poolState.maps, poolState.packUrl);
 			currentRound = formatRoundTitle(headingMatch);
-			currentMaps = [];
-			currentPackUrl = undefined;
+			poolState.maps = [];
+			poolState.packUrl = undefined;
 			continue;
 		}
-		if (/download link/i.test(c6)) {
-			const url = row[8]?.href || texts[8]?.match(/https?:\/\/\S+/)?.[0];
-			if (url && !currentPackUrl) currentPackUrl = url;
-		} else {
-			if (c6 && MOD_LABEL_REGEX.test(c6)) currentModPrefix = detectModPrefix(c6);
-			const mapEntry = parseLegacyPoolMapRow(
-				currentModPrefix,
-				texts[7] ?? '',
-				texts[8] ?? '',
-				row[8]?.href,
-				currentMaps.length
-			);
-			if (mapEntry) currentMaps.push(mapEntry);
-		}
+		processOddt3MappoolRow(row, texts, poolState);
 
 		const nextTexts = (grid[r + 1] ?? []).map((c) => c.text.trim());
 		const match = parseOddt3MatchRow(texts, nextTexts, currentRound);
 		if (match) matches.push(match);
 	}
 
-	flushLegacyPoolRound(mappools, currentRound, currentMaps, currentPackUrl);
+	flushLegacyPoolRound(mappools, currentRound, poolState.maps, poolState.packUrl);
 	standings.sort((a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999));
 
 	return compact({

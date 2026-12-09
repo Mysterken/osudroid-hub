@@ -365,6 +365,34 @@ function resolveDirectMappoolSlot(
 	return { slot: matchedToken, directSlotIdx, nextModBucket: matchedToken };
 }
 
+function resolveImplicitMappoolSlot(
+	row: Grid[number],
+	texts: string[],
+	colIdx: MappoolColIndices,
+	currentModBucket: string,
+	modCounters: Map<string, number>
+): { slot: string; directSlotIdx: number; nextModBucket: string } | null {
+	const titleText = texts[colIdx.title] ?? '';
+	if (!titleText) return null;
+	if (!titleText.includes(' - ') && !row[colIdx.title]?.href) return null;
+
+	const modCellText = texts[colIdx.slot] ?? '';
+	const nextSlotToken = texts[colIdx.slot + 1] ?? '';
+	const isRowNumbered = /^\d+$/.test(texts[0] ?? '');
+	const isBucketCont =
+		!modCellText && (colIdx.title === colIdx.slot + 1 || /^[0-9S]+$/i.test(nextSlotToken));
+	if (!isRowNumbered && !isBucketCont) return null;
+
+	const explicitNum =
+		colIdx.title > colIdx.slot + 1 && /^[0-9S]+$/i.test(nextSlotToken)
+			? nextSlotToken.trim().toUpperCase()
+			: undefined;
+	const nextNum = (modCounters.get(currentModBucket) ?? 0) + 1;
+	modCounters.set(currentModBucket, nextNum);
+	const slot = currentModBucket === 'TB' ? 'TB' : `${currentModBucket}${explicitNum ?? nextNum}`;
+	return { slot, directSlotIdx: -1, nextModBucket: currentModBucket };
+}
+
 function resolveMappoolRowSlot(
 	row: Grid[number],
 	texts: string[],
@@ -376,24 +404,7 @@ function resolveMappoolRowSlot(
 	if (directSlotIdx !== -1) {
 		return resolveDirectMappoolSlot(texts, directSlotIdx, colIdx, currentModBucket, modCounters);
 	}
-
-	const titleText = texts[colIdx.title] ?? '';
-	const hasTitleOrLink = titleText.includes(' - ') || Boolean(row[colIdx.title]?.href);
-	const modCellText = texts[colIdx.slot] ?? '';
-	const nextSlotToken = texts[colIdx.slot + 1] ?? '';
-	const isRowNumbered = /^\d+$/.test(texts[0] ?? '');
-	const isBucketContinuation =
-		!modCellText && (colIdx.title === colIdx.slot + 1 || /^[0-9S]+$/i.test(nextSlotToken));
-	if (!titleText || !hasTitleOrLink || (!isRowNumbered && !isBucketContinuation)) return null;
-
-	const explicitNum =
-		colIdx.title > colIdx.slot + 1 && /^[0-9S]+$/i.test(nextSlotToken)
-			? nextSlotToken.trim().toUpperCase()
-			: undefined;
-	const nextNum = (modCounters.get(currentModBucket) ?? 0) + 1;
-	modCounters.set(currentModBucket, nextNum);
-	const slot = currentModBucket === 'TB' ? 'TB' : `${currentModBucket}${explicitNum ?? nextNum}`;
-	return { slot, directSlotIdx: -1, nextModBucket: currentModBucket };
+	return resolveImplicitMappoolSlot(row, texts, colIdx, currentModBucket, modCounters);
 }
 
 function parseNumAt(texts: string[], idx: number): number | undefined {
@@ -1138,6 +1149,28 @@ function mergeStandingContinuation(
 	}
 }
 
+function isIgnoredStandingsName(rawName: string): boolean {
+	return (
+		!rawName ||
+		/^(player\s*name|team\s*member|result\s*legend|not\s*participated|advanced)$/i.test(rawName)
+	);
+}
+
+function isTeammateContinuation(
+	isTeam: boolean,
+	lastTeam: TournamentStanding | null,
+	fields: ReturnType<typeof parseStandingsRowFields>,
+	isNumericTeamCell: boolean
+): lastTeam is TournamentStanding {
+	return (
+		isTeam &&
+		lastTeam !== null &&
+		lastTeam.players.length < 2 &&
+		!fields.rawSeed &&
+		(!fields.rawTeam || isNumericTeamCell)
+	);
+}
+
 export function parseTeamStandingsGrid(grid: Grid, isTeam = true): TournamentStanding[] {
 	const layout = detectStandingsHeader(grid);
 	if (!layout) return [];
@@ -1148,28 +1181,14 @@ export function parseTeamStandingsGrid(grid: Grid, isTeam = true): TournamentSta
 
 	for (let r = layout.headerRow + 1; r < grid.length; r++) {
 		const fields = parseStandingsRowFields(grid[r], layout);
-		if (
-			!fields.rawName ||
-			/^(player\s*name|team\s*member|result\s*legend|not\s*participated|advanced)$/i.test(
-				fields.rawName
-			)
-		) {
-			continue;
-		}
+		if (isIgnoredStandingsName(fields.rawName)) continue;
 
 		const playerKey = fields.uid ? `uid:${fields.uid}` : `name:${fields.rawName.toLowerCase()}`;
 		if (seenPlayers.has(playerKey)) continue;
 		seenPlayers.add(playerKey);
 
 		const isNumericTeamCell = /^\d+$/.test(fields.rawTeam);
-		const isContinuation =
-			isTeam &&
-			lastTeam !== null &&
-			lastTeam.players.length < 2 &&
-			!fields.rawSeed &&
-			(!fields.rawTeam || isNumericTeamCell);
-
-		if (isContinuation && lastTeam) {
+		if (isTeammateContinuation(isTeam, lastTeam, fields, isNumericTeamCell)) {
 			mergeStandingContinuation(lastTeam, fields);
 			continue;
 		}
@@ -1569,6 +1588,21 @@ function extractStackedSidePlayerScores(
 	return step === 2 && rowsPerSide === 2 && list.length < 2 ? [] : list;
 }
 
+function resolveStackedPickedBy(
+	slot: string,
+	slotA: string,
+	slotB: string
+): 'A' | 'B' | 'TB' | undefined {
+	if (slot === 'TB') return 'TB';
+	if (slotA) return 'A';
+	return slotB ? 'B' : undefined;
+}
+
+function resolveStackedWinner(valA?: number, valB?: number): 'A' | 'B' | undefined {
+	if (valA === undefined || valB === undefined || valA === valB) return undefined;
+	return valA > valB ? 'A' : 'B';
+}
+
 function extractStackedMapAtCol(
 	sideA: Grid,
 	sideB: Grid,
@@ -1586,21 +1620,12 @@ function extractStackedMapAtCol(
 		return null;
 	}
 
-	const pickedBy =
-		slot === 'TB' ? ('TB' as const) : slotA ? ('A' as const) : slotB ? ('B' as const) : undefined;
-	const winner =
-		valA !== undefined && valB !== undefined && valA !== valB
-			? valA > valB
-				? ('A' as const)
-				: ('B' as const)
-			: undefined;
-
 	return compact({
 		slot: slot || undefined,
-		pickedBy,
+		pickedBy: resolveStackedPickedBy(slot, slotA, slotB),
 		scoreA: valA,
 		scoreB: valB,
-		winner,
+		winner: resolveStackedWinner(valA, valB),
 		playerScoresA: nonEmptyArr(
 			extractStackedSidePlayerScores(sideA, rowsPerSide, cols.player, c, cols.mapStep)
 		),
@@ -1655,6 +1680,18 @@ function resolveStackedMatchId(
 	return allocateUniqueMatchId(`${bracketPrefix}${basePrefix}-${matchIdRaw}`, usedIds);
 }
 
+function resolveSectionForInfer(state: StackedSectionState): string {
+	if (!state.isLosersSubSection || /loser|cross\s*bracket/i.test(state.currentSection)) {
+		return state.currentSection;
+	}
+	const subSuffix = state.losersSubCount > 0 ? ` R${state.losersSubCount + 1}` : '';
+	return `Losers ${state.currentSection}${subSuffix}`;
+}
+
+function readSideTrimmed(row: Grid[number], col: number): string | undefined {
+	return col >= 0 ? (row[col]?.text ?? '').trim() || undefined : undefined;
+}
+
 function buildStackedMatch(
 	block: Grid,
 	matchIdRaw: string,
@@ -1675,13 +1712,9 @@ function buildStackedMatch(
 	if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) return null;
 
 	const maps = extractStackedMaps(sideA, sideB, cols, rowsPerSide);
-	const ref = cols.ref >= 0 ? (sideA[0][cols.ref]?.text ?? '').trim() || undefined : undefined;
-	const date = cols.time >= 0 ? (sideA[0][cols.time]?.text ?? '').trim() || undefined : undefined;
-	const sectionForInfer =
-		state.isLosersSubSection && !/loser|cross\s*bracket/i.test(state.currentSection)
-			? `Losers ${state.currentSection}${state.losersSubCount > 0 ? ` R${state.losersSubCount + 1}` : ''}`
-			: state.currentSection;
-	const info = inferBracketAndRound(undefined, sectionForInfer, matchIdRaw);
+	const ref = readSideTrimmed(sideA[0], cols.ref);
+	const date = readSideTrimmed(sideA[0], cols.time);
+	const info = inferBracketAndRound(undefined, resolveSectionForInfer(state), matchIdRaw);
 
 	return compact({
 		id: resolveStackedMatchId(state, matchIdRaw, usedIds),
