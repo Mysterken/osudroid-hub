@@ -18,6 +18,7 @@ data/tournaments/*.json
 data/tournaments/*.tmp
 data/tournaments/.player-cache.json
 data/tournaments/overrides/
+data/tournaments/discord-exports/
 data/badges.json
 
 # OS
