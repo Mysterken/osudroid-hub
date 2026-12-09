@@ -403,6 +403,33 @@ async function fetchProfileWithRateLimit(
 	return { profile, calledApi: false };
 }
 
+function buildMergedPlayerOverride(
+	normKey: string,
+	candidate: MissingPlayerCandidate,
+	existingRec: { key: string; entry: PlayerEntityOverride } | undefined,
+	profile: NonNullable<Awaited<ReturnType<PlayerEnricher['fetchProfile']>>>
+): { targetKey: string; merged: PlayerEntityOverride } {
+	const existingEntry = existingRec?.entry;
+	const targetKey = existingRec?.key ?? normKey;
+	const countryCode = existingEntry?.countryCode ?? profile.countryCode;
+	const aliases = existingEntry?.aliases?.length
+		? existingEntry.aliases
+		: targetKey !== normalizeEntityKey(profile.username)
+			? [candidate.username]
+			: undefined;
+
+	return {
+		targetKey,
+		merged: {
+			...existingEntry,
+			uid: existingEntry?.uid ?? profile.uid,
+			username: existingEntry?.username ?? profile.username ?? candidate.username,
+			...(countryCode ? { countryCode } : {}),
+			...(aliases ? { aliases } : {})
+		}
+	};
+}
+
 async function resolvePlayerCandidate(
 	normKey: string,
 	candidate: MissingPlayerCandidate,
@@ -439,25 +466,7 @@ async function resolvePlayerCandidate(
 		return { apiCalls, unresolved: existingEntry?.uid ? undefined : candidate.username };
 	}
 
-	const targetKey = existingRec?.key ?? normKey;
-	const countryCode = existingEntry?.countryCode ?? profile.countryCode;
-	const aliases = existingEntry?.aliases?.length
-		? existingEntry.aliases
-		: targetKey !== normalizeEntityKey(profile.username)
-			? [candidate.username]
-			: undefined;
-
-	return {
-		targetKey,
-		apiCalls,
-		merged: {
-			...existingEntry,
-			uid: existingEntry?.uid ?? profile.uid,
-			username: existingEntry?.username ?? profile.username ?? candidate.username,
-			...(countryCode ? { countryCode } : {}),
-			...(aliases ? { aliases } : {})
-		}
-	};
+	return { apiCalls, ...buildMergedPlayerOverride(normKey, candidate, existingRec, profile) };
 }
 
 async function enrichPlayersPass(
@@ -933,42 +942,76 @@ function buildRoomMatchers(match: TournamentMatch, room: NormalizedMatchHistoryR
 	};
 }
 
-function resolveTeamSideMapping(
+function countTeamAlignmentVotes(
 	nonEmpty: NormalizedMatchHistoryRoom['sessions'],
-	match: TournamentMatch,
 	matchers: RoomMatchers
-): { teamZeroSide: 'A' | 'B'; teamOneSide: 'A' | 'B' } {
+): { directScore: number; swappedScore: number } {
 	let directScore = 0;
 	let swappedScore = 0;
-
 	for (const s of nonEmpty) {
 		for (const sc of s.scores) {
 			if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
 			const side = matchers.matchesSide(sc);
 			if (!side) continue;
-			if ((sc.team === '0' && side === 'A') || (sc.team === '1' && side === 'B')) directScore++;
-			else if ((sc.team === '0' && side === 'B') || (sc.team === '1' && side === 'A')) {
-				swappedScore++;
-			}
+			const isDirect = (sc.team === '0' && side === 'A') || (sc.team === '1' && side === 'B');
+			if (isDirect) directScore++;
+			else if (sc.team === '0' || sc.team === '1') swappedScore++;
 		}
 	}
+	return { directScore, swappedScore };
+}
 
-	if (swappedScore > directScore) return { teamZeroSide: 'B', teamOneSide: 'A' };
-	if (directScore === 0 && swappedScore === 0 && match.scoreA !== match.scoreB) {
-		let redWins = 0;
-		let blueWins = 0;
-		for (const s of nonEmpty) {
-			const r = s.scores.find((x) => x.userId === 0)?.score ?? 0;
-			const b = s.scores.find((x) => x.userId === 1)?.score ?? 0;
-			if (r > b) redWins++;
-			else if (b > r) blueWins++;
-		}
-		if (redWins === match.scoreB && blueWins === match.scoreA) {
-			return { teamZeroSide: 'B', teamOneSide: 'A' };
-		}
+function isRedBlueSwappedByFinalScore(
+	nonEmpty: NormalizedMatchHistoryRoom['sessions'],
+	match: TournamentMatch
+): boolean {
+	if (match.scoreA === match.scoreB) return false;
+	let redWins = 0;
+	let blueWins = 0;
+	for (const s of nonEmpty) {
+		const r = s.scores.find((x) => x.userId === 0)?.score ?? 0;
+		const b = s.scores.find((x) => x.userId === 1)?.score ?? 0;
+		if (r > b) redWins++;
+		else if (b > r) blueWins++;
 	}
+	return redWins === match.scoreB && blueWins === match.scoreA;
+}
 
-	return { teamZeroSide: 'A', teamOneSide: 'B' };
+function resolveTeamSideMapping(
+	nonEmpty: NormalizedMatchHistoryRoom['sessions'],
+	match: TournamentMatch,
+	matchers: RoomMatchers
+): { teamZeroSide: 'A' | 'B'; teamOneSide: 'A' | 'B' } {
+	const { directScore, swappedScore } = countTeamAlignmentVotes(nonEmpty, matchers);
+	const swapped =
+		swappedScore > directScore ||
+		(directScore === 0 && swappedScore === 0 && isRedBlueSwappedByFinalScore(nonEmpty, match));
+	return swapped
+		? { teamZeroSide: 'B', teamOneSide: 'A' }
+		: { teamZeroSide: 'A', teamOneSide: 'B' };
+}
+
+function toBuiltSession(
+	s: NormalizedMatchHistoryRoom['sessions'][number],
+	slot: string | undefined,
+	scoreA: number,
+	scoreB: number,
+	playerScoresA: BuiltSession['playerScoresA'],
+	playerScoresB: BuiltSession['playerScoresB']
+): BuiltSession | null {
+	if (scoreA === 0 && scoreB === 0) return null;
+	const winner =
+		scoreA !== scoreB ? (scoreA > scoreB ? ('A' as const) : ('B' as const)) : undefined;
+	return {
+		id: s.id,
+		mapName: s.mapName,
+		...(slot ? { slot } : {}),
+		scoreA,
+		scoreB,
+		...(winner ? { winner } : {}),
+		playerScoresA,
+		playerScoresB
+	};
 }
 
 function buildTeamModeSession(
@@ -985,9 +1028,9 @@ function buildTeamModeSession(
 		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
 		const side =
 			sc.team === '0' ? teamZeroSide : sc.team === '1' ? teamOneSide : matchers.matchesSide(sc);
-		if (side === 'A') playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
-		else if (side === 'B')
-			playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+		const entry = { uid: sc.userId, username: sc.userName, score: sc.score };
+		if (side === 'A') playersA.push(entry);
+		else if (side === 'B') playersB.push(entry);
 	}
 
 	const sumA = playersA.reduce((sum, p) => sum + p.score, 0);
@@ -996,18 +1039,8 @@ function buildTeamModeSession(
 	const rawOne = s.scores.find((x) => x.userId === 1)?.score;
 	const scoreA = teamZeroSide === 'A' ? (rawZero ?? sumA) : (rawOne ?? sumA);
 	const scoreB = teamZeroSide === 'B' ? (rawZero ?? sumB) : (rawOne ?? sumB);
-	if (scoreA === 0 && scoreB === 0) return null;
 
-	return {
-		id: s.id,
-		mapName: s.mapName,
-		...(slot ? { slot } : {}),
-		scoreA,
-		scoreB,
-		...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
-		playerScoresA: playersA,
-		playerScoresB: playersB
-	};
+	return toBuiltSession(s, slot, scoreA, scoreB, playersA, playersB);
 }
 
 function buildHeadToHeadSession(
@@ -1022,35 +1055,22 @@ function buildHeadToHeadSession(
 	for (const sc of s.scores) {
 		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
 		const side = matchers.matchesSide(sc);
-		if (side === 'A') playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
-		else if (side === 'B')
-			playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+		const entry = { uid: sc.userId, username: sc.userName, score: sc.score };
+		if (side === 'A') playersA.push(entry);
+		else if (side === 'B') playersB.push(entry);
 		else unknownPlayers.push(sc);
 	}
 
 	if (unknownPlayers.length === 1) {
 		const u = unknownPlayers[0];
-		if (playersA.length === 1 && playersB.length === 0) {
-			playersB.push({ uid: u.userId, username: u.userName, score: u.score });
-		} else if (playersB.length === 1 && playersA.length === 0) {
-			playersA.push({ uid: u.userId, username: u.userName, score: u.score });
-		}
+		const entry = { uid: u.userId, username: u.userName, score: u.score };
+		if (playersA.length === 1 && playersB.length === 0) playersB.push(entry);
+		else if (playersB.length === 1 && playersA.length === 0) playersA.push(entry);
 	}
 
 	const scoreA = playersA.reduce((sum, p) => sum + p.score, 0);
 	const scoreB = playersB.reduce((sum, p) => sum + p.score, 0);
-	if (scoreA === 0 && scoreB === 0) return null;
-
-	return {
-		id: s.id,
-		mapName: s.mapName,
-		...(slot ? { slot } : {}),
-		scoreA,
-		scoreB,
-		...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
-		playerScoresA: playersA,
-		playerScoresB: playersB
-	};
+	return toBuiltSession(s, slot, scoreA, scoreB, playersA, playersB);
 }
 
 function filterExtraSessions(built: BuiltSession[], expectedCount: number): BuiltSession[] {

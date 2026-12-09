@@ -8,11 +8,13 @@ import { normalizeCountry } from '../countryUtils.ts';
 import { fetchSheetGrid, fetchSpreadsheetTabs } from '../sheetClient.ts';
 import type { ArchiveManifestEntry, Grid, TournamentMappoolMap } from '../types.ts';
 import {
+	compact,
 	derivePlacementsFromMatches,
 	extractOsuBeatmapInfo,
 	findTiebreakerSetId,
 	formatRoundTitle,
 	inferBracketAndRound,
+	nonEmptyArr,
 	normalizePlacement,
 	placementToRank,
 	ROUND_HEADINGS,
@@ -35,6 +37,33 @@ function detectCols789Heading(c7: string, c8: string): string | null {
 		ROUND_HEADINGS.find((h) => c8.toUpperCase() === h);
 	if (match) return formatRoundTitle(match);
 	return /final special/i.test(c8) ? 'Final Special' : null;
+}
+
+const COL7_MOD_REGEX =
+	/^(nm|hr|hd|dt|fm|tb|no mod|hard rock|hidden|double time|free mod|tiebreaker|\([a-z]{2}\))$/i;
+
+function extractPackUrl789(row: Grid[number], c7: string, c8: string): string | undefined {
+	if (!/google drive|dropbox|mediafire|mega|download/i.test(`${c7} ${c8}`)) return undefined;
+	return row[8]?.href || row[7]?.href || c8.match(/https?:\/\/\S+/)?.[0];
+}
+
+function parseCols789Map(
+	row: Grid[number],
+	c8: string,
+	c9: string,
+	currentMod: string,
+	existingCount: number
+): TournamentMappoolMap | null {
+	if (!c9.includes(' - ') || /https?:/i.test(c9) || /^note:/i.test(c9)) return null;
+	const slot =
+		currentMod === 'TB' || /^\(TB\)/i.test(c9)
+			? 'TB'
+			: `${currentMod}${/^[0-9S]+$/i.test(c8) ? c8 : existingCount + 1}`;
+	return {
+		slot,
+		title: c9.replace(/^\(TB\)\s*/i, '').trim(),
+		...extractOsuBeatmapInfo([row[9]?.href])
+	};
 }
 
 function extractMappoolsCols789(grid: Grid): {
@@ -67,45 +96,31 @@ function extractMappoolsCols789(grid: Grid): {
 			continue;
 		}
 
-		const packHref = row[8]?.href || row[7]?.href;
-		if (
-			/google drive|dropbox|mediafire|mega|download/i.test(`${c7} ${c8}`) &&
-			(packHref || /^https?:\/\//i.test(c8))
-		) {
+		const packUrl = extractPackUrl789(row, c7, c8);
+		if (packUrl) {
 			ensureRound(currentRound);
-			const url = packHref ?? c8.match(/https?:\/\/\S+/)?.[0];
-			if (url && !roundPacks.has(currentRound)) roundPacks.set(currentRound, url);
+			if (!roundPacks.has(currentRound)) roundPacks.set(currentRound, packUrl);
 			continue;
 		}
 
-		if (
-			c7 &&
-			/^(nm|hr|hd|dt|fm|tb|no mod|hard rock|hidden|double time|free mod|tiebreaker|\([a-z]{2}\))$/i.test(
-				c7.replace(/\s+/g, ' ')
-			)
-		) {
-			currentMod = detectCols789Mod(c7);
-		}
+		if (c7 && COL7_MOD_REGEX.test(c7.replace(/\s+/g, ' '))) currentMod = detectCols789Mod(c7);
 
-		if (c9.includes(' - ') && !/https?:/i.test(c9) && !/^note:/i.test(c9)) {
+		const map = parseCols789Map(
+			row,
+			c8,
+			c9,
+			currentMod,
+			(roundMaps.get(currentRound) ?? []).length
+		);
+		if (map) {
 			ensureRound(currentRound);
-			const existingCount = roundMaps.get(currentRound)!.length;
-			const slot =
-				currentMod === 'TB' || /^\(TB\)/i.test(c9)
-					? 'TB'
-					: `${currentMod}${/^[0-9S]+$/i.test(c8) ? c8 : existingCount + 1}`;
-			roundMaps.get(currentRound)!.push({
-				slot,
-				title: c9.replace(/^\(TB\)\s*/i, '').trim(),
-				...extractOsuBeatmapInfo([row[9]?.href])
-			});
+			roundMaps.get(currentRound)!.push(map);
 		}
 	}
 
 	const mappools: TournamentMappoolRound[] = roundsOrder
-		.map((r) => ({ round: r, maps: roundMaps.get(r) ?? [], packUrl: roundPacks.get(r) }))
-		.filter((r) => r.maps.length > 0)
-		.map(({ round, maps, packUrl }) => ({ round, ...(packUrl ? { packUrl } : {}), maps }));
+		.map((r) => compact({ round: r, packUrl: roundPacks.get(r), maps: roundMaps.get(r) ?? [] }))
+		.filter((r) => r.maps.length > 0);
 
 	return { mappools, tiebreakerSetId: findTiebreakerSetId(mappools) };
 }
@@ -160,48 +175,53 @@ function resolve4RowPickedCol(sideRows: Grid, totalCol: number, foundTotal: numb
 	return effectiveTotalCol;
 }
 
+function parse4RowMapSlot(
+	sideRows: Grid,
+	c: number,
+	players: [string, string, string, string]
+): NonNullable<TournamentMatch['maps']>[number] | null {
+	const rawA = (sideRows[0][c]?.text ?? '')
+		.trim()
+		.replace(/[\s/]+/g, '')
+		.toUpperCase();
+	const rawB = (sideRows[2][c]?.text ?? '')
+		.trim()
+		.replace(/[\s/]+/g, '')
+		.toUpperCase();
+	const rawSlot = rawA || rawB;
+	const a1 = cleanLegacyScore(sideRows[0][c + 1]?.text);
+	const b1 = cleanLegacyScore(sideRows[2][c + 1]?.text);
+	if (!SLOT_REGEX.test(rawSlot) && (a1 === undefined || b1 === undefined)) return null;
+
+	const a2 = cleanLegacyScore(sideRows[1][c + 1]?.text);
+	const b2 = cleanLegacyScore(sideRows[3][c + 1]?.text);
+	const scoreA = (a1 ?? 0) + (a2 ?? 0);
+	const scoreB = (b1 ?? 0) + (b2 ?? 0);
+	if (scoreA === 0 && scoreB === 0) return null;
+
+	const winner =
+		scoreA !== scoreB ? (scoreA > scoreB ? ('A' as const) : ('B' as const)) : undefined;
+	return compact({
+		slot: SLOT_REGEX.test(rawSlot) ? rawSlot : undefined,
+		pickedBy: resolvePickedBySide(rawSlot, rawA, rawB),
+		scoreA,
+		scoreB,
+		winner,
+		playerScoresA: nonEmptyArr(collectLegacySideScores(players[0], a1, players[1], a2)),
+		playerScoresB: nonEmptyArr(collectLegacySideScores(players[2], b1, players[3], b2))
+	});
+}
+
 function parse4RowMaps(
 	sideRows: Grid,
 	pickedCol: number,
 	players: [string, string, string, string]
 ): NonNullable<TournamentMatch['maps']> {
-	const [p1, p2, p3, p4] = players;
 	const maps: NonNullable<TournamentMatch['maps']> = [];
-
 	for (let c = 14; c < pickedCol - 2; c += 2) {
-		const rawA = (sideRows[0][c]?.text ?? '')
-			.trim()
-			.replace(/[\s/]+/g, '')
-			.toUpperCase();
-		const rawB = (sideRows[2][c]?.text ?? '')
-			.trim()
-			.replace(/[\s/]+/g, '')
-			.toUpperCase();
-		const rawSlot = rawA || rawB;
-		const a1 = cleanLegacyScore(sideRows[0][c + 1]?.text);
-		const b1 = cleanLegacyScore(sideRows[2][c + 1]?.text);
-		if (!SLOT_REGEX.test(rawSlot) && (a1 === undefined || b1 === undefined)) continue;
-
-		const a2 = cleanLegacyScore(sideRows[1][c + 1]?.text);
-		const b2 = cleanLegacyScore(sideRows[3][c + 1]?.text);
-		const mapA = (a1 ?? 0) + (a2 ?? 0);
-		const mapB = (b1 ?? 0) + (b2 ?? 0);
-		if (mapA === 0 && mapB === 0) continue;
-
-		const pickedBy = resolvePickedBySide(rawSlot, rawA, rawB);
-		const playerScoresA = collectLegacySideScores(p1, a1, p2, a2);
-		const playerScoresB = collectLegacySideScores(p3, b1, p4, b2);
-		maps.push({
-			...(SLOT_REGEX.test(rawSlot) ? { slot: rawSlot } : {}),
-			...(pickedBy ? { pickedBy } : {}),
-			scoreA: mapA,
-			scoreB: mapB,
-			...(mapA !== mapB ? { winner: mapA > mapB ? 'A' : 'B' } : {}),
-			...(playerScoresA.length > 0 ? { playerScoresA } : {}),
-			...(playerScoresB.length > 0 ? { playerScoresB } : {})
-		});
+		const map = parse4RowMapSlot(sideRows, c, players);
+		if (map) maps.push(map);
 	}
-
 	return maps;
 }
 
@@ -227,6 +247,10 @@ function compute4RowFinalScore(
 	return { finalA: totalA, finalB: totalB };
 }
 
+function isWbdMatch(mapsCount: number, scoreA: number, scoreB: number): boolean {
+	return mapsCount === 0 && (scoreA + scoreB === 1 || (scoreA === 0 && scoreB === 0));
+}
+
 function parse4RowMatchBlock(
 	grid: Grid,
 	r: number,
@@ -235,17 +259,16 @@ function parse4RowMatchBlock(
 	totalCol: number,
 	foundTotal: number
 ): TournamentMatch | null {
-	const sideRows: Grid = [];
-	for (let dr = 1; dr <= 4; dr++) {
-		if (grid[r + dr] && (grid[r + dr][13]?.text ?? '').trim()) sideRows.push(grid[r + dr]);
-	}
+	const sideRows = [1, 2, 3, 4]
+		.map((dr) => grid[r + dr])
+		.filter((row): row is Grid[number] => Boolean(row && (row[13]?.text ?? '').trim()));
 	if (sideRows.length !== 4) return null;
 
 	const players: [string, string, string, string] = [
-		(sideRows[0][13]?.text ?? '').trim(),
-		(sideRows[1][13]?.text ?? '').trim(),
-		(sideRows[2][13]?.text ?? '').trim(),
-		(sideRows[3][13]?.text ?? '').trim()
+		sideRows[0][13].text.trim(),
+		sideRows[1][13].text.trim(),
+		sideRows[2][13].text.trim(),
+		sideRows[3][13].text.trim()
 	];
 	const pickedCol = resolve4RowPickedCol(sideRows, totalCol, foundTotal);
 	const totalA =
@@ -256,17 +279,14 @@ function parse4RowMatchBlock(
 		(cleanLegacyScore(sideRows[3][pickedCol]?.text) ?? 0);
 
 	const maps = parse4RowMaps(sideRows, pickedCol, players);
-	const banA = parseBanSlot(sideRows[0][pickedCol - 1]?.text);
-	const banB = parseBanSlot(sideRows[2][pickedCol - 1]?.text);
 	const isThird =
 		/bronze|third\s*place/i.test(currentSection) || matchId.toLowerCase() === 'bronze';
 	const info = isThird
 		? { round: '3rd Place Match', bracket: 'lower' as const }
 		: inferBracketAndRound(undefined, currentSection, matchId);
 	const { finalA, finalB } = compute4RowFinalScore(maps, totalA, totalB);
-	const isWbd = maps.length === 0 && (finalA + finalB === 1 || (finalA === 0 && finalB === 0));
 
-	return {
+	return compact({
 		id: matchId,
 		round: info.round,
 		bracket: info.bracket,
@@ -275,11 +295,11 @@ function parse4RowMatchBlock(
 		teamB: `${players[2]} & ${players[3]}`,
 		scoreA: finalA,
 		scoreB: finalB,
-		...(banA.length > 0 ? { bansA: banA } : {}),
-		...(banB.length > 0 ? { bansB: banB } : {}),
-		...(maps.length > 0 ? { maps } : {}),
-		...(isWbd ? { resultType: 'wbd' as const } : {})
-	};
+		bansA: nonEmptyArr(parseBanSlot(sideRows[0][pickedCol - 1]?.text)),
+		bansB: nonEmptyArr(parseBanSlot(sideRows[2][pickedCol - 1]?.text)),
+		maps: nonEmptyArr(maps),
+		resultType: isWbdMatch(maps.length, finalA, finalB) ? ('wbd' as const) : undefined
+	});
 }
 
 function find2RowResultScores(
@@ -337,34 +357,28 @@ function parse2RowMatchBlock(
 	const teamB = (rowB[13]?.text ?? '').trim();
 	if (!teamA || !teamB || /^player$/i.test(teamA) || /^player$/i.test(teamB)) return null;
 
-	const isTimeStart = /^\d{1,2}\/\d{1,2}/.test(c11);
 	const result = find2RowResultScores(rowA, rowB, resCol);
-	if (!result || (!isTimeStart && Boolean(c11))) return null;
+	if (!result || (c11 && !/^\d{1,2}\/\d{1,2}/.test(c11))) return null;
 
 	const maps = parse2RowMaps(rowA, rowB, result.banCol);
-	const banA = parseBanSlot(rowA[result.banCol]?.text);
-	const banB = parseBanSlot(rowB[result.banCol]?.text);
 	const info = /grand\s*final/i.test(currentSection)
 		? { round: 'Grand Finals', bracket: 'grand_finals' as const }
 		: inferBracketAndRound(undefined, currentSection);
-	const isWbd =
-		maps.length === 0 &&
-		(result.scoreA + result.scoreB === 1 || (result.scoreA === 0 && result.scoreB === 0));
 
-	return {
+	return compact({
 		id: `M-${nextMatchNum}`,
 		round: info.round,
 		bracket: info.bracket,
-		...(c11 ? { date: c11 } : {}),
+		date: c11 || undefined,
 		teamA,
 		teamB,
 		scoreA: result.scoreA,
 		scoreB: result.scoreB,
-		...(banA.length > 0 ? { bansA: banA } : {}),
-		...(banB.length > 0 ? { bansB: banB } : {}),
-		...(maps.length > 0 ? { maps } : {}),
-		...(isWbd ? { resultType: 'wbd' as const } : {})
-	};
+		bansA: nonEmptyArr(parseBanSlot(rowA[result.banCol]?.text)),
+		bansB: nonEmptyArr(parseBanSlot(rowB[result.banCol]?.text)),
+		maps: nonEmptyArr(maps),
+		resultType: isWbdMatch(maps.length, result.scoreA, result.scoreB) ? ('wbd' as const) : undefined
+	});
 }
 
 function parseRightHandMatches(
@@ -437,15 +451,45 @@ function buildLegacyPlayer(
 	};
 }
 
+function regKey4(s: string): string {
+	return s.replace(/\s+/g, '').toLowerCase();
+}
+
+function parseOddt4TeamPair(
+	row: Grid[number],
+	next: Grid[number] | undefined,
+	usedPlayers: Set<string>
+): TournamentStanding | null {
+	const c0 = (row[0]?.text ?? '').trim();
+	const c2 = (row[2]?.text ?? '').trim();
+	if (!/^\d+$/.test(c0) || !c2) return null;
+
+	const p2Name = (next?.[2]?.text ?? '').trim();
+	const player1 = buildLegacyPlayer(c2, row[3]?.text, row[4]?.text?.trim());
+	const teamPlayers = [player1];
+	usedPlayers.add(regKey4(c2));
+
+	if (p2Name) {
+		teamPlayers.push(buildLegacyPlayer(p2Name, next?.[3]?.text, next?.[4]?.text?.trim()));
+		usedPlayers.add(regKey4(p2Name));
+	}
+
+	const placement = normalizePlacement((row[5]?.text ?? '').trim() || 'Top 16');
+	return compact({
+		placement,
+		placementRank: placementToRank(placement),
+		teamName: p2Name ? `${c2} & ${p2Name}` : c2,
+		country: player1.country,
+		countryCode: player1.countryCode,
+		players: teamPlayers
+	});
+}
+
 function parseOddt4Standings(grid: Grid): TournamentStanding[] {
-	const regPlayers = new Map<
-		string,
-		{ username: string; country?: string; countryCode?: string; rank?: number }
-	>();
+	const regPlayers = new Map<string, ReturnType<typeof buildLegacyPlayer>>();
 	const teamStandings: TournamentStanding[] = [];
 	const usedPlayers = new Set<string>();
 	let inTeamsSection = false;
-	const regKey = (s: string) => s.replace(/\s+/g, '').toLowerCase();
 
 	for (let r = 3; r < grid.length; r++) {
 		const row = grid[r];
@@ -456,52 +500,37 @@ function parseOddt4Standings(grid: Grid): TournamentStanding[] {
 			inTeamsSection = true;
 			continue;
 		}
-
 		if (!inTeamsSection) {
-			if (!c2 || /^(participant|player|seed|no)$/i.test(c2) || /^\d+$/.test(c2)) continue;
-			if (!regPlayers.has(regKey(c2))) {
-				regPlayers.set(regKey(c2), buildLegacyPlayer(c2, row[3]?.text, row[4]?.text?.trim()));
+			if (c2 && !/^(participant|player|seed|no)$/i.test(c2) && !/^\d+$/.test(c2)) {
+				const k = regKey4(c2);
+				if (!regPlayers.has(k)) {
+					regPlayers.set(k, buildLegacyPlayer(c2, row[3]?.text, row[4]?.text?.trim()));
+				}
 			}
 			continue;
 		}
-
-		if (!/^\d+$/.test(c0) || !c2) continue;
-		const next = grid[r + 1];
-		const p2Name = (next?.[2]?.text ?? '').trim();
-		const player1 = buildLegacyPlayer(c2, row[3]?.text, row[4]?.text?.trim());
-		const teamPlayers = [player1];
-		usedPlayers.add(regKey(c2));
-
-		if (p2Name) {
-			teamPlayers.push(buildLegacyPlayer(p2Name, next?.[3]?.text, next?.[4]?.text?.trim()));
-			usedPlayers.add(regKey(p2Name));
+		const standing = parseOddt4TeamPair(row, grid[r + 1], usedPlayers);
+		if (standing) {
+			teamStandings.push(standing);
+			r += 1;
 		}
-
-		const placement = normalizePlacement((row[5]?.text ?? '').trim() || 'Top 16');
-		teamStandings.push({
-			placement,
-			placementRank: placementToRank(placement),
-			teamName: p2Name ? `${c2} & ${p2Name}` : c2,
-			...(player1.country ? { country: player1.country } : {}),
-			...(player1.countryCode ? { countryCode: player1.countryCode } : {}),
-			players: teamPlayers
-		});
-		r += 1;
 	}
 
-	const standings: TournamentStanding[] = [...teamStandings];
-	for (const p of regPlayers.values()) {
-		if (!usedPlayers.has(regKey(p.username))) {
-			standings.push({
+	const qualStandings = [...regPlayers.values()]
+		.filter((p) => !usedPlayers.has(regKey4(p.username)))
+		.map((p) =>
+			compact({
 				placement: 'Qualifiers',
 				placementRank: 64,
-				...(p.country ? { country: p.country } : {}),
-				...(p.countryCode ? { countryCode: p.countryCode } : {}),
+				country: p.country,
+				countryCode: p.countryCode,
 				players: [p]
-			});
-		}
-	}
-	return standings.sort((a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999));
+			})
+		);
+
+	return [...teamStandings, ...qualStandings].sort(
+		(a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999)
+	);
 }
 
 export async function parseOddt4(spec: ArchiveManifestEntry): Promise<Partial<Tournament>> {

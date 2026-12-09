@@ -12,6 +12,14 @@ import type {
 	TournamentQualifierEntry
 } from '../types.ts';
 
+export function compact<T extends Record<string, unknown>>(obj: T): T {
+	return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
+}
+
+export function nonEmptyArr<T>(arr: T[]): T[] | undefined {
+	return arr.length > 0 ? arr : undefined;
+}
+
 // Ordered strictly longest-first so QUARTERFINALS / SEMIFINALS never match FINALS
 export const ROUND_HEADINGS = [
 	'GRAND FINALS',
@@ -332,6 +340,31 @@ function detectModBucket(text: string): string | null {
 	return null;
 }
 
+function resolveDirectMappoolSlot(
+	texts: string[],
+	directSlotIdx: number,
+	colIdx: MappoolColIndices,
+	currentModBucket: string,
+	modCounters: Map<string, number>
+): { slot: string; directSlotIdx: number; nextModBucket: string } {
+	const matchedToken = texts[directSlotIdx].toUpperCase();
+	if (!/^(NM|HD|HR|DT|FM|TB|PR|EZ)$/i.test(matchedToken)) {
+		return { slot: matchedToken, directSlotIdx, nextModBucket: currentModBucket };
+	}
+	const nextToken = (texts[directSlotIdx + 1] ?? '').trim();
+	if (/^[0-9S]+$/i.test(nextToken) && colIdx.title !== directSlotIdx + 1) {
+		const slot = matchedToken === 'TB' ? 'TB' : `${matchedToken}${nextToken.toUpperCase()}`;
+		return { slot, directSlotIdx, nextModBucket: matchedToken };
+	}
+	if (colIdx.title === directSlotIdx + 1) {
+		const nextNum = (modCounters.get(matchedToken) ?? 0) + 1;
+		modCounters.set(matchedToken, nextNum);
+		const slot = matchedToken === 'TB' ? 'TB' : `${matchedToken}${nextNum}`;
+		return { slot, directSlotIdx, nextModBucket: matchedToken };
+	}
+	return { slot: matchedToken, directSlotIdx, nextModBucket: matchedToken };
+}
+
 function resolveMappoolRowSlot(
 	row: Grid[number],
 	texts: string[],
@@ -341,41 +374,53 @@ function resolveMappoolRowSlot(
 ): { slot: string; directSlotIdx: number; nextModBucket: string } | null {
 	const directSlotIdx = texts.findIndex((t, idx) => idx <= 4 && SLOT_REGEX.test(t));
 	if (directSlotIdx !== -1) {
-		const matchedToken = texts[directSlotIdx].toUpperCase();
-		const nextToken = (texts[directSlotIdx + 1] ?? '').trim();
-		if (!/^(NM|HD|HR|DT|FM|TB|PR|EZ)$/i.test(matchedToken)) {
-			return { slot: matchedToken, directSlotIdx, nextModBucket: currentModBucket };
-		}
-		if (/^[0-9S]+$/i.test(nextToken) && colIdx.title !== directSlotIdx + 1) {
-			const slot = matchedToken === 'TB' ? 'TB' : `${matchedToken}${nextToken.toUpperCase()}`;
-			return { slot, directSlotIdx, nextModBucket: matchedToken };
-		}
-		if (colIdx.title === directSlotIdx + 1) {
-			const nextNum = (modCounters.get(matchedToken) ?? 0) + 1;
-			modCounters.set(matchedToken, nextNum);
-			const slot = matchedToken === 'TB' ? 'TB' : `${matchedToken}${nextNum}`;
-			return { slot, directSlotIdx, nextModBucket: matchedToken };
-		}
-		return { slot: matchedToken, directSlotIdx, nextModBucket: matchedToken };
+		return resolveDirectMappoolSlot(texts, directSlotIdx, colIdx, currentModBucket, modCounters);
 	}
 
+	const titleText = texts[colIdx.title] ?? '';
+	const hasTitleOrLink = titleText.includes(' - ') || Boolean(row[colIdx.title]?.href);
 	const modCellText = texts[colIdx.slot] ?? '';
-	const hasImplicitMapRow =
-		Boolean(texts[colIdx.title]) &&
-		(texts[colIdx.title].includes(' - ') || Boolean(row[colIdx.title]?.href)) &&
-		(/^\d+$/.test(texts[0] ?? '') ||
-			(!modCellText &&
-				(colIdx.title === colIdx.slot + 1 || /^[0-9S]+$/i.test(texts[colIdx.slot + 1] ?? ''))));
-	if (!hasImplicitMapRow) return null;
+	const nextSlotToken = texts[colIdx.slot + 1] ?? '';
+	const isRowNumbered = /^\d+$/.test(texts[0] ?? '');
+	const isBucketContinuation =
+		!modCellText && (colIdx.title === colIdx.slot + 1 || /^[0-9S]+$/i.test(nextSlotToken));
+	if (!titleText || !hasTitleOrLink || (!isRowNumbered && !isBucketContinuation)) return null;
 
 	const explicitNum =
-		colIdx.title > colIdx.slot + 1 && /^[0-9S]+$/i.test(texts[colIdx.slot + 1] ?? '')
-			? texts[colIdx.slot + 1].trim().toUpperCase()
+		colIdx.title > colIdx.slot + 1 && /^[0-9S]+$/i.test(nextSlotToken)
+			? nextSlotToken.trim().toUpperCase()
 			: undefined;
 	const nextNum = (modCounters.get(currentModBucket) ?? 0) + 1;
 	modCounters.set(currentModBucket, nextNum);
 	const slot = currentModBucket === 'TB' ? 'TB' : `${currentModBucket}${explicitNum ?? nextNum}`;
 	return { slot, directSlotIdx: -1, nextModBucket: currentModBucket };
+}
+
+function parseNumAt(texts: string[], idx: number): number | undefined {
+	if (idx < 0) return undefined;
+	const val = Number.parseFloat((texts[idx] ?? '').replace(/[^\d.]/g, ''));
+	return Number.isFinite(val) && val > 0 ? val : undefined;
+}
+
+function parseStrAt(texts: string[], idx: number): string | undefined {
+	return idx >= 0 ? texts[idx]?.trim() || undefined : undefined;
+}
+
+function extractLengthAndBpm(
+	texts: string[],
+	colIdx: MappoolColIndices
+): { length?: string; bpm?: number } {
+	let length = parseStrAt(texts, colIdx.length);
+	let bpm = parseNumAt(texts, colIdx.bpm);
+	const lb = parseStrAt(texts, colIdx.lengthBpm);
+	if (!lb) return { length, bpm };
+
+	if (!length) length = lb.match(/(\d+(?::\d+|\s*s))/i)?.[1].trim();
+	if (!bpm) {
+		const bpmMatch = lb.match(/(\d+(?:\.\d+)?)\s*bpm/i);
+		if (bpmMatch) bpm = Number(bpmMatch[1]);
+	}
+	return { length, bpm };
 }
 
 function buildMappoolEntry(
@@ -402,55 +447,27 @@ function buildMappoolEntry(
 		!osuInfo.beatmapId && colIdx.beatmapId >= 0
 			? (texts[colIdx.beatmapId] ?? '').replace(/[^\d]/g, '')
 			: '';
-	const beatmapId = osuInfo.beatmapId ?? (rawId ? Number(rawId) : undefined);
+	const { length, bpm } = extractLengthAndBpm(texts, colIdx);
 
-	const numAt = (idx: number) => {
-		if (idx < 0) return undefined;
-		const val = Number.parseFloat((texts[idx] ?? '').replace(/[^\d.]/g, ''));
-		return Number.isFinite(val) && val > 0 ? val : undefined;
-	};
-	const strAt = (idx: number) => (idx >= 0 ? texts[idx]?.trim() || undefined : undefined);
-
-	let length = strAt(colIdx.length);
-	let bpm = numAt(colIdx.bpm);
-	if (colIdx.lengthBpm >= 0 && texts[colIdx.lengthBpm]) {
-		const lb = texts[colIdx.lengthBpm];
-		if (!length) length = lb.match(/(\d+(?::\d+|\s*s))/i)?.[1].trim();
-		if (!bpm) {
-			const bpmMatch = lb.match(/(\d+(?:\.\d+)?)\s*bpm/i);
-			if (bpmMatch) bpm = Number(bpmMatch[1]);
-		}
-	}
-
-	const sr = numAt(colIdx.sr);
-	const droidSr = numAt(colIdx.droidSr);
-	const ar = numAt(colIdx.ar);
-	const od = numAt(colIdx.od);
-	const cs = numAt(colIdx.cs);
-	const hp = numAt(colIdx.hp);
-	const desc = strAt(colIdx.desc);
-	const mapper = strAt(colIdx.mapper);
-	const nominator = strAt(colIdx.nominator);
-
-	return {
+	return compact({
 		slot,
 		title,
-		...(desc ? { description: desc } : {}),
-		...(osuInfo.beatmapsetId ? { beatmapsetId: osuInfo.beatmapsetId } : {}),
-		...(beatmapId ? { beatmapId } : {}),
-		...(sr !== undefined ? { sr } : {}),
-		...(droidSr !== undefined ? { droidSr } : {}),
-		...(ar !== undefined ? { ar } : {}),
-		...(od !== undefined ? { od } : {}),
-		...(cs !== undefined ? { cs } : {}),
-		...(hp !== undefined ? { hp } : {}),
-		...(bpm !== undefined ? { bpm } : {}),
-		...(length ? { length } : {}),
-		...(mapper ? { mapper } : {}),
-		...(nominator ? { nominator } : {}),
-		...(osuInfo.coverUrl ? { coverUrl: osuInfo.coverUrl } : {}),
-		...(osuInfo.url ? { url: osuInfo.url } : {})
-	};
+		description: parseStrAt(texts, colIdx.desc),
+		beatmapsetId: osuInfo.beatmapsetId,
+		beatmapId: osuInfo.beatmapId ?? (rawId ? Number(rawId) : undefined),
+		sr: parseNumAt(texts, colIdx.sr),
+		droidSr: parseNumAt(texts, colIdx.droidSr),
+		ar: parseNumAt(texts, colIdx.ar),
+		od: parseNumAt(texts, colIdx.od),
+		cs: parseNumAt(texts, colIdx.cs),
+		hp: parseNumAt(texts, colIdx.hp),
+		bpm,
+		length,
+		mapper: parseStrAt(texts, colIdx.mapper),
+		nominator: parseStrAt(texts, colIdx.nominator),
+		coverUrl: osuInfo.coverUrl,
+		url: osuInfo.url
+	});
 }
 
 export function parseMappoolGrid(grid: Grid): {
@@ -654,6 +671,38 @@ function parseSideStaffTable(
 	return { nextRole: nonEmpty.some((c) => c.idx >= 8) ? lastRightStaffRole : '' };
 }
 
+function updateInfoStaffToggle(
+	nonEmpty: Array<{ idx: number; text: string }>,
+	inStaffSection: boolean,
+	staffGroups: Map<string, Map<string, { username: string }>>
+): { handled: boolean; nextInStaff: boolean } {
+	const firstNonEmpty = nonEmpty[0];
+	if (!firstNonEmpty) return { handled: false, nextInStaff: inStaffSection };
+
+	if (/^staff(\s*team)?$/i.test(firstNonEmpty.text)) {
+		if (nonEmpty.length >= 3) {
+			const roleLabel = nonEmpty[1].text.replace(/:$/, '').trim();
+			const valueText = nonEmpty
+				.slice(2)
+				.map((c) => c.text)
+				.join(' ');
+			if (roleLabel && valueText) addInfoStaffMembers(staffGroups, roleLabel, valueText);
+		}
+		return { handled: true, nextInStaff: true };
+	}
+
+	const isOtherSection =
+		(firstNonEmpty.idx === 0 || nonEmpty.length === 1) &&
+		/^(rules|prize|schedule|mappool|general|format|link|media|information)/i.test(
+			firstNonEmpty.text
+		);
+	if (isOtherSection) {
+		return { handled: nonEmpty.length === 1, nextInStaff: false };
+	}
+
+	return { handled: false, nextInStaff: inStaffSection };
+}
+
 export function parseInfoGrid(grid: Grid, sheetUrl: string) {
 	const links: { sheet: string; bracket?: string; discord?: string; stream?: string } = {
 		sheet: sheetUrl
@@ -678,31 +727,10 @@ export function parseInfoGrid(grid: Grid, sheetUrl: string) {
 		const side = parseSideStaffTable(nonEmpty, lastRightStaffRole, staffGroups);
 		lastRightStaffRole = side.nextRole;
 
-		const firstNonEmpty = nonEmpty[0];
-		if (firstNonEmpty && /^staff(\s*team)?$/i.test(firstNonEmpty.text)) {
-			inStaffSection = true;
-			if (nonEmpty.length >= 3) {
-				const roleLabel = nonEmpty[1].text.replace(/:$/, '').trim();
-				const valueText = nonEmpty
-					.slice(2)
-					.map((c) => c.text)
-					.join(' ');
-				if (roleLabel && valueText) addInfoStaffMembers(staffGroups, roleLabel, valueText);
-			}
-			continue;
-		}
-		if (
-			firstNonEmpty &&
-			(firstNonEmpty.idx === 0 || nonEmpty.length === 1) &&
-			/^(rules|prize|schedule|mappool|general|format|link|media|information)/i.test(
-				firstNonEmpty.text
-			)
-		) {
-			inStaffSection = false;
-			if (nonEmpty.length === 1) continue;
-		}
+		const toggle = updateInfoStaffToggle(nonEmpty, inStaffSection, staffGroups);
+		inStaffSection = toggle.nextInStaff;
+		if (toggle.handled || nonEmpty.length < 2) continue;
 
-		if (nonEmpty.length < 2) continue;
 		const label = nonEmpty[0].text.replace(/:$/, '').trim();
 		const value = nonEmpty
 			.slice(1)
@@ -973,6 +1001,39 @@ function parseQualifierMapScores(
 	return mapScores;
 }
 
+function parseOptionalNumber(text: string | undefined, pattern: RegExp): number | undefined {
+	if (!text) return undefined;
+	const n = Number(text.replace(pattern, ''));
+	return Number.isFinite(n) ? n : undefined;
+}
+
+function buildQualifierEntry(
+	row: Grid[number],
+	layout: QualifiersHeaderLayout,
+	currentGroup: string | undefined,
+	fallbackRank: number
+): TournamentQualifierEntry | null {
+	const username = (row[layout.nameCol]?.text ?? '').trim();
+	if (!username || /^(player|players|team|avg|average|note)$/i.test(username)) return null;
+
+	const rawRank =
+		layout.rankCol >= 0 ? (row[layout.rankCol]?.text ?? '').replace(/[^\d]/g, '') : '';
+	const totalScore =
+		layout.totalCol >= 0 ? parseOptionalNumber(row[layout.totalCol]?.text, /[^\d.]/g) : undefined;
+	const zSum =
+		layout.zSumCol >= 0 ? parseOptionalNumber(row[layout.zSumCol]?.text, /[^\d.-]/g) : undefined;
+	const mapScores = parseQualifierMapScores(row, layout.slotCols);
+
+	return compact({
+		rank: rawRank ? Number(rawRank) : fallbackRank,
+		group: currentGroup,
+		username,
+		totalScore: totalScore && totalScore > 0 ? totalScore : undefined,
+		zSum,
+		mapScores: Object.keys(mapScores).length > 0 ? mapScores : undefined
+	});
+}
+
 export function parseQualifiersGrid(grid: Grid): TournamentQualifierEntry[] {
 	const layout = detectQualifiersHeader(grid);
 	if (!layout) return [];
@@ -986,31 +1047,8 @@ export function parseQualifiersGrid(grid: Grid): TournamentQualifierEntry[] {
 		if (maybeGroup && /^(RO\d+|PLAYOFF|TOP\s*\d+|DNQ|ELIMINATED)/i.test(maybeGroup)) {
 			currentGroup = maybeGroup;
 		}
-
-		const username = (row[layout.nameCol]?.text ?? '').trim();
-		if (!username || /^(player|players|team|avg|average|note)$/i.test(username)) continue;
-
-		const rawRank =
-			layout.rankCol >= 0 ? (row[layout.rankCol]?.text ?? '').replace(/[^\d]/g, '') : '';
-		const rank = rawRank ? Number(rawRank) : entries.length + 1;
-		const rawTotal =
-			layout.totalCol >= 0
-				? Number((row[layout.totalCol]?.text ?? '').replace(/[^\d.]/g, ''))
-				: Number.NaN;
-		const rawZSum =
-			layout.zSumCol >= 0
-				? Number((row[layout.zSumCol]?.text ?? '').replace(/[^\d.-]/g, ''))
-				: Number.NaN;
-		const mapScores = parseQualifierMapScores(row, layout.slotCols);
-
-		entries.push({
-			rank,
-			...(currentGroup ? { group: currentGroup } : {}),
-			username,
-			...(Number.isFinite(rawTotal) && rawTotal > 0 ? { totalScore: rawTotal } : {}),
-			...(Number.isFinite(rawZSum) ? { zSum: rawZSum } : {}),
-			...(Object.keys(mapScores).length > 0 ? { mapScores } : {})
-		});
+		const entry = buildQualifierEntry(row, layout, currentGroup, entries.length + 1);
+		if (entry) entries.push(entry);
 	}
 
 	return entries;
@@ -1053,39 +1091,51 @@ function detectStandingsHeader(grid: Grid): StandingsHeaderLayout | null {
 	return null;
 }
 
+function parsePositiveDigits(row: Grid[number], col: number): number | undefined {
+	if (col < 0) return undefined;
+	const digits = (row[col]?.text ?? '').replace(/[^\d]/g, '');
+	const n = digits ? Number(digits) : 0;
+	return n > 0 ? n : undefined;
+}
+
+function parseCellText(row: Grid[number], col: number): string {
+	return col >= 0 ? (row[col]?.text ?? '').trim() : '';
+}
+
 function parseStandingsRowFields(row: Grid[number], layout: StandingsHeaderLayout) {
 	const rawName = (row[layout.nameCol]?.text ?? '').trim();
-	const rawUid = layout.uidCol >= 0 ? (row[layout.uidCol]?.text ?? '').replace(/[^\d]/g, '') : '';
-	const uid = rawUid ? Number(rawUid) : undefined;
-	const rawSeed = layout.seedCol >= 0 ? (row[layout.seedCol]?.text ?? '').trim() : '';
-	const rawTeam = layout.teamCol >= 0 ? (row[layout.teamCol]?.text ?? '').trim() : '';
-	const rawRes = layout.resultCol >= 0 ? (row[layout.resultCol]?.text ?? '').trim() : '';
-	const rawRank =
-		layout.rankCol >= 0 ? (row[layout.rankCol]?.text ?? '').replace(/[^\d]/g, '') : '';
-	const rank = rawRank ? Number(rawRank) : undefined;
+	const uid = parsePositiveDigits(row, layout.uidCol);
+	const rank = parsePositiveDigits(row, layout.rankCol);
 	const rawCountry =
-		layout.countryCol >= 0
-			? (row[layout.countryCol]?.text ?? '').trim() ||
-				(row[layout.countryCol + 1]?.text ?? '').trim()
-			: '';
+		parseCellText(row, layout.countryCol) || parseCellText(row, layout.countryCol + 1);
 	const { country, countryCode } = normalizeCountry(rawCountry);
 
 	return {
 		rawName,
 		uid,
-		rawSeed,
-		rawTeam,
-		rawRes,
+		rawSeed: parseCellText(row, layout.seedCol),
+		rawTeam: parseCellText(row, layout.teamCol),
+		rawRes: parseCellText(row, layout.resultCol),
 		country,
 		countryCode,
-		player: {
-			...(uid && uid > 0 ? { uid } : {}),
-			username: rawName,
-			...(country ? { country } : {}),
-			...(countryCode ? { countryCode } : {}),
-			...(rank && rank > 0 ? { rank } : {})
-		}
+		player: compact({ uid, username: rawName, country, countryCode, rank })
 	};
+}
+
+function mergeStandingContinuation(
+	lastTeam: TournamentStanding,
+	fields: ReturnType<typeof parseStandingsRowFields>
+): void {
+	lastTeam.players.push(fields.player);
+	if (!fields.rawRes) return;
+	if (
+		lastTeam.placement === 'Participant' ||
+		placementToRank(fields.rawRes) < (lastTeam.placementRank ?? 900)
+	) {
+		const better = normalizePlacement(fields.rawRes);
+		lastTeam.placement = better;
+		lastTeam.placementRank = placementToRank(better);
+	}
 }
 
 export function parseTeamStandingsGrid(grid: Grid, isTeam = true): TournamentStanding[] {
@@ -1120,30 +1170,21 @@ export function parseTeamStandingsGrid(grid: Grid, isTeam = true): TournamentSta
 			(!fields.rawTeam || isNumericTeamCell);
 
 		if (isContinuation && lastTeam) {
-			lastTeam.players.push(fields.player);
-			if (
-				fields.rawRes &&
-				(lastTeam.placement === 'Participant' ||
-					placementToRank(fields.rawRes) < (lastTeam.placementRank ?? 900))
-			) {
-				const better = normalizePlacement(fields.rawRes);
-				lastTeam.placement = better;
-				lastTeam.placementRank = placementToRank(better);
-			}
+			mergeStandingContinuation(lastTeam, fields);
 			continue;
 		}
 
 		const teamName = fields.rawTeam && !isNumericTeamCell ? fields.rawTeam : undefined;
 		const placement = fields.rawRes ? normalizePlacement(fields.rawRes) : 'Participant';
-		const entry: TournamentStanding = {
+		const entry: TournamentStanding = compact({
 			placement,
 			placementRank: fields.rawRes ? placementToRank(placement) : 100,
-			...(fields.rawSeed ? { seed: fields.rawSeed } : {}),
-			...(teamName ? { teamName } : {}),
-			...(fields.country ? { country: fields.country } : {}),
-			...(fields.countryCode ? { countryCode: fields.countryCode } : {}),
+			seed: fields.rawSeed || undefined,
+			teamName,
+			country: fields.country,
+			countryCode: fields.countryCode,
 			players: [fields.player]
-		};
+		});
 
 		standings.push(entry);
 		lastTeam = isTeam && teamName ? entry : null;
@@ -1233,6 +1274,15 @@ function findRowUnixTimestamp(row: Grid[number], startCol: number): number | und
 	return undefined;
 }
 
+function extractHttpHref(row: Grid[number], col: number): string | undefined {
+	const href = col >= 0 ? row[col]?.href : undefined;
+	return href && /^https?:\/\//i.test(href) ? href : undefined;
+}
+
+function readOptionalCol(row: Grid[number], col: number): string | undefined {
+	return col >= 0 ? cleanOptionalText(row[col]?.text) : undefined;
+}
+
 function parseScheduleMatchRow(
 	row: Grid[number],
 	cols: ScheduleCols,
@@ -1250,10 +1300,10 @@ function parseScheduleMatchRow(
 	const scores = parseScheduleScorePair(s0, s1, s2);
 	if (!scores) return null;
 
-	const noText = cols.no >= 0 ? (row[cols.no]?.text ?? '').trim() : undefined;
-	const explicitId = cols.id >= 0 ? cleanOptionalText(row[cols.id]?.text) : undefined;
+	const noText = readOptionalCol(row, cols.no);
+	const explicitId = readOptionalCol(row, cols.id);
 	const info = inferBracketAndRound(explicitId, currentHeading, noText);
-	const roundSlug = (info.round ?? 'M')
+	const roundSlug = info.round
 		.replace(/[^A-Z0-9]/gi, '')
 		.slice(0, 4)
 		.toUpperCase();
@@ -1262,41 +1312,33 @@ function parseScheduleMatchRow(
 		usedIds
 	);
 
-	const timestamp = findRowUnixTimestamp(row, cols.vod);
-	const vodHref = cols.vod >= 0 ? row[cols.vod]?.href : undefined;
-	const vodUrl = vodHref && /^https?:\/\//i.test(vodHref) ? vodHref : undefined;
-	const roomHref = cols.room >= 0 ? row[cols.room]?.href : undefined;
-	const mpLink = roomHref && /^https?:\/\//i.test(roomHref) ? roomHref : undefined;
-	const roomId = cols.room >= 0 ? cleanOptionalText(row[cols.room]?.text) : undefined;
-	const date = cols.time >= 0 ? cleanOptionalText(row[cols.time]?.text) : undefined;
-	const referee = cols.ref >= 0 ? cleanOptionalText(row[cols.ref]?.text) : undefined;
-	const streamer = cols.streamer >= 0 ? cleanOptionalText(row[cols.streamer]?.text) : undefined;
-	const commentator = cols.comm >= 0 ? cleanOptionalText(row[cols.comm]?.text) : undefined;
-	const resultType = inferMatchResultType({
-		scoreA: scores.scoreA,
-		scoreB: scores.scoreB,
-		mapsCount: 0,
-		rawTexts: [s0, s1, s2, date, roomId, referee]
-	});
+	const roomId = readOptionalCol(row, cols.room);
+	const date = readOptionalCol(row, cols.time);
+	const referee = readOptionalCol(row, cols.ref);
 
-	return {
+	return compact({
 		id: matchId,
 		round: info.round,
 		bracket: info.bracket,
-		...(roomId ? { roomId } : {}),
-		...(date ? { date } : {}),
-		...(timestamp ? { timestamp } : {}),
+		roomId,
+		date,
+		timestamp: findRowUnixTimestamp(row, cols.vod),
 		teamA,
 		teamB,
 		scoreA: scores.scoreA,
 		scoreB: scores.scoreB,
-		...(referee ? { referee } : {}),
-		...(streamer ? { streamer } : {}),
-		...(commentator ? { commentator } : {}),
-		...(vodUrl ? { vodUrl } : {}),
-		...(mpLink ? { mpLink } : {}),
-		...(resultType ? { resultType } : {})
-	};
+		referee,
+		streamer: readOptionalCol(row, cols.streamer),
+		commentator: readOptionalCol(row, cols.comm),
+		vodUrl: extractHttpHref(row, cols.vod),
+		mpLink: extractHttpHref(row, cols.room),
+		resultType: inferMatchResultType({
+			scoreA: scores.scoreA,
+			scoreB: scores.scoreB,
+			mapsCount: 0,
+			rawTexts: [s0, s1, s2, date, roomId, referee]
+		})
+	});
 }
 
 export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] {
@@ -1356,6 +1398,59 @@ function cleanStackedScore(s?: string): number | undefined {
 	return /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
+const BRACKET_MARKER_RESETS: Array<[RegExp, Partial<StackedSectionState>]> = [
+	[
+		/^cross\s*bracket$/i,
+		{
+			currentSection: 'Cross Bracket Finals',
+			isLosersSubSection: true,
+			justSawLosersLabel: true,
+			isCrossBracket: true,
+			seenHeaderInSection: false,
+			losersSubCount: 0
+		}
+	],
+	[
+		/^winners?\s*bracket$/i,
+		{
+			isLosersSubSection: false,
+			justSawLosersLabel: false,
+			isCrossBracket: false,
+			seenHeaderInSection: false,
+			losersSubCount: 0
+		}
+	],
+	[
+		/^bracket\s*reset$/i,
+		{
+			currentSection: 'Grand Finals',
+			isLosersSubSection: false,
+			justSawLosersLabel: false,
+			isCrossBracket: false,
+			seenHeaderInSection: false,
+			losersSubCount: 0
+		}
+	]
+];
+
+function applySectionHeadingUpdate(
+	row: Grid[number],
+	heading: string,
+	state: StackedSectionState
+): void {
+	state.currentSection = row.find((c) => c.text.trim())?.text.trim() ?? heading;
+	if (state.justSawLosersLabel || /loser/i.test(state.currentSection)) {
+		if (state.isCrossBracket) state.currentSection = 'Cross Bracket Finals';
+		state.isLosersSubSection = true;
+	} else {
+		state.isLosersSubSection = false;
+		state.losersSubCount = 0;
+	}
+	state.justSawLosersLabel = false;
+	state.isCrossBracket = false;
+	state.seenHeaderInSection = false;
+}
+
 function updateStackedSectionState(
 	row: Grid[number],
 	lower: string[],
@@ -1365,8 +1460,8 @@ function updateStackedSectionState(
 	const hasTableHeader = lower.some((c) => c === 'match' || c === 'result' || c === 'final result');
 
 	if (
-		earlyCells.some((c) => /^(losers?'?s?\s*bracket|finals?\s*losers?\s*bracket)$/i.test(c)) &&
-		!hasTableHeader
+		!hasTableHeader &&
+		earlyCells.some((c) => /^(losers?'?s?\s*bracket|finals?\s*losers?\s*bracket)$/i.test(c))
 	) {
 		state.isLosersSubSection = true;
 		state.justSawLosersLabel = true;
@@ -1377,43 +1472,17 @@ function updateStackedSectionState(
 		}
 		return true;
 	}
-	if (earlyCells.some((c) => /^cross\s*bracket$/i.test(c))) {
-		Object.assign(state, {
-			currentSection: 'Cross Bracket Finals',
-			isLosersSubSection: true,
-			justSawLosersLabel: true,
-			isCrossBracket: true,
-			seenHeaderInSection: false,
-			losersSubCount: 0
-		});
-		return true;
-	}
-	if (earlyCells.some((c) => /^winners?\s*bracket$/i.test(c))) {
-		Object.assign(state, {
-			isLosersSubSection: false,
-			justSawLosersLabel: false,
-			isCrossBracket: false,
-			seenHeaderInSection: false,
-			losersSubCount: 0
-		});
-		return true;
-	}
-	if (earlyCells.some((c) => /^bracket\s*reset$/i.test(c))) {
-		Object.assign(state, {
-			currentSection: 'Grand Finals',
-			isLosersSubSection: false,
-			justSawLosersLabel: false,
-			isCrossBracket: false,
-			seenHeaderInSection: false,
-			losersSubCount: 0
-		});
-		return true;
+
+	for (const [pattern, patch] of BRACKET_MARKER_RESETS) {
+		if (earlyCells.some((c) => pattern.test(c))) {
+			Object.assign(state, patch);
+			return true;
+		}
 	}
 
 	const firstNonEmpty = earlyCells.find(Boolean) ?? '';
 	if (
 		state.justSawLosersLabel &&
-		firstNonEmpty &&
 		!hasTableHeader &&
 		/^(round\s*\d+|finals?|semifinals?|quarterfinals?)$/i.test(firstNonEmpty)
 	) {
@@ -1427,17 +1496,7 @@ function updateStackedSectionState(
 
 	const heading = matchHeadingInRow(row.slice(0, 6).map((c) => c.text));
 	if (heading && !hasTableHeader && !lower.includes('1st map')) {
-		state.currentSection = row.find((c) => c.text.trim())?.text.trim() ?? heading;
-		if (state.justSawLosersLabel || /loser/i.test(state.currentSection)) {
-			if (state.isCrossBracket) state.currentSection = 'Cross Bracket Finals';
-			state.isLosersSubSection = true;
-		} else {
-			state.isLosersSubSection = false;
-			state.losersSubCount = 0;
-		}
-		state.justSawLosersLabel = false;
-		state.isCrossBracket = false;
-		state.seenHeaderInSection = false;
+		applySectionHeadingUpdate(row, heading, state);
 		return true;
 	}
 
@@ -1510,6 +1569,47 @@ function extractStackedSidePlayerScores(
 	return step === 2 && rowsPerSide === 2 && list.length < 2 ? [] : list;
 }
 
+function extractStackedMapAtCol(
+	sideA: Grid,
+	sideB: Grid,
+	cols: StackedCols,
+	rowsPerSide: number,
+	c: number
+): NonNullable<TournamentMatch['maps']>[number] | null {
+	const slotA = findSlotInSide(sideA, c);
+	const slotB = slotA ? '' : findSlotInSide(sideB, c);
+	const slot = slotA || slotB;
+	const scoreCol = cols.mapStep === 3 ? c + 2 : c + 1;
+	const valA = cleanStackedScore(sideA[0][scoreCol]?.text ?? sideA[0][c + 1]?.text);
+	const valB = cleanStackedScore(sideB[0][scoreCol]?.text ?? sideB[0][c + 1]?.text);
+	if (!slot && (valA === undefined || valB === undefined || (valA === 0 && valB === 0))) {
+		return null;
+	}
+
+	const pickedBy =
+		slot === 'TB' ? ('TB' as const) : slotA ? ('A' as const) : slotB ? ('B' as const) : undefined;
+	const winner =
+		valA !== undefined && valB !== undefined && valA !== valB
+			? valA > valB
+				? ('A' as const)
+				: ('B' as const)
+			: undefined;
+
+	return compact({
+		slot: slot || undefined,
+		pickedBy,
+		scoreA: valA,
+		scoreB: valB,
+		winner,
+		playerScoresA: nonEmptyArr(
+			extractStackedSidePlayerScores(sideA, rowsPerSide, cols.player, c, cols.mapStep)
+		),
+		playerScoresB: nonEmptyArr(
+			extractStackedSidePlayerScores(sideB, rowsPerSide, cols.player, c, cols.mapStep)
+		)
+	});
+}
+
 function extractStackedMaps(
 	sideA: Grid,
 	sideB: Grid,
@@ -1518,34 +1618,11 @@ function extractStackedMaps(
 ): NonNullable<TournamentMatch['maps']> {
 	const maps: NonNullable<TournamentMatch['maps']> = [];
 	const endMapCol = cols.ban > cols.mapStart ? cols.ban : cols.result;
-	const step = cols.mapStep;
 
-	for (let c = cols.mapStart; c < endMapCol - 1; c += step) {
-		const slotA = findSlotInSide(sideA, c);
-		const slotB = slotA ? '' : findSlotInSide(sideB, c);
-		const slot = slotA || slotB;
-		const pickedBy =
-			slot === 'TB' ? ('TB' as const) : slotA ? ('A' as const) : slotB ? ('B' as const) : undefined;
-		const scoreCol = step === 3 ? c + 2 : c + 1;
-		const valA = cleanStackedScore(sideA[0][scoreCol]?.text ?? sideA[0][c + 1]?.text);
-		const valB = cleanStackedScore(sideB[0][scoreCol]?.text ?? sideB[0][c + 1]?.text);
-		if (!slot && (valA === undefined || valB === undefined || (valA === 0 && valB === 0))) continue;
-
-		const playerScoresA = extractStackedSidePlayerScores(sideA, rowsPerSide, cols.player, c, step);
-		const playerScoresB = extractStackedSidePlayerScores(sideB, rowsPerSide, cols.player, c, step);
-		maps.push({
-			...(slot ? { slot } : {}),
-			...(pickedBy ? { pickedBy } : {}),
-			...(valA !== undefined ? { scoreA: valA } : {}),
-			...(valB !== undefined ? { scoreB: valB } : {}),
-			...(valA !== undefined && valB !== undefined && valA !== valB
-				? { winner: valA > valB ? 'A' : 'B' }
-				: {}),
-			...(playerScoresA.length > 0 ? { playerScoresA } : {}),
-			...(playerScoresB.length > 0 ? { playerScoresB } : {})
-		});
+	for (let c = cols.mapStart; c < endMapCol - 1; c += cols.mapStep) {
+		const map = extractStackedMapAtCol(sideA, sideB, cols, rowsPerSide, c);
+		if (map) maps.push(map);
 	}
-
 	return maps;
 }
 
@@ -1559,6 +1636,23 @@ function extractStackedBans(rows: Grid, cols: StackedCols): string[] {
 		}
 	}
 	return found;
+}
+
+function resolveStackedMatchId(
+	state: StackedSectionState,
+	matchIdRaw: string,
+	usedIds: Set<string>
+): string {
+	const basePrefix = state.currentSection
+		.replace(/[^A-Z0-9]/gi, '')
+		.slice(0, 4)
+		.toUpperCase();
+	const bracketPrefix = !state.isLosersSubSection
+		? ''
+		: state.losersSubCount > 0
+			? `L${state.losersSubCount + 1}-`
+			: 'L-';
+	return allocateUniqueMatchId(`${bracketPrefix}${basePrefix}-${matchIdRaw}`, usedIds);
 }
 
 function buildStackedMatch(
@@ -1581,49 +1675,34 @@ function buildStackedMatch(
 	if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) return null;
 
 	const maps = extractStackedMaps(sideA, sideB, cols, rowsPerSide);
-	const bansA = extractStackedBans(sideA, cols);
-	const bansB = extractStackedBans(sideB, cols);
 	const ref = cols.ref >= 0 ? (sideA[0][cols.ref]?.text ?? '').trim() || undefined : undefined;
 	const date = cols.time >= 0 ? (sideA[0][cols.time]?.text ?? '').trim() || undefined : undefined;
-
 	const sectionForInfer =
 		state.isLosersSubSection && !/loser|cross\s*bracket/i.test(state.currentSection)
 			? `Losers ${state.currentSection}${state.losersSubCount > 0 ? ` R${state.losersSubCount + 1}` : ''}`
 			: state.currentSection;
 	const info = inferBracketAndRound(undefined, sectionForInfer, matchIdRaw);
-	const resultType = inferMatchResultType({
-		scoreA,
-		scoreB,
-		mapsCount: maps.length,
-		rawTexts: [date, ref, ...block.flat().map((c) => c.text)]
-	});
 
-	const basePrefix = state.currentSection
-		.replace(/[^A-Z0-9]/gi, '')
-		.slice(0, 4)
-		.toUpperCase();
-	const bracketPrefix = state.isLosersSubSection
-		? state.losersSubCount > 0
-			? `L${state.losersSubCount + 1}-`
-			: 'L-'
-		: '';
-	const matchId = allocateUniqueMatchId(`${bracketPrefix}${basePrefix}-${matchIdRaw}`, usedIds);
-
-	return {
-		id: matchId,
+	return compact({
+		id: resolveStackedMatchId(state, matchIdRaw, usedIds),
 		round: info.round,
 		bracket: info.bracket,
-		...(date ? { date } : {}),
+		date,
 		teamA,
 		teamB,
 		scoreA,
 		scoreB,
-		...(ref ? { referee: ref } : {}),
-		...(bansA.length > 0 ? { bansA } : {}),
-		...(bansB.length > 0 ? { bansB } : {}),
-		...(maps.length > 0 ? { maps } : {}),
-		...(resultType ? { resultType } : {})
-	};
+		referee: ref,
+		bansA: nonEmptyArr(extractStackedBans(sideA, cols)),
+		bansB: nonEmptyArr(extractStackedBans(sideB, cols)),
+		maps: nonEmptyArr(maps),
+		resultType: inferMatchResultType({
+			scoreA,
+			scoreB,
+			mapsCount: maps.length,
+			rawTexts: [date, ref, ...block.flat().map((c) => c.text)]
+		})
+	});
 }
 
 export function parseStackedMatchesGrid(

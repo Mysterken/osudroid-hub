@@ -1,5 +1,5 @@
 import type { TournamentMatch } from '../../../src/lib/models/tournament.ts';
-import { parseStandardTabsEdition, SLOT_REGEX } from '../parsers/shared.ts';
+import { compact, parseStandardTabsEdition, SLOT_REGEX } from '../parsers/shared.ts';
 import { fetchSheetGrid, fetchSpreadsheetTabs } from '../sheetClient.ts';
 import type { ArchiveManifestEntry, EditionImporter, Grid } from '../types.ts';
 
@@ -40,6 +40,25 @@ function parseSlotBan(raw?: string): string[] {
 	return SLOT_REGEX.test(value) ? [value] : [];
 }
 
+function resolveOddt11Pick(
+	slotCand: string,
+	pickDir: string,
+	picksA: string[],
+	picksB: string[]
+): 'A' | 'B' | 'TB' | undefined {
+	if (!SLOT_REGEX.test(slotCand)) return undefined;
+	if (slotCand === 'TB') return 'TB';
+	if (pickDir === '▲') {
+		picksA.push(slotCand);
+		return 'A';
+	}
+	if (pickDir === '▼') {
+		picksB.push(slotCand);
+		return 'B';
+	}
+	return undefined;
+}
+
 function parseOddt11MapColumn(
 	grid: Grid,
 	r: number,
@@ -57,25 +76,19 @@ function parseOddt11MapColumn(
 	const hasValidSlot = SLOT_REGEX.test(slotCand);
 	if (!hasValidSlot && Math.max(sA ?? 0, sB ?? 0) < 100) return null;
 
-	let pickedBy: 'A' | 'B' | 'TB' | undefined;
-	if (hasValidSlot) {
-		if (slotCand === 'TB') pickedBy = 'TB';
-		else if (pickDir === '▲') {
-			picksA.push(slotCand);
-			pickedBy = 'A';
-		} else if (pickDir === '▼') {
-			picksB.push(slotCand);
-			pickedBy = 'B';
-		}
-	}
+	const scoreA = sA ?? 0;
+	const scoreB = sB ?? 0;
+	const pickedBy = resolveOddt11Pick(slotCand, pickDir, picksA, picksB);
+	const winner =
+		scoreA !== scoreB ? (scoreA > scoreB ? ('A' as const) : ('B' as const)) : undefined;
 
-	return {
-		...(hasValidSlot ? { slot: slotCand } : {}),
-		...(pickedBy ? { pickedBy } : {}),
-		scoreA: sA ?? 0,
-		scoreB: sB ?? 0,
-		...(sA !== sB ? { winner: (sA ?? 0) > (sB ?? 0) ? 'A' : 'B' } : {})
-	};
+	return compact({
+		slot: hasValidSlot ? slotCand : undefined,
+		pickedBy,
+		scoreA,
+		scoreB,
+		winner
+	});
 }
 
 function buildOddt11PairMap(grid: Grid): Map<string, Oddt11MatchDetail> {

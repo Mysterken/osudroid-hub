@@ -8,10 +8,12 @@ import { normalizeCountry } from '../countryUtils.ts';
 import { fetchSheetGrid, fetchSpreadsheetTabs } from '../sheetClient.ts';
 import type { ArchiveManifestEntry, Grid, TournamentMappoolMap } from '../types.ts';
 import {
+	compact,
 	derivePlacementsFromMatches,
 	extractOsuBeatmapInfo,
 	findTiebreakerSetId,
 	formatRoundTitle,
+	nonEmptyArr,
 	normalizePlacement,
 	placementToRank,
 	ROUND_HEADINGS,
@@ -223,6 +225,30 @@ function addMissingMatchPlayers(
 	}
 }
 
+function parseLegacyPoolMapRow(
+	modPrefix: string,
+	numText: string,
+	titleText: string,
+	href: string | undefined,
+	mapCount: number
+): TournamentMappoolMap | null {
+	if (!titleText.includes(' - ') || /https?:/i.test(titleText)) return null;
+	const slot =
+		modPrefix === 'TB' ? 'TB' : `${modPrefix}${/^\d+$/.test(numText) ? numText : mapCount + 1}`;
+	return { slot, title: titleText, ...extractOsuBeatmapInfo([href]) };
+}
+
+function flushLegacyPoolRound(
+	mappools: TournamentMappoolRound[],
+	round: string,
+	maps: TournamentMappoolMap[],
+	packUrl?: string
+): void {
+	if (maps.length > 0) {
+		mappools.push(compact({ round, packUrl, maps }));
+	}
+}
+
 export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<Tournament>> {
 	const sheetUrl = `https://docs.google.com/spreadsheets/d/${spec.sheetId}/edit?usp=sharing`;
 	const tabs = await fetchSpreadsheetTabs(spec.sheetId);
@@ -239,50 +265,38 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 	let currentModPrefix = 'NM';
 	let inMainParticipantList = false;
 
-	const flushRound = () => {
-		if (currentMaps.length > 0) {
-			mappools.push({
-				round: currentRound,
-				...(currentPackUrl ? { packUrl: currentPackUrl } : {}),
-				maps: currentMaps
-			});
-		}
-		currentMaps = [];
-		currentPackUrl = undefined;
-	};
-
 	for (let r = 0; r < grid.length; r++) {
 		const row = grid[r];
 		const texts = row.map((c) => c.text.trim());
+		const c1 = texts[1] ?? '';
 
-		const roundCandidate = isRoundLabel(texts[1] ?? '');
+		const roundCandidate = isRoundLabel(c1);
 		if (roundCandidate) {
-			flushRound();
+			flushLegacyPoolRound(mappools, currentRound, currentMaps, currentPackUrl);
 			currentRound = roundCandidate;
+			currentMaps = [];
+			currentPackUrl = undefined;
 			inMainParticipantList = /^participant$/i.test(texts[0] ?? '');
 			continue;
 		}
 
 		recordOddt12Col0(texts[0] ?? '', inMainParticipantList, refs, players);
-		if (/tournament rules/i.test(texts[1] ?? '')) inMainParticipantList = false;
+		if (/tournament rules/i.test(c1)) inMainParticipantList = false;
 
-		if (/download link/i.test(texts[1] ?? '') || /https?:\/\/drive\.google/i.test(texts[3] ?? '')) {
+		if (/download link/i.test(c1) || /https?:\/\/drive\.google/i.test(texts[3] ?? '')) {
 			const url = row[3]?.href || texts[3]?.match(/https?:\/\/\S+/)?.[0];
 			if (url && !currentPackUrl) currentPackUrl = url;
 		}
-
-		const c1 = texts[1] ?? '';
 		if (c1 && MOD_LABEL_REGEX.test(c1)) currentModPrefix = detectModPrefix(c1);
 
-		const c3 = texts[3] ?? '';
-		if (c3.includes(' - ') && !/https?:/i.test(c3)) {
-			const c2 = texts[2] ?? '';
-			const slot =
-				currentModPrefix === 'TB'
-					? 'TB'
-					: `${currentModPrefix}${/^\d+$/.test(c2) ? c2 : currentMaps.length + 1}`;
-			currentMaps.push({ slot, title: c3, ...extractOsuBeatmapInfo([row[3]?.href]) });
-		}
+		const mapEntry = parseLegacyPoolMapRow(
+			currentModPrefix,
+			texts[2] ?? '',
+			texts[3] ?? '',
+			row[3]?.href,
+			currentMaps.length
+		);
+		if (mapEntry) currentMaps.push(mapEntry);
 
 		const parsedMatch = parseOddt12MatchBlock(grid, r, texts, currentRound, matches.length + 1);
 		if (parsedMatch) {
@@ -291,28 +305,29 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 		}
 	}
 
-	flushRound();
+	flushLegacyPoolRound(mappools, currentRound, currentMaps, currentPackUrl);
 	addMissingMatchPlayers(matches, players);
 
 	const standings = derivePlacementsFromMatches([...players.values()], matches);
-	const tiebreakerSetId = findTiebreakerSetId(mappools);
-	return {
+	const staff =
+		refs.size > 0
+			? [
+					{
+						role: 'Referee',
+						grantsBadge: true,
+						players: [...refs].map((username) => ({ username }))
+					}
+				]
+			: [];
+
+	return compact({
 		links: { sheet: sheetUrl },
 		standings,
-		staff:
-			refs.size > 0
-				? [
-						{
-							role: 'Referee',
-							grantsBadge: true,
-							players: [...refs].map((username) => ({ username }))
-						}
-					]
-				: [],
+		staff,
 		mappools,
-		...(tiebreakerSetId ? { tiebreakerSetId } : {}),
+		tiebreakerSetId: findTiebreakerSetId(mappools),
 		matches
-	};
+	});
 }
 
 function parseOddt3ParticipantRow(
@@ -344,6 +359,18 @@ function parseOddt3ParticipantRow(
 	};
 }
 
+function extractOddt3SlotTokens(rowTexts: string[]): string[] {
+	return rowTexts
+		.slice(14, 20)
+		.map((t) => t.toUpperCase())
+		.filter((t) => SLOT_REGEX.test(t));
+}
+
+function parseOddt3SingleBan(cellText?: string): string[] | undefined {
+	const upper = (cellText ?? '').toUpperCase();
+	return SLOT_REGEX.test(upper) ? [upper] : undefined;
+}
+
 function parseOddt3MatchRow(
 	texts: string[],
 	nextTexts: string[],
@@ -356,51 +383,37 @@ function parseOddt3MatchRow(
 		return null;
 	}
 
+	const picksA = extractOddt3SlotTokens(texts);
+	const picksB = extractOddt3SlotTokens(nextTexts);
+	const isWbd = /win by default/i.test(texts[14] ?? '');
 	const resA = (texts[21] ?? '').trim();
 	const resB = (nextTexts[21] ?? '').trim();
+
 	let scoreA = /^\d+$/.test(resA) ? Number(resA) : Number.NaN;
 	let scoreB = /^\d+$/.test(resB) ? Number(resB) : Number.NaN;
-
-	const picksA = texts
-		.slice(14, 20)
-		.map((t) => t.toUpperCase())
-		.filter((t) => SLOT_REGEX.test(t));
-	const picksB = nextTexts
-		.slice(14, 20)
-		.map((t) => t.toUpperCase())
-		.filter((t) => SLOT_REGEX.test(t));
-	const isWbd = /win by default/i.test(texts[14] ?? '');
 	if (isWbd && !Number.isFinite(scoreA)) {
 		scoreA = 1;
 		scoreB = 0;
-	}
-	if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) {
+	} else if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) {
 		scoreA = picksA.length;
 		scoreB = picksB.length;
 	}
 
-	const banA = SLOT_REGEX.test((texts[20] ?? '').toUpperCase())
-		? [(texts[20] ?? '').toUpperCase()]
-		: [];
-	const banB = SLOT_REGEX.test((nextTexts[20] ?? '').toUpperCase())
-		? [(nextTexts[20] ?? '').toUpperCase()]
-		: [];
-
-	return {
+	return compact({
 		id: matchLetter,
 		round: currentRound,
-		bracket: 'upper',
+		bracket: 'upper' as const,
 		date: texts[11] ? `${texts[11]} ${nextTexts[11] ?? ''}`.trim() : undefined,
 		teamA: playerA,
 		teamB: playerB,
 		scoreA,
 		scoreB,
-		...(isWbd || scoreA + scoreB === 1 ? { resultType: 'wbd' as const } : {}),
-		...(picksA.length > 0 ? { picksA } : {}),
-		...(picksB.length > 0 ? { picksB } : {}),
-		...(banA.length > 0 ? { bansA: banA } : {}),
-		...(banB.length > 0 ? { bansB: banB } : {})
-	};
+		resultType: isWbd || scoreA + scoreB === 1 ? ('wbd' as const) : undefined,
+		picksA: nonEmptyArr(picksA),
+		picksB: nonEmptyArr(picksB),
+		bansA: parseOddt3SingleBan(texts[20]),
+		bansB: parseOddt3SingleBan(nextTexts[20])
+	});
 }
 
 export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<Tournament>> {
@@ -418,18 +431,6 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 	let currentPackUrl: string | undefined;
 	let currentModPrefix = 'NM';
 
-	const flushRound = () => {
-		if (currentMaps.length > 0) {
-			mappools.push({
-				round: currentRound,
-				...(currentPackUrl ? { packUrl: currentPackUrl } : {}),
-				maps: currentMaps
-			});
-		}
-		currentMaps = [];
-		currentPackUrl = undefined;
-	};
-
 	for (let r = 0; r < grid.length; r++) {
 		const row = grid[r];
 		const texts = row.map((c) => c.text.trim());
@@ -440,8 +441,10 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 		const c6 = texts[6] ?? '';
 		const headingMatch = ROUND_HEADINGS.find((h) => c6.toUpperCase() === h);
 		if (headingMatch) {
-			flushRound();
+			flushLegacyPoolRound(mappools, currentRound, currentMaps, currentPackUrl);
 			currentRound = formatRoundTitle(headingMatch);
+			currentMaps = [];
+			currentPackUrl = undefined;
 			continue;
 		}
 		if (/download link/i.test(c6)) {
@@ -449,15 +452,14 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 			if (url && !currentPackUrl) currentPackUrl = url;
 		} else {
 			if (c6 && MOD_LABEL_REGEX.test(c6)) currentModPrefix = detectModPrefix(c6);
-			const c8 = texts[8] ?? '';
-			if (c8.includes(' - ') && !/https?:/i.test(c8)) {
-				const c7 = texts[7] ?? '';
-				const slot =
-					currentModPrefix === 'TB'
-						? 'TB'
-						: `${currentModPrefix}${/^\d+$/.test(c7) ? c7 : currentMaps.length + 1}`;
-				currentMaps.push({ slot, title: c8, ...extractOsuBeatmapInfo([row[8]?.href]) });
-			}
+			const mapEntry = parseLegacyPoolMapRow(
+				currentModPrefix,
+				texts[7] ?? '',
+				texts[8] ?? '',
+				row[8]?.href,
+				currentMaps.length
+			);
+			if (mapEntry) currentMaps.push(mapEntry);
 		}
 
 		const nextTexts = (grid[r + 1] ?? []).map((c) => c.text.trim());
@@ -465,15 +467,14 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 		if (match) matches.push(match);
 	}
 
-	flushRound();
+	flushLegacyPoolRound(mappools, currentRound, currentMaps, currentPackUrl);
 	standings.sort((a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999));
 
-	const tiebreakerSetId = findTiebreakerSetId(mappools);
-	return {
+	return compact({
 		links: { sheet: sheetUrl },
 		standings,
 		mappools,
-		...(tiebreakerSetId ? { tiebreakerSetId } : {}),
+		tiebreakerSetId: findTiebreakerSetId(mappools),
 		matches
-	};
+	});
 }
