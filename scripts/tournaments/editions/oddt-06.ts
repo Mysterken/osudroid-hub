@@ -151,8 +151,10 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 			info = { round: 'Losers Round 1', bracket: 'lower' };
 		} else if (/^quarter\s*final$/i.test(currentSection) && sectionMatchIndex >= 4) {
 			info = { round: 'Losers Quarterfinals', bracket: 'lower' };
+		} else if (/^semi\s*final$/i.test(currentSection) && sectionMatchIndex >= 4) {
+			info = { round: 'Losers Round 4', bracket: 'lower' };
 		} else if (/^semi\s*final$/i.test(currentSection) && sectionMatchIndex >= 2) {
-			info = { round: 'Losers Semifinals', bracket: 'lower' };
+			info = { round: 'Losers Round 3', bracket: 'lower' };
 		} else if (/^final$/i.test(currentSection) && (r >= 199 || sectionMatchIndex >= 1)) {
 			info = { round: 'Losers Semifinals', bracket: 'lower' };
 		} else {

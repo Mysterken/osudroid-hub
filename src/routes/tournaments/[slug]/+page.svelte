@@ -12,6 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import type { PageData } from './$types';
 	import type { Tournament, TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
 	import {
 		ArrowDownIcon,
@@ -31,11 +32,20 @@
 
 	type StandingSortCol = 'placement' | 'name' | 'country' | 'seed';
 
+	let { data }: { data: PageData } = $props();
+
 	const slug = $derived(page.params.slug ?? '');
 
-	let isLoading = $state(true);
+	let isLoading = $state(false);
 	let errorMessage = $state<string | null>(null);
-	let tournament = $state<Tournament | null>(null);
+	let clientTournament = $state<Tournament | null>(null);
+	const tournament = $derived(
+		clientTournament?.slug === slug
+			? clientTournament
+			: data.tournament?.slug === slug
+				? data.tournament
+				: null
+	);
 	let activeTab = $state<'standings' | 'matches' | 'mappools' | 'qualifiers' | 'staff'>(
 		'standings'
 	);
@@ -215,10 +225,16 @@
 		const targetSlug = slug;
 		if (!targetSlug) return;
 
+		if (data.tournament?.slug === targetSlug) {
+			isLoading = false;
+			errorMessage = null;
+			return;
+		}
+
 		let cancelled = false;
 		isLoading = true;
 		errorMessage = null;
-		tournament = null;
+		clientTournament = null;
 		activeTab = 'standings';
 
 		fetch(`/api/tournaments/${encodeURIComponent(targetSlug)}`)
@@ -231,8 +247,8 @@
 				}
 				return (await res.json()) as Tournament;
 			})
-			.then((data) => {
-				if (!cancelled) tournament = data;
+			.then((loaded) => {
+				if (!cancelled) clientTournament = loaded;
 			})
 			.catch((err) => {
 				if (!cancelled) {

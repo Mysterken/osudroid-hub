@@ -21,7 +21,8 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		command: 'pnpm run build && PORT=4173 HOST=127.0.0.1 node build',
+		command:
+			'pnpm run build && PORT=4173 HOST=127.0.0.1 TOURNAMENTS_DIR=.svelte-kit/e2e-empty-tournaments node build',
 		url: 'http://127.0.0.1:4173/api/health',
 		reuseExistingServer: !process.env.CI,
 		timeout: 120_000

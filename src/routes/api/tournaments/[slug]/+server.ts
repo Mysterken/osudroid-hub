@@ -17,5 +17,9 @@ export const GET: RequestHandler = ({ params }) => {
 		return Response.json({ error: 'Tournament not found' }, { status: 404 });
 	}
 
-	return Response.json(tournament);
+	return Response.json(tournament, {
+		headers: {
+			'Cache-Control': 'public, max-age=60, stale-while-revalidate=300'
+		}
+	});
 };

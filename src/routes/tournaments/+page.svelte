@@ -5,32 +5,50 @@
 	import Footer from '#lib/components/layouts/Footer.svelte';
 	import TournamentBanner from '#lib/components/tournaments/TournamentBanner.svelte';
 	import HallOfFame from '#lib/components/tournaments/HallOfFame.svelte';
+	import type { PageData } from './$types';
 	import type { HallOfFameEntry, TournamentSummary } from '#lib/models/tournament.ts';
 	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		ExternalLinkIcon,
+		FileCode2Icon,
 		LoaderCircleIcon,
 		MedalIcon,
 		SearchIcon,
 		TrophyIcon
 	} from '@lucide/svelte';
 
-	let isLoading = $state(true);
-	let loadError = $state<string | null>(null);
-	let tournaments = $state<TournamentSummary[]>([]);
-	let hallOfFame = $state<HallOfFameEntry[]>([]);
-	let years = $state<number[]>([]);
-	let formats = $state<string[]>([]);
+	let { data }: { data: PageData } = $props();
 
+	let clientPayload = $state<{
+		tournaments: TournamentSummary[];
+		years: number[];
+		formats: string[];
+		hallOfFame: HallOfFameEntry[];
+	} | null>(null);
+	let isLoading = $state(false);
+	let loadError = $state<string | null>(null);
+
+	const tournaments = $derived(clientPayload?.tournaments ?? data.tournaments);
+	const hallOfFame = $derived(clientPayload?.hallOfFame ?? data.hallOfFame);
+	const years = $derived(clientPayload?.years ?? data.years);
+	const formats = $derived(clientPayload?.formats ?? data.formats);
+
+	let activeCategory = $state<'official' | 'unofficial'>('official');
 	let selectedYear = $state('all');
 	let selectedFormat = $state('all');
 	let searchText = $state('');
 	let sortBy = $state<'newest' | 'oldest' | 'participants' | 'matches' | 'maps'>('newest');
 
+	const officialCount = $derived(
+		tournaments.filter((t) => (t.category ?? 'official') === 'official').length
+	);
+	const unofficialCount = $derived(tournaments.filter((t) => t.category === 'unofficial').length);
+
 	let filteredTournaments = $derived.by(() => {
 		const q = searchText.trim().toLowerCase();
 		const filtered = tournaments.filter((t) => {
+			if ((t.category ?? 'official') !== activeCategory) return false;
 			if (selectedYear !== 'all' && String(t.year) !== selectedYear) return false;
 			if (selectedFormat !== 'all' && t.format !== selectedFormat) return false;
 			if (q) {
@@ -72,6 +90,8 @@
 	});
 
 	$effect(() => {
+		if (data.tournaments.length > 0) return;
+
 		let cancelled = false;
 		isLoading = true;
 		loadError = null;
@@ -86,12 +106,14 @@
 					hallOfFame?: HallOfFameEntry[];
 				};
 			})
-			.then((data) => {
+			.then((payload) => {
 				if (cancelled) return;
-				tournaments = data.tournaments ?? [];
-				years = data.years ?? [];
-				formats = data.formats ?? [];
-				hallOfFame = data.hallOfFame ?? [];
+				clientPayload = {
+					tournaments: payload.tournaments ?? [],
+					years: payload.years ?? [],
+					formats: payload.formats ?? [],
+					hallOfFame: payload.hallOfFame ?? []
+				};
 			})
 			.catch((err) => {
 				if (cancelled) return;
@@ -193,7 +215,38 @@
 			</div>
 		</div>
 
-		{#if !isLoading && hallOfFame.length > 0}
+		<div
+			class="flex flex-wrap items-center gap-2 border-b border-[#383838] pb-3"
+			role="tablist"
+			aria-label="Tournament Categories"
+		>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={activeCategory === 'official'}
+				onclick={() => (activeCategory = 'official')}
+				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
+				'official'
+					? 'bg-pink-600 text-white'
+					: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535]'}"
+			>
+				Official (ODDT) ({officialCount})
+			</button>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={activeCategory === 'unofficial'}
+				onclick={() => (activeCategory = 'unofficial')}
+				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
+				'unofficial'
+					? 'bg-pink-600 text-white'
+					: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535]'}"
+			>
+				Unofficial ({unofficialCount})
+			</button>
+		</div>
+
+		{#if !isLoading && activeCategory === 'official' && hallOfFame.length > 0}
 			<HallOfFame entries={hallOfFame} />
 		{/if}
 
@@ -286,20 +339,45 @@
 		{:else if loadError}
 			<div class="bg-[#2A2A2A] rounded-2xl py-16 text-center text-red-400">{loadError}</div>
 		{:else if filteredTournaments.length === 0}
-			<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl py-16 px-6 text-center">
-				<TrophyIcon size={40} class="mx-auto text-gray-500 mb-3" />
-				<p class="text-white font-semibold">No tournaments found</p>
-				<p class="text-sm text-gray-400 mt-1">
-					{#if tournaments.length === 0}
-						Import archived Google Sheets via <code
-							class="px-1.5 py-0.5 rounded bg-[#1A1A1A] text-pink-400"
-						>
-							pnpm run import:tournaments
+			<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl py-14 px-6 text-center">
+				{#if activeCategory === 'unofficial' && unofficialCount === 0}
+					<FileCode2Icon size={40} class="mx-auto text-pink-400 mb-3" />
+					<p class="text-white font-semibold text-base">No unofficial tournaments added yet</p>
+					<p class="text-sm text-gray-400 mt-1.5 max-w-xl mx-auto">
+						Developers can add any community or custom tournament by generating or dropping a
+						validated JSON file into <code class="px-1.5 py-0.5 rounded bg-[#1A1A1A] text-pink-300">
+							data/tournaments/unofficial/&lt;slug&gt;.json
 						</code>.
-					{:else}
-						Try adjusting your search or filter criteria.
-					{/if}
-				</p>
+					</p>
+					<div
+						class="mt-4 inline-flex flex-col gap-1.5 text-left bg-[#1A1A1A] border border-[#353535] rounded-xl p-3.5 text-xs text-gray-300"
+					>
+						<div>
+							<span class="text-gray-500">1. Scaffold starter file:</span>
+							<code class="ml-1.5 text-pink-300">
+								pnpm run tournament:init my-cup -- --name "My Cup" --format 2v2
+							</code>
+						</div>
+						<div>
+							<span class="text-gray-500">2. Validate schema:</span>
+							<code class="ml-1.5 text-emerald-300">pnpm run tournament:validate</code>
+						</div>
+					</div>
+				{:else}
+					<TrophyIcon size={40} class="mx-auto text-gray-500 mb-3" />
+					<p class="text-white font-semibold">No tournaments found</p>
+					<p class="text-sm text-gray-400 mt-1">
+						{#if tournaments.length === 0}
+							Import archived Google Sheets via <code
+								class="px-1.5 py-0.5 rounded bg-[#1A1A1A] text-pink-400"
+							>
+								pnpm run import:tournaments
+							</code>.
+						{:else}
+							Try adjusting your search or filter criteria.
+						{/if}
+					</p>
+				{/if}
 			</div>
 		{:else}
 			<div class="grid grid-cols-1 tablet-lg:grid-cols-2 gap-5">

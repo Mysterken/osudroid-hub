@@ -285,4 +285,51 @@ describe('tournamentService', () => {
 		expect(merged?.matches?.[0].playersB?.map((p) => p.uid)).toEqual([88888, 177086]);
 		expect(merged?.matches?.[0].countryA).toBe('JP');
 	});
+
+	it('discovers unofficial/ tournaments, tags category, and excludes them from official Hall of Fame', () => {
+		const unofficialDir = path.join(tempDir, 'unofficial');
+		fs.mkdirSync(unofficialDir, { recursive: true });
+		fs.writeFileSync(
+			path.join(unofficialDir, 'community-cup.json'),
+			JSON.stringify({
+				slug: 'community-cup',
+				name: 'Community Spring Cup',
+				shortName: 'CSC',
+				year: 2026,
+				startDate: '2026-04-01',
+				format: '1v1',
+				status: 'completed',
+				standings: [
+					{
+						placement: '1st',
+						placementRank: 1,
+						players: [{ uid: 99999, username: 'CommunityChamp', countryCode: 'FR' }]
+					}
+				],
+				matches: [
+					{
+						id: 'GF-1',
+						round: 'Grand Finals',
+						bracket: 'grand_finals',
+						teamA: 'CommunityChamp',
+						teamB: 'Challenger',
+						scoreA: 7,
+						scoreB: 5
+					}
+				]
+			})
+		);
+
+		const all = listTournaments();
+		const cupSummary = all.tournaments.find((t) => t.slug === 'community-cup');
+		expect(cupSummary?.category).toBe('unofficial');
+		expect(all.tournaments.find((t) => t.slug === 'oddt-17')?.category).toBe('official');
+		expect(all.hallOfFame.some((e) => e.username === 'CommunityChamp')).toBe(false);
+
+		const onlyUnofficial = listTournaments({ category: 'unofficial' });
+		expect(onlyUnofficial.tournaments.map((t) => t.slug)).toEqual(['community-cup']);
+
+		const fullCup = getTournamentBySlug('community-cup');
+		expect(fullCup?.category).toBe('unofficial');
+	});
 });

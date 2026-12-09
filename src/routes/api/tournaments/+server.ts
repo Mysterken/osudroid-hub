@@ -20,5 +20,9 @@ export const GET: RequestHandler = ({ url }) => {
 		);
 	}
 
-	return Response.json(listTournaments(parsed.output));
+	return Response.json(listTournaments(parsed.output), {
+		headers: {
+			'Cache-Control': 'public, max-age=60, stale-while-revalidate=300'
+		}
+	});
 };

@@ -3,6 +3,7 @@ import * as v from 'valibot';
 export const TournamentFormatSchema = v.picklist(['1v1', '2v2', '3v3', '4v4', 'team', 'country']);
 
 export const TournamentStatusSchema = v.picklist(['completed', 'ongoing', 'upcoming']);
+export const TournamentCategorySchema = v.picklist(['official', 'unofficial']);
 
 export const TournamentLinksSchema = v.object({
 	sheet: v.optional(v.string()),
@@ -157,6 +158,7 @@ export const TournamentSchema = v.object({
 	endDate: v.optional(v.string()),
 	format: TournamentFormatSchema,
 	status: TournamentStatusSchema,
+	category: v.optional(TournamentCategorySchema),
 	description: v.optional(v.string()),
 	bannerUrl: v.optional(v.string()),
 	badgeImageUrl: v.optional(v.string()),
@@ -176,6 +178,7 @@ export type TournamentPlayer = v.InferOutput<typeof TournamentPlayerSchema>;
 export type TournamentMappoolMap = v.InferOutput<typeof TournamentMappoolMapSchema>;
 export type TournamentFormat = v.InferOutput<typeof TournamentFormatSchema>;
 export type TournamentStatus = v.InferOutput<typeof TournamentStatusSchema>;
+export type TournamentCategory = v.InferOutput<typeof TournamentCategorySchema>;
 type TournamentLinks = v.InferOutput<typeof TournamentLinksSchema>;
 type TournamentBadgeGrant = v.InferOutput<typeof TournamentBadgeGrantSchema>;
 export type TournamentStanding = v.InferOutput<typeof TournamentStandingSchema>;
@@ -200,6 +203,7 @@ export interface TournamentSummary {
 	endDate?: string;
 	format: TournamentFormat;
 	status: TournamentStatus;
+	category?: TournamentCategory;
 	description?: string;
 	bannerUrl?: string;
 	tiebreakerSetId?: number;

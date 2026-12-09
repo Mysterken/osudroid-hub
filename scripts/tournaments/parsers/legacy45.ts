@@ -301,19 +301,32 @@ function parseRightHandMatches(
 			continue;
 		}
 
-		// 2-row 1v1 stacked match blocks (#05)
+		// 2-row 1v1 stacked match blocks (#05, including blank-date WBD rows like HiroXTaka vs aio12)
 		const isTimeStart = /^\d{1,2}\/\d{1,2}/.test(c11);
+		const col13A = (row[13]?.text ?? '').trim();
+		const col13B = (grid[r + 1]?.[13]?.text ?? '').trim();
+		const isBlankDateWbdBlock =
+			!c11 &&
+			col13A &&
+			col13B &&
+			!/^player$/i.test(col13A) &&
+			!/^player$/i.test(col13B) &&
+			[resCol, 45, 41, 37, 33, 29].some(
+				(rc) =>
+					/^\d+$/.test((row[rc]?.text ?? '').trim()) &&
+					/^\d+$/.test((grid[r + 1]?.[rc]?.text ?? '').trim())
+			);
 		if (
 			mode === '2row' &&
-			isTimeStart &&
+			(isTimeStart || isBlankDateWbdBlock) &&
 			grid[r + 1] &&
-			(row[13]?.text ?? '').trim() &&
-			(grid[r + 1][13]?.text ?? '').trim()
+			col13A &&
+			col13B
 		) {
 			const rowA = row;
 			const rowB = grid[r + 1];
-			const teamA = rowA[13].text.trim();
-			const teamB = rowB[13].text.trim();
+			const teamA = col13A;
+			const teamB = col13B;
 			if (/^player$/i.test(teamA) || /^player$/i.test(teamB)) continue;
 
 			const resCandidates = [resCol, 45, 41, 37, 33, 29];
@@ -379,7 +392,7 @@ function parseRightHandMatches(
 				id: `M-${matches.length + 1}`,
 				round: info.round,
 				bracket: info.bracket,
-				date: c11,
+				...(c11 ? { date: c11 } : {}),
 				teamA,
 				teamB,
 				scoreA,

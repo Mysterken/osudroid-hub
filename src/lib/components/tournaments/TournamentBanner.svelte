@@ -34,6 +34,11 @@
 
 	let imageError = $state(false);
 	let showCover = $derived(Boolean(bannerUrl && !imageError));
+	let resolvedBannerUrl = $derived(
+		compact && bannerUrl?.endsWith('/covers/cover@2x.jpg')
+			? bannerUrl.replace('/covers/cover@2x.jpg', '/covers/cover.jpg')
+			: bannerUrl
+	);
 
 	function statusColor(s: string): string {
 		if (s === 'upcoming') return 'bg-sky-500/20 text-sky-300 border-sky-400/40';
@@ -49,10 +54,11 @@
 >
 	{#if showCover}
 		<img
-			src={bannerUrl}
+			src={resolvedBannerUrl}
 			alt="{name} tiebreaker background"
 			class="absolute inset-0 w-full h-full object-cover object-center opacity-50 transition-opacity duration-300"
 			onerror={() => (imageError = true)}
+			decoding="async"
 			loading="lazy"
 		/>
 	{:else}

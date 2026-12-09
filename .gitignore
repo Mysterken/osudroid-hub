@@ -15,6 +15,7 @@ node_modules
 data/hashToIdCache.json
 data/analytics.db*
 data/tournaments/*.json
+data/tournaments/unofficial/
 data/tournaments/*.tmp
 data/tournaments/.player-cache.json
 data/tournaments/overrides/

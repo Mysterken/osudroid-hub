@@ -6,6 +6,7 @@ import {
 	type HallOfFameEntry,
 	type PlayerTournamentEntry,
 	type Tournament,
+	type TournamentCategory,
 	type TournamentSearchIndex,
 	type TournamentStanding,
 	type TournamentSummary
@@ -19,9 +20,22 @@ import {
 } from '#lib/models/tournamentOverrides.ts';
 import logger from '#lib/utils/logger.ts';
 
-let tournamentsDir = path.resolve('data/tournaments');
+const SCAN_THROTTLE_MS = 5_000;
+
+interface CachedCatalog {
+	summaries: TournamentSummary[];
+	years: number[];
+	formats: string[];
+	hallOfFame: HallOfFameEntry[];
+}
+
+let tournamentsDir = process.env.TOURNAMENTS_DIR
+	? path.resolve(process.env.TOURNAMENTS_DIR)
+	: path.resolve('data/tournaments');
 let cachedMtimeSignature = '';
 let cachedTournaments: Tournament[] = [];
+let cachedCatalog: CachedCatalog | null = null;
+let lastScanAt = 0;
 
 /**
  * Override the tournaments JSON directory and reset the in-memory cache (primarily for tests).
@@ -30,6 +44,41 @@ export function configureTournamentsDir(customDir: string): void {
 	tournamentsDir = customDir;
 	cachedMtimeSignature = '';
 	cachedTournaments = [];
+	cachedCatalog = null;
+	lastScanAt = 0;
+}
+
+interface ScannedJsonFile {
+	name: string;
+	fullPath: string;
+	mtimeMs: number;
+	size: number;
+	defaultCategory: TournamentCategory;
+}
+
+function scanJsonFiles(
+	dir: string,
+	prefix: string,
+	defaultCategory: TournamentCategory
+): ScannedJsonFile[] {
+	if (!fs.existsSync(dir)) return [];
+	return fs
+		.readdirSync(dir, { withFileTypes: true })
+		.filter(
+			(entry) => entry.isFile() && entry.name.endsWith('.json') && !entry.name.startsWith('.')
+		)
+		.map((entry) => {
+			const fullPath = path.join(dir, entry.name);
+			const stat = fs.statSync(fullPath);
+			return {
+				name: `${prefix}${entry.name}`,
+				fullPath,
+				mtimeMs: stat.mtimeMs,
+				size: stat.size,
+				defaultCategory
+			};
+		})
+		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function loadValidatedOverride<T>(
@@ -59,45 +108,29 @@ function loadAllTournaments(): Tournament[] {
 	if (!fs.existsSync(tournamentsDir)) {
 		cachedMtimeSignature = '';
 		cachedTournaments = [];
+		cachedCatalog = null;
+		lastScanAt = 0;
 		return cachedTournaments;
 	}
 
-	const entries = fs
-		.readdirSync(tournamentsDir, { withFileTypes: true })
-		.filter(
-			(entry) => entry.isFile() && entry.name.endsWith('.json') && !entry.name.startsWith('.')
-		)
-		.map((entry) => {
-			const fullPath = path.join(tournamentsDir, entry.name);
-			const stat = fs.statSync(fullPath);
-			return { name: entry.name, fullPath, mtimeMs: stat.mtimeMs, size: stat.size };
-		})
-		.sort((a, b) => a.name.localeCompare(b.name));
+	const now = Date.now();
+	if (!process.env.VITEST && cachedMtimeSignature !== '' && now - lastScanAt < SCAN_THROTTLE_MS) {
+		return cachedTournaments;
+	}
+
+	const entries = [
+		...scanJsonFiles(tournamentsDir, '', 'official'),
+		...scanJsonFiles(path.join(tournamentsDir, 'unofficial'), 'unofficial/', 'unofficial')
+	];
 
 	const overridesDir = path.join(tournamentsDir, 'overrides');
-	const overrideEntries = fs.existsSync(overridesDir)
-		? fs
-				.readdirSync(overridesDir, { withFileTypes: true })
-				.filter(
-					(entry) => entry.isFile() && entry.name.endsWith('.json') && !entry.name.startsWith('.')
-				)
-				.map((entry) => {
-					const fullPath = path.join(overridesDir, entry.name);
-					const stat = fs.statSync(fullPath);
-					return {
-						name: `overrides/${entry.name}`,
-						fullPath,
-						mtimeMs: stat.mtimeMs,
-						size: stat.size
-					};
-				})
-				.sort((a, b) => a.name.localeCompare(b.name))
-		: [];
+	const overrideEntries = scanJsonFiles(overridesDir, 'overrides/', 'official');
 
 	const signature = [...entries, ...overrideEntries]
 		.map((e) => `${e.name}:${e.mtimeMs}:${e.size}`)
 		.join('|');
 	if (signature === cachedMtimeSignature && cachedMtimeSignature !== '') {
+		lastScanAt = now;
 		return cachedTournaments;
 	}
 
@@ -127,11 +160,15 @@ function loadAllTournaments(): Tournament[] {
 				);
 				continue;
 			}
-			const editionOv = editionOverrides.get(result.output.slug.toLowerCase());
+			const withCategory: Tournament = {
+				...result.output,
+				category: result.output.category ?? entry.defaultCategory
+			};
+			const editionOv = editionOverrides.get(withCategory.slug.toLowerCase());
 			const merged =
 				entitiesOverride || editionOv
-					? applyTournamentOverrides(result.output, entitiesOverride, editionOv)
-					: result.output;
+					? applyTournamentOverrides(withCategory, entitiesOverride, editionOv)
+					: withCategory;
 			parsed.push(merged);
 		} catch (err) {
 			logger.warn({ file: entry.name, err }, 'Failed to load tournament JSON file');
@@ -147,6 +184,8 @@ function loadAllTournaments(): Tournament[] {
 
 	cachedTournaments = parsed;
 	cachedMtimeSignature = signature;
+	cachedCatalog = null;
+	lastScanAt = Date.now();
 	return cachedTournaments;
 }
 
@@ -256,6 +295,7 @@ function toSummary(t: Tournament): TournamentSummary {
 		endDate: t.endDate,
 		format: t.format,
 		status: t.status,
+		category: t.category ?? 'official',
 		description: t.description,
 		bannerUrl: resolveBannerUrl(t),
 		tiebreakerSetId: t.tiebreakerSetId,
@@ -276,9 +316,9 @@ export function computeHallOfFame(tournaments: Tournament[]): HallOfFameEntry[] 
 	const byKey = new Map<string, HallOfFameEntry>();
 	const nameToKey = new Map<string, string>();
 
-	// Process newest first so UIDs & latest casing take precedence
+	// Process newest first so UIDs & latest casing take precedence (official ODDT editions only)
 	for (const t of tournaments) {
-		if (t.status === 'upcoming') continue;
+		if (t.status === 'upcoming' || t.category === 'unofficial') continue;
 		const seenInTournament = new Set<string>();
 
 		for (const standing of t.standings) {
@@ -344,32 +384,62 @@ export function computeHallOfFame(tournaments: Tournament[]): HallOfFameEntry[] 
 		.slice(0, 12);
 }
 
-export function listTournaments(filters?: { year?: number; format?: string; q?: string }): {
+function getCatalogCache(): CachedCatalog {
+	const all = loadAllTournaments();
+	if (cachedCatalog) return cachedCatalog;
+
+	cachedCatalog = {
+		summaries: all.map(toSummary),
+		years: [...new Set(all.map((t) => t.year))].sort((a, b) => b - a),
+		formats: [...new Set(all.map((t) => t.format))],
+		hallOfFame: computeHallOfFame(all)
+	};
+	return cachedCatalog;
+}
+
+export function listTournaments(filters?: {
+	year?: number;
+	format?: string;
+	q?: string;
+	category?: TournamentCategory;
+}): {
 	tournaments: TournamentSummary[];
 	years: number[];
 	formats: string[];
 	hallOfFame: HallOfFameEntry[];
 } {
-	const all = loadAllTournaments();
-	const years = [...new Set(all.map((t) => t.year))].sort((a, b) => b - a);
-	const formats = [...new Set(all.map((t) => t.format))];
-
+	const catalog = getCatalogCache();
 	const q = filters?.q?.trim().toLowerCase();
-	const filtered = all.filter((t) => {
-		if (filters?.year && t.year !== filters.year) return false;
-		if (filters?.format && t.format !== filters.format) return false;
-		if (q) {
-			const index = buildSearchIndex(t);
-			if (!matchesQuery(t, q, index)) return false;
-		}
-		return true;
-	});
+	if (!filters?.year && !filters?.format && !q && !filters?.category) {
+		return {
+			tournaments: catalog.summaries,
+			years: catalog.years,
+			formats: catalog.formats,
+			hallOfFame: catalog.hallOfFame
+		};
+	}
+
+	const all = loadAllTournaments();
+	const matchedSlugs = new Set(
+		all
+			.filter((t) => {
+				if (filters?.category && (t.category ?? 'official') !== filters.category) return false;
+				if (filters?.year && t.year !== filters.year) return false;
+				if (filters?.format && t.format !== filters.format) return false;
+				if (q) {
+					const index = buildSearchIndex(t);
+					if (!matchesQuery(t, q, index)) return false;
+				}
+				return true;
+			})
+			.map((t) => t.slug)
+	);
 
 	return {
-		tournaments: filtered.map(toSummary),
-		years,
-		formats,
-		hallOfFame: computeHallOfFame(all)
+		tournaments: catalog.summaries.filter((s) => matchedSlugs.has(s.slug)),
+		years: catalog.years,
+		formats: catalog.formats,
+		hallOfFame: catalog.hallOfFame
 	};
 }
 
