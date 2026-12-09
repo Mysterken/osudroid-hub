@@ -89,8 +89,10 @@
 </script>
 
 {#snippet userIdentity()}
-	<div class="user-identity flex gap-3.5">
-		<div class="user-avatar size-20 rounded-[10px] overflow-hidden shadow-lg relative shrink-0">
+	<div class="user-identity flex items-start gap-3.5">
+		<div
+			class="user-avatar size-20 rounded-[10px] overflow-hidden shadow-lg relative shrink-0 self-start"
+		>
 			{#if isAvatarLoading}
 				<div class="absolute inset-0 placeholder animate-pulse"></div>
 			{/if}
@@ -103,7 +105,7 @@
 					: 'opacity-100'}"
 			/>
 		</div>
-		<div class="user-info flex flex-col justify-end text-left">
+		<div class="user-info min-w-0 flex-1 flex flex-col justify-end text-left">
 			<h1 class="font-bold text-xl text-white drop-shadow-md">{username}</h1>
 			<p class="text-sm text-gray-300 drop-shadow-sm flex items-center mt-1">
 				<span class="rounded-xs fi fi-{country.toLowerCase()} mr-2 shadow-sm"></span>{countryName}

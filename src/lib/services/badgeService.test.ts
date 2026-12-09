@@ -124,5 +124,7 @@ describe('badgeService', () => {
 			'hub-founder'
 		]);
 		expect(badges[0].shortLabel).toBe('HOST • ODDT 17');
+		expect(badges[0].href).toBe('/tournaments/oddt-17#staff=Mysterken');
+		expect(getPlayerBadges(406407, 'Asore')[0].href).toBe('/tournaments/oddt-17#standings=Asore');
 	});
 });

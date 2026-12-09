@@ -10,6 +10,7 @@
 	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { Tournament, TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
 	import {
@@ -48,6 +49,7 @@
 	let qualSortDir = $state<'asc' | 'desc'>('asc');
 
 	let rulesOpen = $state(false);
+	let highlightedTarget = $state<string | null>(null);
 
 	let selectedMatch = $state<TournamentMatch | null>(null);
 	let matchDialog: HTMLDialogElement | undefined = $state();
@@ -244,6 +246,64 @@
 		return () => {
 			cancelled = true;
 		};
+	});
+
+	function isStandingHighlighted(entry: TournamentStanding): boolean {
+		if (!highlightedTarget) return false;
+		if (entry.teamName?.toLowerCase() === highlightedTarget) return true;
+		return entry.players.some((p) => p.username.toLowerCase() === highlightedTarget);
+	}
+
+	function isStaffHighlighted(username: string): boolean {
+		return Boolean(highlightedTarget && username.toLowerCase() === highlightedTarget);
+	}
+
+	$effect(() => {
+		if (typeof document === 'undefined' || !tournament) return;
+		const rawHash = page.url.hash.replace(/^#/, '');
+		if (!rawHash) {
+			highlightedTarget = null;
+			return;
+		}
+
+		const eqIdx = rawHash.indexOf('=');
+		const key = (eqIdx === -1 ? rawHash : rawHash.slice(0, eqIdx)).toLowerCase();
+		const val = eqIdx === -1 ? '' : decodeURIComponent(rawHash.slice(eqIdx + 1)).trim();
+
+		if (key === 'staff') {
+			activeTab = 'staff';
+			highlightedTarget = val ? val.toLowerCase() : null;
+		} else if (key === 'standings' || key === 'player') {
+			activeTab = 'standings';
+			highlightedTarget = val ? val.toLowerCase() : null;
+		} else if (key === 'matches') {
+			activeTab = 'matches';
+			highlightedTarget = null;
+		} else if (key === 'mappools') {
+			activeTab = 'mappools';
+			highlightedTarget = null;
+		} else if (key === 'qualifiers') {
+			activeTab = 'qualifiers';
+			highlightedTarget = null;
+		} else if (key === 'match' && val) {
+			activeTab = 'matches';
+			highlightedTarget = null;
+			const found = (tournament.matches ?? []).find(
+				(m) => m.id?.toLowerCase() === val.toLowerCase()
+			);
+			if (found) {
+				tick().then(() => openMatchModal(found));
+			}
+		}
+
+		if (val && key !== 'match') {
+			tick().then(() => {
+				const el = document.querySelector('[data-highlight="true"]');
+				if (el instanceof HTMLElement) {
+					el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				}
+			});
+		}
 	});
 
 	function podiumStyle(rank: number): { border: string; badge: string; label: string } {
@@ -545,7 +605,9 @@
 							<table class="w-full text-sm">
 								<thead class="bg-[#1A1A1A] text-gray-400 border-b border-gray-700">
 									<tr>
-										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold">
+										<th
+											class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold w-px whitespace-nowrap"
+										>
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('placement')}
@@ -563,7 +625,9 @@
 												{/if}
 											</button>
 										</th>
-										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold">
+										<th
+											class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold w-full"
+										>
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('name')}
@@ -581,7 +645,9 @@
 												{/if}
 											</button>
 										</th>
-										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold">
+										<th
+											class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold w-px whitespace-nowrap"
+										>
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('country')}
@@ -599,7 +665,9 @@
 												{/if}
 											</button>
 										</th>
-										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-right font-semibold">
+										<th
+											class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-right font-semibold w-px whitespace-nowrap"
+										>
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('seed')}
@@ -622,8 +690,14 @@
 								<tbody>
 									{#each filteredStandings as entry, i (`standing-${i}-${entry.placement}`)}
 										{@const code = entry.countryCode ?? entry.players[0]?.countryCode}
-										<tr class="border-b border-gray-800 hover:bg-[#333333] transition-colors">
-											<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 whitespace-nowrap">
+										{@const highlighted = isStandingHighlighted(entry)}
+										<tr
+											data-highlight={highlighted ? 'true' : undefined}
+											class="border-b border-gray-800 transition-colors {highlighted
+												? 'bg-pink-500/15 ring-1 ring-inset ring-pink-400/70'
+												: 'hover:bg-[#333333]'}"
+										>
+											<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 w-px whitespace-nowrap">
 												<span
 													class="px-2.5 py-0.5 rounded-md text-xs font-bold border {standingBadgeClass(
 														entry
@@ -632,7 +706,7 @@
 													{entry.placement}
 												</span>
 											</td>
-											<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3">
+											<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 w-full">
 												<div class="flex items-center gap-3">
 													{#if entry.players.length > 1}
 														<TeamAvatar
@@ -668,7 +742,7 @@
 												</div>
 											</td>
 											<td
-												class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-gray-300 whitespace-nowrap"
+												class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-gray-300 w-px whitespace-nowrap"
 											>
 												{#if code}
 													<span class="inline-flex items-center gap-2">
@@ -680,7 +754,7 @@
 												{/if}
 											</td>
 											<td
-												class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-right text-gray-400 whitespace-nowrap"
+												class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-right text-gray-400 w-px whitespace-nowrap"
 											>
 												{#if entry.seed}
 													<span>{entry.seed}</span>
@@ -904,10 +978,14 @@
 							</h3>
 							<div class="flex flex-wrap gap-2">
 								{#each group.players as p (p.uid ?? p.username)}
+									{@const staffHit = isStaffHighlighted(p.username)}
 									{#if p.uid}
 										<a
 											href={resolve(`users/${p.uid}`)}
-											class="px-2.5 py-1 rounded-lg bg-[#1C1C1C] hover:bg-[#333333] text-xs font-medium text-white inline-flex items-center gap-1.5"
+											data-highlight={staffHit ? 'true' : undefined}
+											class="px-2.5 py-1 rounded-lg text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors {staffHit
+												? 'bg-pink-500/25 ring-2 ring-pink-400'
+												: 'bg-[#1C1C1C] hover:bg-[#333333]'}"
 										>
 											{#if p.countryCode}
 												<span class="fi fi-{p.countryCode.toLowerCase()} rounded-xs"></span>
@@ -916,7 +994,10 @@
 										</a>
 									{:else}
 										<span
-											class="px-2.5 py-1 rounded-lg bg-[#1C1C1C] text-xs font-medium text-gray-300"
+											data-highlight={staffHit ? 'true' : undefined}
+											class="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 {staffHit
+												? 'bg-pink-500/25 ring-2 ring-pink-400 text-white'
+												: 'bg-[#1C1C1C] text-gray-300'}"
 										>
 											{p.username}
 										</span>

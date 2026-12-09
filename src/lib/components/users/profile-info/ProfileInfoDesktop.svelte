@@ -51,8 +51,10 @@
 		</div>
 	{/if}
 
-	<div class="relative z-10 flex gap-4 w-full">
-		<div class="user-avatar size-20 rounded-[10px] overflow-hidden shadow-lg relative">
+	<div class="relative z-10 flex items-start gap-4 w-full">
+		<div
+			class="user-avatar size-20 shrink-0 self-start rounded-[10px] overflow-hidden shadow-lg relative"
+		>
 			{#if isAvatarLoading}
 				<div
 					class="user-avatar size-[80px] rounded-[10px] placeholder animate-pulse absolute inset-0"
@@ -67,7 +69,7 @@
 					: 'opacity-100'}"
 			/>
 		</div>
-		<div class="user-info flex flex-col justify-end text-left">
+		<div class="user-info min-w-0 flex-1 flex flex-col justify-end text-left">
 			<h1 class="font-bold text-2xl text-white drop-shadow-md">{username}</h1>
 			<p class="text-sm text-gray-300 drop-shadow flex items-center mt-1">
 				<span class="rounded-xs fi fi-{country.toLowerCase()} mr-2"></span>{countryName}

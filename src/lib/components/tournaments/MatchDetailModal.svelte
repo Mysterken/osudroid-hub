@@ -171,7 +171,7 @@
 							{#if match.uidA}
 								<a
 									href={resolve(`users/${match.uidA}`)}
-									class="font-bold text-sm tablet-sm:text-base hover:text-pink-300 truncate {aWon
+									class="font-bold text-sm tablet-sm:text-base hover:text-pink-300 line-clamp-2 break-words {aWon
 										? 'text-amber-300'
 										: 'text-white'}"
 								>
@@ -179,7 +179,7 @@
 								</a>
 							{:else}
 								<span
-									class="font-bold text-sm tablet-sm:text-base truncate {aWon
+									class="font-bold text-sm tablet-sm:text-base line-clamp-2 break-words {aWon
 										? 'text-amber-300'
 										: 'text-white'}"
 								>
@@ -222,7 +222,7 @@
 							{#if match.uidB}
 								<a
 									href={resolve(`users/${match.uidB}`)}
-									class="font-bold text-sm tablet-sm:text-base hover:text-pink-300 truncate {bWon
+									class="font-bold text-sm tablet-sm:text-base hover:text-pink-300 line-clamp-2 break-words {bWon
 										? 'text-amber-300'
 										: 'text-white'}"
 								>
@@ -230,7 +230,7 @@
 								</a>
 							{:else}
 								<span
-									class="font-bold text-sm tablet-sm:text-base truncate {bWon
+									class="font-bold text-sm tablet-sm:text-base line-clamp-2 break-words {bWon
 										? 'text-amber-300'
 										: 'text-white'}"
 								>
@@ -364,16 +364,20 @@
 							<table class="w-full text-xs">
 								<thead class="text-[11px] text-gray-400 border-b border-[#2A2A32]">
 									<tr>
-										<th class="py-2 px-2.5 phone-lg:px-3 text-left font-medium">Map</th>
+										<th class="py-2 px-2.5 phone-lg:px-3 text-left font-medium w-full">Map</th>
 										<th
-											class="py-2 px-2.5 phone-lg:px-3 text-right font-medium truncate max-w-20 phone-lg:max-w-36"
+											class="py-2 px-2.5 phone-lg:px-3 text-right font-medium w-px whitespace-nowrap"
 										>
-											{match.teamA}
+											<span class="inline-block align-bottom truncate max-w-24 phone-lg:max-w-40">
+												{match.teamA}
+											</span>
 										</th>
 										<th
-											class="py-2 px-2.5 phone-lg:px-3 text-right font-medium truncate max-w-20 phone-lg:max-w-36"
+											class="py-2 px-2.5 phone-lg:px-3 text-right font-medium w-px whitespace-nowrap"
 										>
-											{match.teamB}
+											<span class="inline-block align-bottom truncate max-w-24 phone-lg:max-w-40">
+												{match.teamB}
+											</span>
 										</th>
 									</tr>
 								</thead>
@@ -384,7 +388,7 @@
 											(m.playerScoresA?.length ?? 0) > 0 || (m.playerScoresB?.length ?? 0) > 0}
 										{@const isExpanded = expandedMapIndices.has(idx)}
 										<tr>
-											<td class="py-2 px-2.5 phone-lg:px-3 align-top">
+											<td class="py-2 px-2.5 phone-lg:px-3 align-top w-full">
 												<div class="flex flex-wrap items-center gap-1.5">
 													<span class="font-bold text-pink-300">
 														{m.slot ?? `Map ${idx + 1}`}
@@ -427,9 +431,7 @@
 													{/if}
 												</div>
 												{#if poolMap}
-													<div
-														class="mt-0.5 text-[11px] text-gray-400 truncate max-w-[140px] phone-lg:max-w-[230px]"
-													>
+													<div class="mt-0.5 text-[11px] text-gray-400 line-clamp-2 break-words">
 														{#if poolMap.url}
 															<ExternalLink
 																href={poolMap.url}
@@ -444,7 +446,7 @@
 												{/if}
 											</td>
 											<td
-												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top {m.winner ===
+												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top w-px whitespace-nowrap {m.winner ===
 												'A'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"
@@ -452,7 +454,7 @@
 												{m.scoreA !== undefined ? m.scoreA.toLocaleString() : '—'}
 											</td>
 											<td
-												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top {m.winner ===
+												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top w-px whitespace-nowrap {m.winner ===
 												'B'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"

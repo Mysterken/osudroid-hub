@@ -262,8 +262,17 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(avatarImg).toHaveAttribute('src', /\/api2\/frontend\/avatar\/userid\/42/);
 
 		await expect(page.getByText('1ST • ODDT 17').first()).toBeVisible();
-		await expect(page.getByText('Tournament History').first()).toBeVisible();
-		await expect(page.getByText('osu!droid 17th Discord Tournament').first()).toBeVisible();
+		const historyToggle = page.locator('button:visible', { hasText: 'Tournament History' }).first();
+		await expect(historyToggle).toBeVisible();
+		await historyToggle.click();
+		const historyEntry = page
+			.locator('a:visible', { hasText: 'osu!droid 17th Discord Tournament' })
+			.first();
+		await expect(historyEntry).toBeVisible();
+		await expect(historyEntry).toHaveAttribute(
+			'href',
+			/\/tournaments\/oddt-17#standings=TestDroidPlayer$/
+		);
 
 		const quickScanButton = page.locator('button:visible', { hasText: 'Quick Scan' }).first();
 		await quickScanButton.click();
@@ -609,6 +618,9 @@ test.describe('osudroid-hub smoke suite', () => {
 
 		await page.getByRole('button', { name: /Staff \(1\)/ }).click();
 		await expect(page.getByRole('link', { name: 'SiXiG' })).toBeVisible();
+
+		await page.goto('/tournaments/oddt-17#staff=SiXiG');
+		await expect(page.locator('[data-highlight="true"]', { hasText: 'SiXiG' })).toBeVisible();
 	});
 
 	test('tournaments archive and detail views have no horizontal overflow on mobile (390x844)', async ({

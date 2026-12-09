@@ -84,6 +84,9 @@ export function getPlayerBadges(
 		badges.push(badge);
 	};
 
+	const standingsHash = username ? `#standings=${encodeURIComponent(username)}` : '';
+	const staffHash = username ? `#staff=${encodeURIComponent(username)}` : '';
+
 	// 1. Auto-derived Tournament Badges (Champion / Podium / Custom Grant / Badged Staff)
 	const history = getPlayerTournamentHistory(uid, username);
 	for (const entry of history) {
@@ -102,7 +105,7 @@ export function getPlayerBadges(
 					accentColor: entry.badgeGrant.accentColor ?? entry.accentColor ?? '#f59e0b',
 					icon: rank === 1 ? 'trophy' : 'medal',
 					awardedAt: entry.endDate ?? entry.startDate,
-					href: `/tournaments/${entry.slug}`
+					href: `/tournaments/${entry.slug}${standingsHash}`
 				});
 			} else if (rank === 1) {
 				pushUnique({
@@ -115,7 +118,7 @@ export function getPlayerBadges(
 					accentColor: '#f59e0b',
 					icon: 'trophy',
 					awardedAt: entry.endDate ?? entry.startDate,
-					href: `/tournaments/${entry.slug}`
+					href: `/tournaments/${entry.slug}${standingsHash}`
 				});
 			} else if (rank === 2) {
 				pushUnique({
@@ -128,7 +131,7 @@ export function getPlayerBadges(
 					accentColor: '#94a3b8',
 					icon: 'medal',
 					awardedAt: entry.endDate ?? entry.startDate,
-					href: `/tournaments/${entry.slug}`
+					href: `/tournaments/${entry.slug}${standingsHash}`
 				});
 			} else if (rank === 3) {
 				pushUnique({
@@ -141,7 +144,7 @@ export function getPlayerBadges(
 					accentColor: '#d97706',
 					icon: 'medal',
 					awardedAt: entry.endDate ?? entry.startDate,
-					href: `/tournaments/${entry.slug}`
+					href: `/tournaments/${entry.slug}${standingsHash}`
 				});
 			}
 		} else if (entry.kind === 'staff' && entry.grantsBadge) {
@@ -156,7 +159,7 @@ export function getPlayerBadges(
 				accentColor: '#8b5cf6',
 				icon: 'shield',
 				awardedAt: entry.endDate ?? entry.startDate,
-				href: `/tournaments/${entry.slug}`
+				href: `/tournaments/${entry.slug}${staffHash}`
 			});
 		}
 	}

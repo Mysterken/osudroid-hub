@@ -72,6 +72,7 @@
 		<div class="grid grid-cols-1 tablet-sm:grid-cols-2 desktop-sm:grid-cols-4 gap-3">
 			{#each sortedEntries.slice(0, 8) as entry, idx (entry.uid ?? entry.username)}
 				<div
+					title="{entry.titles} titles · {entry.podiums} podiums · {entry.appearances} played · Best: {entry.bestPlacement}"
 					class="flex items-center gap-3 p-3 rounded-xl bg-[#1F1F1F] border {idx === 0
 						? 'border-amber-500/50'
 						: 'border-[#353535]'} hover:border-pink-500/40 transition-colors"
@@ -114,19 +115,29 @@
 							{/if}
 						</div>
 
-						<div class="flex items-center gap-2.5 text-[11px] text-gray-400 mt-0.5">
-							{#if entry.titles > 0}
-								<span class="text-amber-300 font-semibold flex items-center gap-0.5">
-									<CrownIcon size={11} />
+						<div class="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5 whitespace-nowrap">
+							{#if sortBy === 'podiums'}
+								<span class="text-slate-200 font-semibold flex items-center gap-1">
+									<MedalIcon size={12} class="text-slate-300" />
+									{entry.podiums}
+									{entry.podiums === 1 ? 'podium' : 'podiums'}
+								</span>
+							{:else if sortBy === 'appearances'}
+								<span class="text-pink-300 font-semibold">
+									{entry.appearances}
+									{entry.appearances === 1 ? 'edition' : 'editions'} played
+								</span>
+							{:else if sortBy === 'best'}
+								<span class="text-emerald-300 font-semibold">
+									Best: {entry.bestPlacement}
+								</span>
+							{:else}
+								<span class="text-amber-300 font-semibold flex items-center gap-1">
+									<CrownIcon size={12} />
 									{entry.titles}
 									{entry.titles === 1 ? 'title' : 'titles'}
 								</span>
 							{/if}
-							<span class="flex items-center gap-0.5">
-								<MedalIcon size={11} class="text-slate-300" />
-								{entry.podiums} podiums
-							</span>
-							<span>{entry.appearances} played</span>
 						</div>
 					</div>
 				</div>

@@ -332,7 +332,7 @@
 						top50Plays={user.Top50Plays}
 					/>
 				{/if}
-				<TournamentHistory entries={tournamentHistory} />
+				<TournamentHistory entries={tournamentHistory} username={user.Username} />
 				<TopPlays
 					topPlays={user.Top50Plays}
 					bind:itemsToShow={topPlaysToShow}
@@ -386,7 +386,7 @@
 					top50Plays={user.Top50Plays}
 				/>
 			{/if}
-			<TournamentHistory entries={tournamentHistory} />
+			<TournamentHistory entries={tournamentHistory} username={user.Username} />
 			<TopPlays
 				topPlays={user.Top50Plays}
 				bind:itemsToShow={topPlaysToShow}
