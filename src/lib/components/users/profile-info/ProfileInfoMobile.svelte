@@ -1,15 +1,17 @@
 <script lang="ts">
-	import { tooltip } from '$lib/actions/tooltip';
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
-	import { timeAgo } from '$lib/utils/time';
-	import { getCountryName } from '$lib/utils/countries';
-	import { getPlayerAvatarUrl } from '$lib/utils/user';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
+	import { timeAgo } from '#lib/utils/time.ts';
+	import { getCountryName } from '#lib/utils/countries.ts';
+	import { getPlayerAvatarUrl, getPlayerBannerUrl } from '#lib/utils/user.ts';
 
 	let {
 		id,
 		source,
 		username,
 		country,
+		bannerHash = undefined,
+		hasBadges = false,
 		globalRanking,
 		countryRanking,
 		scoreRanking,
@@ -26,6 +28,8 @@
 		source: 'api' | 'scraper' | 'merged';
 		username: string;
 		country: string;
+		bannerHash?: string | null;
+		hasBadges?: boolean;
 		globalRanking?: number;
 		countryRanking?: number;
 		scoreRanking?: number;
@@ -62,7 +66,7 @@
 	let formattedLastLogin = $derived(lastLogin ? timeAgo(lastLogin) : 'N/A');
 	let countryName = $derived(getCountryName(country));
 
-	let bannerLink = $derived(`https://osudroid.moe/user/banner/${id}.png`);
+	let bannerLink = $derived(getPlayerBannerUrl(id, bannerHash));
 
 	function handleAvatarLoad() {
 		isAvatarLoading = false;
@@ -83,8 +87,10 @@
 </script>
 
 {#snippet userIdentity()}
-	<div class="user-identity flex gap-3.5">
-		<div class="user-avatar size-20 rounded-[10px] overflow-hidden shadow-lg relative shrink-0">
+	<div class="user-identity flex items-start gap-3.5">
+		<div
+			class="user-avatar size-20 rounded-[10px] overflow-hidden shadow-lg relative shrink-0 self-start"
+		>
 			{#if isAvatarLoading}
 				<div class="absolute inset-0 placeholder animate-pulse"></div>
 			{/if}
@@ -97,7 +103,7 @@
 					: 'opacity-100'}"
 			/>
 		</div>
-		<div class="user-info flex flex-col justify-end text-left">
+		<div class="user-info min-w-0 flex-1 flex flex-col justify-end text-left">
 			<h1 class="font-bold text-xl text-white drop-shadow-md">{username}</h1>
 			<p class="text-sm text-gray-300 drop-shadow-sm flex items-center mt-1">
 				<span class="rounded-xs fi fi-{country.toLowerCase()} mr-2 shadow-sm"></span>{countryName}
@@ -163,8 +169,8 @@
 	</div>
 {/snippet}
 
-<ContentCard sx="relative overflow-hidden">
-	{#if !isBannerError}
+<ContentCard sx="relative overflow-hidden {hasBadges ? 'rounded-b-none! border-b-0!' : ''}">
+	{#if bannerLink && !isBannerError}
 		<div
 			class="absolute top-0 inset-x-0 h-[45%] tablet-sm:inset-0 tablet-sm:h-full z-0 pointer-events-none transition-opacity duration-500 ease-out {isBannerLoaded
 				? 'opacity-100'

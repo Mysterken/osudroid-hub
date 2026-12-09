@@ -1,0 +1,31 @@
+# typos: spell checker for sources and documentation (`just lint-extra`, ci.yml job `hygiene`).
+# https://github.com/crate-ci/typos
+
+[files]
+extend-exclude = [
+    "pnpm-lock.yaml",
+    "src/lib/paraglide/",
+    "project.inlang/",
+    "build/",
+    ".svelte-kit/",
+    "static/",
+    "src/lib/assets/",
+    ".claude/",
+    ".agents/",
+    ".codex/",
+    "messages/",
+    "test-results/",
+    "playwright-report/",
+    "data/tournaments/",
+    "data/badges.json",
+    "data-analysis.md",
+]
+
+[default]
+extend-ignore-re = [
+    '\\u[0-9a-fA-F]{4}',
+    '0x[0-9a-fA-F_]+',
+    '1[A-Za-z0-9_-]{35,}',
+    '2\(ND\)|st\|nd\|rd\|th|2ND\b',
+    'viet nam',
+]

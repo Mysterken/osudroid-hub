@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { tooltip } from '$lib/actions/tooltip';
-	import { playUtils } from '$lib/utils/playUtils';
-	import LetterRank from '$lib/components/ui/LetterRank.svelte';
-	import ModIcon from '$lib/components/ui/ModIcon.svelte';
-	import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-	import type { Play } from '$lib/models/play';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import { playUtils } from '#lib/utils/playUtils.ts';
+	import LetterRank from '#lib/components/ui/LetterRank.svelte';
+	import ModIcon from '#lib/components/ui/ModIcon.svelte';
+	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
+	import type { Play } from '#lib/models/play.ts';
 
 	let {
 		filename,

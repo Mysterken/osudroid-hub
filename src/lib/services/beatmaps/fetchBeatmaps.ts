@@ -1,8 +1,8 @@
-import { getBeatmaps, lookupBeatmap, refreshTokenIfNeeded } from '$lib/services/osuApi';
-import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-import { ApiError, MissingError, NotFoundError } from '$lib/services/errors/osuApiError';
-import { loadHashCache, saveHashCache } from '$lib/services/cache/hashToId';
-import logger from '$lib/utils/logger';
+import { getBeatmaps, lookupBeatmap, refreshTokenIfNeeded } from '#lib/services/osuApi.ts';
+import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
+import { ApiError, MissingError, NotFoundError } from '#lib/services/errors/osuApiError.ts';
+import { loadHashCache, saveHashCache } from '#lib/services/cache/hashToId.ts';
+import logger from '#lib/utils/logger.ts';
 
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 const beatmapCache = new Map<string, { data: BeatmapExtended | null; expires: number }>();

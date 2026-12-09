@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { tooltip } from '$lib/actions/tooltip';
+	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { ChevronDownIcon } from '@lucide/svelte';
-	import { playUtils } from '$lib/utils/playUtils';
-	import LetterRank from '$lib/components/ui/LetterRank.svelte';
-	import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-	import type { Play } from '$lib/models/play';
+	import { playUtils } from '#lib/utils/playUtils.ts';
+	import LetterRank from '#lib/components/ui/LetterRank.svelte';
+	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
+	import type { Play } from '#lib/models/play.ts';
 
 	let {
 		filename,

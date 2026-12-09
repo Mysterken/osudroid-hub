@@ -5,7 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0] - 2026-06-02
+## [1.3.0] - 2026-12-09 (The "Tournaments" Update)
+
+### Added
+
+- **Tournaments Archive (`/tournaments` & `/tournaments/[slug]`):**
+  - Unified SSR-rendered archive covering **19 osu!droid Discord Tournament editions (ODDT 1–19)** with automated Google Sheets importers (`pnpm run import:tournaments`), local override & enrichment support (`pnpm run enrich:tournaments`), in-memory catalog caching, and an empty double-elimination bracket skeleton for upcoming **ODDT 19**.
+  - **Interactive SVG Tournament Bracket:** Visual Upper, Lower, and Grand Finals trees with automatic feeder-to-winner alignment (`alignBracketColumns`), `WBD` / `FF` / `DQ` tags, clickable match detail modals (map-by-map scores, picks/bans, player breakdowns, stream VOD links), and Google-style mobile round tabs with horizontal swipe snapping.
+  - **All-Time Hall of Fame:** Cross-edition leaderboard sortable by Titles, Podiums, Appearances, and Best Rank with full breakdown tooltips.
+  - **Full Archive Search & Sorting:** Search across tournament names, editions, players, teams, staff, and mappool maps with clickable deep-link pills (`#standings=`, `#staff=`, `#mappools`, `#match=`), plus filters by year, format, and sort order.
+  - **Mappools, Qualifiers, Rules & Staff:** Collapsible round mappool accordions with direct pack downloads, individual & team qualifier scoreboards, tournament rules, split team avatars (`TeamAvatar`), and Tiebreaker background banners (`TournamentBanner`).
+  - **Unofficial Tournaments Tab & Dev CLI:** Dedicated `Official (ODDT)` / `Unofficial` archive tabs backed by `data/tournaments/unofficial/*.json` (excluded from official Hall of Fame), with `pnpm run tournament:init` and `pnpm run tournament:validate` developer scripts.
+- **Profile Badges & Tournament History:**
+  - Horizontal tournament & staff profile banners (`ProfileBadges`) using final Tiebreaker backgrounds, accent stripes, and a `Show more` pill toggle.
+  - Collapsible **Tournament History** accordion on user profiles with summary counts and direct deep-links to each tournament's standings or staff tab.
+- **Shared Analytics & Faster Scanning:**
+  - Shared SQLite analytics store (`data/analytics.db`) with global beatmap `#1` leader pruning and incremental delta sync so returning visitors load cached scans immediately and only fetch new plays.
+- **Testing, CI/CD & Developer Experience:**
+  - Added **Vitest** unit/route test suite (`59` tests) and **Playwright** E2E smoke & mobile viewport (`390×844`) test suite (`8` tests).
+  - Added hardened GitHub Actions workflows (CI with production Docker build check, Security, Docker release publishing, Dependabot), `justfile` quality gates (`just check` / `just quick`), `knip`, `typos`, `git-cliff`, and portable Git hooks (`pre-commit`, `commit-msg`, `pre-push`).
+
+### Changed
+
+- **Stack Modernization:** Migrated from `yarn` to `pnpm`, replaced `axios` with a typed native `fetch` wrapper (`httpClient.ts`), and upgraded to **SvelteKit 3**, **Svelte 5** runes (`.svelte.ts` stores & `SvelteMap`/`SvelteSet`), **Vite 8**, **Paraglide JS 3**, **ApexCharts 8**, and **MDsveX 1** with zero security advisories.
+- **osu!droid API v2.3.0 & Input Validation:** Upgraded avatar/banner endpoints and scraper caching, added `valibot` validation across all API routes, and added `/api/health`.
+- **Consistent Squared Avatars:** Standardized squared avatars (`rounded-lg` / `rounded-md`) across global and beatmap leaderboards.
+
+### Fixed
+
+- **osu!droid PP Calculation & Progression Timeline:** Corrected `calculateTotalPP` and `getSimulatedPerformancePoints` to match osu!droid's exact top-100 weighted formula (no osu!standard Bonus PP), merged `order=pp&page=0` top-100 plays into the scanner timeline, decoupled the Playcount chart from `ppTimeline`, and added a Top 50 mod fallback when upstream `score-search` omits `mods`.
+- **Dev/SSR Logging:** Fixed `pino-pretty` transport loading in Vite dev/SSR environments.
+
+<br>
+
+<details>
+<summary><b>[1.2.0] - 2026-06-02</b></summary>
 
 ### Added
 
@@ -21,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Metadata Parsing:** Improved `convertTitleToBeatmapMetadata` for much more robust and accurate song title parsing.
 - **Total PP Estimation:** Made overall performance point calculations much more accurate by properly factoring in bonus PP.
 - **UI & Codebase Refinements:** Centralized rank coloring utilities (e.g., `getColorFromRank`) for consistency, updated core dependencies (`svelte`, `eslint`, `vitest`), and introduced `apexcharts` & `d3-scale` for the new dashboard visualizations.
+
+</details>
 
 <br>
 

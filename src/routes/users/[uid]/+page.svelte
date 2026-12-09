@@ -1,28 +1,32 @@
 <script lang="ts">
-	import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '$lib/models/player';
-	import ContentLayout from '$lib/components/layouts/ContentLayout.svelte';
-	import SearchBar from '$lib/components/ui/SearchBar.svelte';
-	import ProfileInfoMobile from '$lib/components/users/profile-info/ProfileInfoMobile.svelte';
-	import ProfileInfoDesktop from '$lib/components/users/profile-info/ProfileInfoDesktop.svelte';
-	import TopPlays from '$lib/components/users/top-plays/TopPlays.svelte';
-	import RecentPlays from '$lib/components/users/recent-plays/RecentPlays.svelte';
-	import RankingPanel from '$lib/components/users/side-stats/RankingPanel.svelte';
-	import StatisticsPanel from '$lib/components/users/side-stats/StatisticsPanel.svelte';
-	import UserInfoPanel from '$lib/components/users/side-stats/UserInfoPanel.svelte';
-	import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-	import type { Play, ScraperPlay } from '$lib/models/play';
-	import UserIsLoading from '$lib/components/skeletons/UserIsLoading.svelte';
-	import UserNotFound from '$lib/components/users/not-found/UserNotFound.svelte';
-	import Footer from '$lib/components/layouts/Footer.svelte';
+	import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '#lib/models/player.ts';
+	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
+	import SearchBar from '#lib/components/ui/SearchBar.svelte';
+	import ProfileInfoMobile from '#lib/components/users/profile-info/ProfileInfoMobile.svelte';
+	import ProfileInfoDesktop from '#lib/components/users/profile-info/ProfileInfoDesktop.svelte';
+	import TopPlays from '#lib/components/users/top-plays/TopPlays.svelte';
+	import RecentPlays from '#lib/components/users/recent-plays/RecentPlays.svelte';
+	import RankingPanel from '#lib/components/users/side-stats/RankingPanel.svelte';
+	import StatisticsPanel from '#lib/components/users/side-stats/StatisticsPanel.svelte';
+	import UserInfoPanel from '#lib/components/users/side-stats/UserInfoPanel.svelte';
+	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
+	import type { Play, ScraperPlay } from '#lib/models/play.ts';
+	import UserIsLoading from '#lib/components/skeletons/UserIsLoading.svelte';
+	import UserNotFound from '#lib/components/users/not-found/UserNotFound.svelte';
+	import Footer from '#lib/components/layouts/Footer.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import BeatmapModal from '$lib/components/ui/BeatmapModal.svelte';
+	import BeatmapModal from '#lib/components/ui/BeatmapModal.svelte';
 	import type { PageProps } from './$types';
-	import { getUserField } from '$lib/utils/user';
-	import { playUtils } from '$lib/utils/playUtils';
-	import AnalyticsDashboard from '$lib/components/users/analytics/AnalyticsDashboard.svelte';
+	import { getPlayerAvatarUrl, getUserField } from '#lib/utils/user.ts';
+	import { playUtils } from '#lib/utils/playUtils.ts';
+	import AnalyticsDashboard from '#lib/components/users/analytics/AnalyticsDashboard.svelte';
 	import { page } from '$app/state';
-	import { PlayerAnalyticsScanner } from '$lib/stores/analyticsScanner.svelte';
-	import FirstPlaces from '$lib/components/users/first-places/FirstPlaces.svelte';
+	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
+	import FirstPlaces from '#lib/components/users/first-places/FirstPlaces.svelte';
+	import TournamentHistory from '#lib/components/users/tournaments/TournamentHistory.svelte';
+	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
+	import { buildRoleBadges, type ProfileBadge } from '#lib/models/badge.ts';
+	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
 
 	let { data }: PageProps = $props();
 
@@ -35,6 +39,8 @@
 	let ppRank = $derived(getUserField(data?.user, 'PPRank', 0)) as number;
 	let registered = $derived(getUserField(data?.user, 'Registered', '')) as string;
 	let lastLogin = $derived(getUserField(data?.user, 'LastLogin', '')) as string;
+	let bannerHash = $derived(user && 'BannerHash' in user ? user.BannerHash : undefined) as
+		string | null | undefined;
 
 	let simulatedPP = $state(0);
 
@@ -50,6 +56,26 @@
 	let dialog: HTMLDialogElement | undefined = $state();
 
 	let scanner: PlayerAnalyticsScanner | null = $state(null);
+	let serverBadges = $state<ProfileBadge[]>([]);
+	let tournamentHistory = $state<PlayerTournamentEntry[]>([]);
+
+	let allBadges = $derived.by(() => {
+		const roleFlags =
+			user && (user.Source === 'api' || user.Source === 'merged')
+				? {
+						Supporter: user.Supporter,
+						CoreDeveloper: user.CoreDeveloper,
+						Developer: user.Developer,
+						Contributor: user.Contributor
+					}
+				: undefined;
+		const combined = [...serverBadges, ...buildRoleBadges(roleFlags)];
+		const seen = new SvelteMap<string, ProfileBadge>();
+		for (const badge of combined) {
+			if (!seen.has(badge.id)) seen.set(badge.id, badge);
+		}
+		return [...seen.values()];
+	});
 
 	async function fetchUser(
 		userId: string
@@ -175,10 +201,7 @@
 			user = loadedUser;
 
 			if (user?.Top50Plays) {
-				simulatedPP = playUtils.getSimulatedPerformancePoints(
-					user.Top50Plays,
-					user.OverallPlaycount
-				);
+				simulatedPP = playUtils.getSimulatedPerformancePoints(user.Top50Plays);
 
 				beatmaps.clear();
 				await fetchBeatmapsInRange(user.Top50Plays, 0, 5);
@@ -195,6 +218,40 @@
 		if (topPlaysToShow === 25 && user?.Top50Plays) {
 			fetchBeatmapsInRange(user.Top50Plays, 25, 50);
 		}
+	});
+
+	$effect(() => {
+		if (!user?.UserId) {
+			serverBadges = [];
+			tournamentHistory = [];
+			return;
+		}
+
+		const targetUid = user.UserId;
+		const qs = user.Username ? `?username=${encodeURIComponent(user.Username)}` : '';
+		let cancelled = false;
+
+		Promise.all([
+			fetch(`/api/users/${targetUid}/badges${qs}`).then((r) => (r.ok ? r.json() : null)),
+			fetch(`/api/users/${targetUid}/tournaments${qs}`).then((r) => (r.ok ? r.json() : null))
+		])
+			.then(([badgesData, tournamentsData]) => {
+				if (cancelled) return;
+				serverBadges = Array.isArray(badgesData?.badges) ? badgesData.badges : [];
+				tournamentHistory = Array.isArray(tournamentsData?.tournaments)
+					? tournamentsData.tournaments
+					: [];
+			})
+			.catch(() => {
+				if (!cancelled) {
+					serverBadges = [];
+					tournamentHistory = [];
+				}
+			});
+
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	$effect(() => {
@@ -218,7 +275,7 @@
 		<meta property="og:title" content="{user.Username} - osu!droid Profile" />
 		<meta property="profile:username" content={user.Username} />
 		<meta property="og:description" content={getDescription()} />
-		<meta property="og:image" content="https://osudroid.moe/user/avatar/{user.UserId}.png" />
+		<meta property="og:image" content={getPlayerAvatarUrl(user.UserId, 256)} />
 	{:else}
 		<title>User Not Found - osu!droid</title>
 		<meta property="og:title" content="User Not Found - osu!droid" />
@@ -259,7 +316,16 @@
 
 			<!-- Main Content -->
 			<div class="flex flex-col gap-8">
-				<ProfileInfoDesktop id={user.UserId} username={user.Username} country={user.Region} />
+				<div class="flex flex-col">
+					<ProfileInfoDesktop
+						id={user.UserId}
+						username={user.Username}
+						country={user.Region}
+						{bannerHash}
+						hasBadges={allBadges.length > 0}
+					/>
+					<ProfileBadges badges={allBadges} />
+				</div>
 				{#if scanner}
 					<AnalyticsDashboard
 						{scanner}
@@ -267,6 +333,7 @@
 						top50Plays={user.Top50Plays}
 					/>
 				{/if}
+				<TournamentHistory entries={tournamentHistory} username={user.Username} />
 				<TopPlays
 					topPlays={user.Top50Plays}
 					bind:itemsToShow={topPlaysToShow}
@@ -294,23 +361,28 @@
 				tablet-sm:gap-5 tablet-sm:p-5
 				tablet-lg:gap-6 tablet-lg:p-6"
 		>
-			<ProfileInfoMobile
-				id={user.UserId}
-				source={user.Source}
-				username={user.Username}
-				country={user.Region}
-				globalRanking={globalRank}
-				countryRanking={countryRank}
-				scoreRanking={scoreRank}
-				ppRanking={ppRank}
-				performancePoints={user.OverallPP}
-				simulatedPerformancePoints={simulatedPP}
-				score={user.OverallScore}
-				accuracy={user.OverallAccuracy}
-				playcount={user.OverallPlaycount}
-				{registered}
-				{lastLogin}
-			/>
+			<div class="flex flex-col">
+				<ProfileInfoMobile
+					id={user.UserId}
+					source={user.Source}
+					username={user.Username}
+					country={user.Region}
+					{bannerHash}
+					hasBadges={allBadges.length > 0}
+					globalRanking={globalRank}
+					countryRanking={countryRank}
+					scoreRanking={scoreRank}
+					ppRanking={ppRank}
+					performancePoints={user.OverallPP}
+					simulatedPerformancePoints={simulatedPP}
+					score={user.OverallScore}
+					accuracy={user.OverallAccuracy}
+					playcount={user.OverallPlaycount}
+					{registered}
+					{lastLogin}
+				/>
+				<ProfileBadges badges={allBadges} />
+			</div>
 			{#if scanner}
 				<AnalyticsDashboard
 					{scanner}
@@ -318,6 +390,7 @@
 					top50Plays={user.Top50Plays}
 				/>
 			{/if}
+			<TournamentHistory entries={tournamentHistory} username={user.Username} />
 			<TopPlays
 				topPlays={user.Top50Plays}
 				bind:itemsToShow={topPlaysToShow}

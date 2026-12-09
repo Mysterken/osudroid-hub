@@ -1,6 +1,6 @@
 <script lang="ts">
-	import leaderboardRoundedIcon from '$lib/assets/icons/leaderboard-rounded.svg';
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
+	import leaderboardRoundedIcon from '#lib/assets/icons/leaderboard-rounded.svg';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 </script>
 
 <ContentCard sx="!p-2.5 flex flex-col gap-2.5">

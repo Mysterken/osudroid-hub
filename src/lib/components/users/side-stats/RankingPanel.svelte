@@ -1,6 +1,6 @@
 <script lang="ts">
-	import leaderboardRoundedIcon from '$lib/assets/icons/leaderboard-rounded.svg';
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
+	import leaderboardRoundedIcon from '#lib/assets/icons/leaderboard-rounded.svg';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 
 	let {
 		source,

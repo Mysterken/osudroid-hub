@@ -1,5 +1,5 @@
 <script lang="ts">
-	import githubIcon from '$lib/assets/icons/github.svg';
+	import githubIcon from '#lib/assets/icons/github.svg';
 	import { resolve } from '$app/paths';
 	const year = new Date().getFullYear();
 </script>
@@ -26,7 +26,7 @@
 			<span>View on GitHub</span>
 		</a>
 		<a
-			href={resolve('/changelog')}
+			href={resolve('changelog')}
 			class="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
 		>
 			<span>Changelog</span>

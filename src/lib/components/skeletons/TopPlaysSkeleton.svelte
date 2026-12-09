@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { TrophyIcon } from '@lucide/svelte';
 </script>
 

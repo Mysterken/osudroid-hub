@@ -1,10 +1,10 @@
 import type { PageServerLoad } from './$types';
 import { getRequestEvent } from '$app/server';
-import { isCrawler } from '$lib/crawler/isCrawler';
-import { getUserProfile } from '$lib/services/userService';
+import { isCrawler } from '#lib/crawler/isCrawler.ts';
+import { getUserProfile } from '#lib/services/userService.ts';
 import { error } from '@sveltejs/kit';
-import { ApiError, NotFoundError, ScraperError } from '$lib/services/errors/userErrors';
-import logger from '$lib/utils/logger';
+import { ApiError, NotFoundError, ScraperError } from '#lib/services/errors/userErrors.ts';
+import logger from '#lib/utils/logger.ts';
 
 export const load: PageServerLoad = async ({ params }) => {
 	const { request } = getRequestEvent();

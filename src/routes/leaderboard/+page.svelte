@@ -1,24 +1,23 @@
 <script lang="ts">
-	import SearchBar from '$lib/components/ui/SearchBar.svelte';
-	import ContentLayout from '$lib/components/layouts/ContentLayout.svelte';
-	import Footer from '$lib/components/layouts/Footer.svelte';
-	import LeaderboardFilters from '$lib/components/leaderboard/LeaderboardFilters.svelte';
-	import LeaderboardTable from '$lib/components/leaderboard/LeaderboardTable.svelte';
-	import LeaderboardRow from '$lib/components/leaderboard/LeaderboardRow.svelte';
-	import LeaderboardCard from '$lib/components/leaderboard/LeaderboardCard.svelte';
+	import SearchBar from '#lib/components/ui/SearchBar.svelte';
+	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
+	import Footer from '#lib/components/layouts/Footer.svelte';
+	import LeaderboardFilters from '#lib/components/leaderboard/LeaderboardFilters.svelte';
+	import LeaderboardTable from '#lib/components/leaderboard/LeaderboardTable.svelte';
+	import LeaderboardRow from '#lib/components/leaderboard/LeaderboardRow.svelte';
+	import LeaderboardCard from '#lib/components/leaderboard/LeaderboardCard.svelte';
 	import { TrophyIcon } from '@lucide/svelte';
-	import type { LeaderboardPlayer } from '$lib/services/leaderboardService';
-	import type { FilterDef } from '$lib/components/leaderboard/LeaderboardFilters.svelte';
+	import type { LeaderboardPlayer } from '#lib/services/leaderboardService.ts';
+	import type { FilterDef } from '#lib/components/leaderboard/LeaderboardFilters.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { getLeaderboardCountries } from '$lib/utils/countries';
-	import { computeRank } from '$lib/utils/leaderboard';
+	import { getLeaderboardCountries } from '#lib/utils/countries.ts';
+	import { computeRank } from '#lib/utils/leaderboard.ts';
 
 	const PLAYERS_PER_PAGE = 50;
 
 	const countries = getLeaderboardCountries();
-
 	let rankingType = $state<'pp' | 'score'>(
 		(page.url.searchParams.get('type') as 'pp' | 'score') || 'pp'
 	);
@@ -92,7 +91,7 @@
 	}
 
 	function updateUrl() {
-		const params = new URL(page.url).searchParams;
+		const params = new URL(page.url.href).searchParams;
 		params.delete('type');
 		params.delete('country');
 		params.delete('page');
@@ -101,9 +100,8 @@
 		if (currentPage !== 1) params.set('page', currentPage.toString());
 		const qs = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		goto(qs ? `?${qs}` : resolve('/leaderboard'), {
-			keepFocus: true,
-			noScroll: true,
+		goto(qs ? `${resolve('leaderboard')}?${qs}` : resolve('leaderboard'), {
+			reset: false,
 			replaceState: false
 		});
 	}
@@ -147,7 +145,9 @@
 
 <svelte:head>
 	<title>Leaderboard - osu!droid</title>
+
 	<meta property="og:title" content="Leaderboard - osu!droid" />
+
 	<meta
 		property="og:description"
 		content="View the top osu!droid players ranked by performance points, score, and more."

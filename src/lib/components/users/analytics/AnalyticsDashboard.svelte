@@ -4,18 +4,20 @@
 		ChartNoAxesColumn,
 		ChevronDownIcon,
 		MedalIcon,
+		RefreshCwIcon,
+		RotateCcwIcon,
 		SearchIcon,
 		SquareIcon,
 		TargetIcon,
 		ZapIcon
 	} from '@lucide/svelte';
-	import { PlayerAnalyticsScanner } from '$lib/stores/analyticsScanner.svelte';
+	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import { Collapsible } from '@skeletonlabs/skeleton-svelte';
-	import { formatRelativeTime } from '$lib/utils/time';
-	import { tooltip } from '$lib/actions/tooltip';
-	import TimelineChart from '$lib/components/users/analytics/TimelineChart.svelte';
-	import type { Play } from '$lib/models/play';
-	import { getColorFromRank } from '$lib/utils/colors';
+	import { formatRelativeTime } from '#lib/utils/time.ts';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import TimelineChart from '#lib/components/users/analytics/TimelineChart.svelte';
+	import type { Play } from '#lib/models/play.ts';
+	import { getColorFromRank } from '#lib/utils/colors.ts';
 
 	let {
 		scanner,
@@ -38,8 +40,9 @@
 
 		let left = 0;
 		if (
-			scanner.status === 'scraping_profile' ||
-			(scanner.status === 'rate_limited' && scanner.hashesTotal === 0)
+			(scanner.status === 'scraping_profile' ||
+				(scanner.status === 'rate_limited' && scanner.hashesTotal === 0)) &&
+			scanner.lastScoreId === 0
 		) {
 			left += Math.max(0, estimatedPages - scanner.pagesFetched);
 		}
@@ -93,20 +96,56 @@
 	});
 
 	// Derived Top Stats
+	function normalizeModString(raw: string): string {
+		const clean = raw.replace(/RV6/gi, '').replace(/^[,\s]+|[,\s]+$/g, '');
+		return !clean || clean === 'None' ? 'NM' : clean;
+	}
+
+	function extractPlayModKey(mods: Play['Mods']): string {
+		if (!Array.isArray(mods) || mods.length === 0) return 'NM';
+		const parts = mods
+			.map((m) => (typeof m === 'string' ? m : m.acronym))
+			.filter((m) => m && m.toUpperCase() !== 'RV6' && m !== 'None');
+		return parts.length > 0 ? parts.join('') : 'NM';
+	}
+
+	const hasUsableHistoryMods = $derived.by(() => {
+		const entries = Object.entries(scanner.stats.mods);
+		if (entries.length === 0) return false;
+		// Older cached snapshots stored all score-search rows (mods: null) as NM
+		const onlyFakeNm =
+			entries.length === 1 &&
+			entries[0][0] === 'NM' &&
+			entries[0][1].count === scanner.stats.playCount &&
+			top50Plays.some((p) => extractPlayModKey(p.Mods) !== 'NM');
+		return !onlyFakeNm;
+	});
+
 	let topMods = $derived.by(() => {
 		const merged: Record<string, { count: number; avgPp: number }> = {};
 
-		for (const [mod, { count, avgPp }] of Object.entries(scanner.stats.mods)) {
-			const clean = mod.replace(/RV6/gi, '').replace(/^[,\s]+|[,\s]+$/g, '');
-			const key = !clean || clean === 'None' ? 'NM' : clean;
+		if (hasUsableHistoryMods) {
+			for (const [mod, { count, avgPp }] of Object.entries(scanner.stats.mods)) {
+				const key = normalizeModString(mod);
+				const curr = merged[key] || { count: 0, avgPp: 0 };
+				const totalCount = curr.count + count;
 
-			const curr = merged[key] || { count: 0, avgPp: 0 };
-			const totalCount = curr.count + count;
-
-			merged[key] = {
-				count: totalCount,
-				avgPp: totalCount ? (curr.avgPp * curr.count + avgPp * count) / totalCount : 0
-			};
+				merged[key] = {
+					count: totalCount,
+					avgPp: totalCount ? (curr.avgPp * curr.count + avgPp * count) / totalCount : 0
+				};
+			}
+		} else {
+			for (const play of top50Plays) {
+				const key = extractPlayModKey(play.Mods);
+				const curr = merged[key] || { count: 0, avgPp: 0 };
+				const pp = play.MapPP ?? 0;
+				const totalCount = curr.count + 1;
+				merged[key] = {
+					count: totalCount,
+					avgPp: (curr.avgPp * curr.count + pp) / totalCount
+				};
+			}
 		}
 
 		return Object.entries(merged)
@@ -166,30 +205,51 @@
 				<SquareIcon size={16} class="fill-current shrink-0" /> Stop Scanner
 			</button>
 		{:else}
-			<div class="flex flex-row w-full xl:w-auto gap-3">
+			<div class="flex flex-row w-full xl:w-auto gap-2.5">
 				<button
 					type="button"
 					onclick={() => {
 						open = true;
-						scanner.start(true, 'quick', top50Plays);
+						scanner.start(false, 'quick', top50Plays);
 					}}
 					class="btn preset-tonal-secondary flex-1 xl:flex-none py-2 px-3 rounded-lg text-sm font-medium transition-all hover:preset-filled-secondary-500 flex items-center justify-center gap-1.5 whitespace-nowrap"
-					title="Scan recent plays quickly"
+					title={scanner.stats.playCount > 0
+						? 'Fetch only newly submitted plays'
+						: 'Scan plays quickly without #1 checks'}
 				>
-					<ZapIcon size={16} class="text-yellow-400 shrink-0" /> Quick Scan
+					{#if scanner.stats.playCount > 0}
+						<RefreshCwIcon size={15} class="text-emerald-400 shrink-0" /> Sync New Plays
+					{:else}
+						<ZapIcon size={16} class="text-yellow-400 shrink-0" /> Quick Scan
+					{/if}
 				</button>
 
 				<button
 					type="button"
 					onclick={() => {
 						open = true;
-						scanner.start(true, 'deep', top50Plays);
+						scanner.start(false, 'deep', top50Plays);
 					}}
 					class="btn preset-filled-primary-500 flex-1 xl:flex-none py-2 px-3 rounded-lg text-sm font-bold shadow-md shadow-pink-500/20 transition-all hover:scale-[1.02] flex items-center justify-center gap-1.5 whitespace-nowrap"
-					title="Thoroughly scan entire history"
+					title="Verify unchecked #1 scores using shared leader cache"
 				>
 					<SearchIcon size={16} class="shrink-0" /> Deep Scan
 				</button>
+
+				{#if scanner.stats.playCount > 0}
+					<button
+						type="button"
+						onclick={() => {
+							open = true;
+							scanner.start(true, 'deep', top50Plays);
+						}}
+						class="btn preset-tonal-surface p-2 rounded-lg text-gray-300 hover:text-white transition-colors shrink-0"
+						title="Reset cache and run full rescan from scratch"
+						aria-label="Full Rescan"
+					>
+						<RotateCcwIcon size={16} />
+					</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -272,10 +332,18 @@
 					<p class="text-xs text-gray-400 mt-1">
 						Processed {scanner.stats.playCount.toLocaleString()} plays • Scanned {scanner.hashesChecked.toLocaleString()}
 						leaderboards
+						{#if scanner.prunedCount > 0}
+							<span class="ml-2 text-emerald-400 hidden tablet-sm:inline">
+								• {scanner.prunedCount.toLocaleString()} skipped via shared cache
+							</span>
+						{/if}
+						{#if scanner.source === 'shared'}
+							<span class="ml-2 text-indigo-400 hidden phone-sm:inline">• Shared snapshot</span>
+						{/if}
 						{#if scanner.lastUpdated}
-							<span class="ml-2 hidden phone-sm:inline"
-								>• Last updated {formatRelativeTime(scanner.lastUpdated)}</span
-							>
+							<span class="ml-2 hidden phone-sm:inline">
+								• Last updated {formatRelativeTime(scanner.lastUpdated)}
+							</span>
 						{/if}
 					</p>
 				</div>
@@ -301,31 +369,31 @@
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
 								<div class="flex flex-col justify-end">
 									<span class="text-xs text-gray-400 leading-tight">Total #1 Scores</span>
-									<span class="text-[10px] text-gray-500 mt-1 leading-tight"
-										><span class="text-gray-300 font-semibold">{rankedFirstsCount}</span> Ranked
+									<span class="text-[10px] text-gray-500 mt-1 leading-tight">
+										<span class="text-gray-300 font-semibold">{rankedFirstsCount}</span> Ranked
 										<span class="mx-0.5 opacity-50">•</span>
-										<span class="text-gray-300 font-semibold">{unrankedFirstsCount}</span> Unranked</span
-									>
+										<span class="text-gray-300 font-semibold">{unrankedFirstsCount}</span> Unranked
+									</span>
 								</div>
-								<span class="text-lg font-bold text-yellow-400"
-									>{scanner.stats.firstPlaces.length}</span
-								>
+								<span class="text-lg font-bold text-yellow-400">
+									{scanner.stats.firstPlaces.length}
+								</span>
 							</div>
 
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
 								<span class="text-xs text-gray-400">Highest Score</span>
-								<span class="text-lg font-bold text-white"
-									>{scanner.stats.highestScore
+								<span class="text-lg font-bold text-white">
+									{scanner.stats.highestScore
 										? scanner.stats.highestScore.score.toLocaleString()
-										: '—'}</span
-								>
+										: '—'}
+								</span>
 							</div>
 
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
 								<span class="text-xs text-gray-400">Highest Combo</span>
-								<span class="text-lg font-bold text-green-400"
-									>{scanner.stats.maxCombo.toLocaleString()}x</span
-								>
+								<span class="text-lg font-bold text-green-400">
+									{scanner.stats.maxCombo.toLocaleString()}x
+								</span>
 							</div>
 
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
@@ -368,18 +436,18 @@
 									<div style="width: {(hitsMiss / totalHits) * 100}%" class="bg-red-500"></div>
 								</div>
 								<div class="flex justify-between text-[11px] font-medium">
-									<span class="text-blue-400 cursor-help" use:tooltip={{ text: `${hits300}` }}
-										>300: {((hits300 / totalHits) * 100).toFixed(1)}%</span
-									>
-									<span class="text-green-400 cursor-help" use:tooltip={{ text: `${hits100}` }}
-										>100: {((hits100 / totalHits) * 100).toFixed(1)}%</span
-									>
-									<span class="text-yellow-500 cursor-help" use:tooltip={{ text: `${hits50}` }}
-										>50: {((hits50 / totalHits) * 100).toFixed(1)}%</span
-									>
-									<span class="text-red-400 cursor-help" use:tooltip={{ text: `${hitsMiss}` }}
-										>Miss: {((hitsMiss / totalHits) * 100).toFixed(1)}%</span
-									>
+									<span class="text-blue-400 cursor-help" use:tooltip={{ text: `${hits300}` }}>
+										300: {((hits300 / totalHits) * 100).toFixed(1)}%
+									</span>
+									<span class="text-green-400 cursor-help" use:tooltip={{ text: `${hits100}` }}>
+										100: {((hits100 / totalHits) * 100).toFixed(1)}%
+									</span>
+									<span class="text-yellow-500 cursor-help" use:tooltip={{ text: `${hits50}` }}>
+										50: {((hits50 / totalHits) * 100).toFixed(1)}%
+									</span>
+									<span class="text-red-400 cursor-help" use:tooltip={{ text: `${hitsMiss}` }}>
+										Miss: {((hitsMiss / totalHits) * 100).toFixed(1)}%
+									</span>
 								</div>
 							</div>
 						{/if}
@@ -390,18 +458,28 @@
 					</div>
 
 					<div class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C] tablet-sm:col-span-1">
-						<h3 class="text-sm font-semibold text-gray-300 mb-3">Top Mod Combinations</h3>
+						<div class="flex items-center justify-between gap-2 mb-3">
+							<h3 class="text-sm font-semibold text-gray-300">Top Mod Combinations</h3>
+							{#if !hasUsableHistoryMods && topMods.length > 0}
+								<span
+									class="text-[10px] font-medium text-gray-400 bg-[#1E1E1E] px-1.5 py-0.5 rounded border border-[#3C3C3C]"
+									title="The score-search history API omits mods; showing breakdown from Top 50 plays"
+								>
+									Top 50
+								</span>
+							{/if}
+						</div>
 						<ul class="space-y-2">
 							{#each topMods as [modName, stats] (modName)}
 								<li class="flex justify-between items-center text-xs">
-									<span class="font-bold bg-[#1E1E1E] px-2 py-0.5 rounded border border-[#3C3C3C]"
-										>{modName}</span
-									>
+									<span class="font-bold bg-[#1E1E1E] px-2 py-0.5 rounded border border-[#3C3C3C]">
+										{modName}
+									</span>
 									<div class="text-right">
 										<span class="text-gray-400">{stats.count} plays</span>
-										<span class="text-pink-400 font-semibold ml-2"
-											>{stats.avgPp > 0 ? `${Math.round(stats.avgPp)} pp avg` : 'Unranked'}</span
-										>
+										<span class="text-pink-400 font-semibold ml-2">
+											{stats.avgPp > 0 ? `${Math.round(stats.avgPp)} pp avg` : 'Unranked'}
+										</span>
 									</div>
 								</li>
 							{/each}

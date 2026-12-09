@@ -1,16 +1,20 @@
 <script lang="ts">
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
-	import { getCountryName } from '$lib/utils/countries';
-	import { getPlayerAvatarUrl } from '$lib/utils/user';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
+	import { getCountryName } from '#lib/utils/countries.ts';
+	import { getPlayerAvatarUrl, getPlayerBannerUrl } from '#lib/utils/user.ts';
 
 	let {
 		id,
 		username,
-		country
+		country,
+		bannerHash = undefined,
+		hasBadges = false
 	}: {
 		id: string | number;
 		username: string;
 		country: string;
+		bannerHash?: string | null;
+		hasBadges?: boolean;
 	} = $props();
 
 	let isAvatarLoading = $state(true);
@@ -20,15 +24,17 @@
 
 	let countryName = $derived(getCountryName(country));
 
-	let bannerLink = $derived(`https://osudroid.moe/user/banner/${id}.png`);
+	let bannerLink = $derived(getPlayerBannerUrl(id, bannerHash));
 
 	function handleAvatarLoad() {
 		isAvatarLoading = false;
 	}
 </script>
 
-<ContentCard sx="user-info relative overflow-hidden flex">
-	{#if !isBannerError}
+<ContentCard
+	sx="user-info relative overflow-hidden flex {hasBadges ? 'rounded-b-none! border-b-0!' : ''}"
+>
+	{#if bannerLink && !isBannerError}
 		<div
 			class="absolute inset-0 z-0 pointer-events-none transition-opacity duration-500 ease-out {isBannerLoaded
 				? 'opacity-100'
@@ -45,8 +51,10 @@
 		</div>
 	{/if}
 
-	<div class="relative z-10 flex gap-4 w-full">
-		<div class="user-avatar size-20 rounded-[10px] overflow-hidden shadow-lg relative">
+	<div class="relative z-10 flex items-start gap-4 w-full">
+		<div
+			class="user-avatar size-20 shrink-0 self-start rounded-[10px] overflow-hidden shadow-lg relative"
+		>
 			{#if isAvatarLoading}
 				<div
 					class="user-avatar size-[80px] rounded-[10px] placeholder animate-pulse absolute inset-0"
@@ -61,7 +69,7 @@
 					: 'opacity-100'}"
 			/>
 		</div>
-		<div class="user-info flex flex-col justify-end text-left">
+		<div class="user-info min-w-0 flex-1 flex flex-col justify-center text-left">
 			<h1 class="font-bold text-2xl text-white drop-shadow-md">{username}</h1>
 			<p class="text-sm text-gray-300 drop-shadow flex items-center mt-1">
 				<span class="rounded-xs fi fi-{country.toLowerCase()} mr-2"></span>{countryName}

@@ -7,7 +7,20 @@ node_modules
 .wrangler
 /.svelte-kit
 /build
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
 data/hashToIdCache.json
+data/analytics.db*
+data/tournaments/*.json
+data/tournaments/unofficial/
+data/tournaments/*.tmp
+data/tournaments/.player-cache.json
+data/tournaments/overrides/
+data/tournaments/discord-exports/
+data/badges.json
 
 # OS
 .DS_Store
@@ -19,6 +32,10 @@ Thumbs.db
 !.env.example
 !.env.test
 
+# Local tooling overrides
+/local.just
+/override.just
+
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
@@ -26,14 +43,21 @@ vite.config.ts.timestamp-*
 # Paraglide
 src/lib/paraglide
 
+# AI Tools & Assistants
+.agents/
+.claude/
+.codex/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+repomix-output.xml
+claude.json
+.aider*
+.cursor/
+.cursorrules
+.cline/
+.agy/
+.gemini/
+
 # IDE
 .idea
-
-# Yarn
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions

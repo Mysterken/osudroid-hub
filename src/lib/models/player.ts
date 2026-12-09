@@ -7,7 +7,7 @@ import {
 	type Play,
 	type ScraperPlay,
 	type ScraperPlayData
-} from '$lib/models/play';
+} from '#lib/models/play.ts';
 
 export interface BasePlayer {
 	UserId: number;
@@ -31,6 +31,7 @@ export interface ApiPlayer extends BasePlayer {
 	CoreDeveloper: boolean;
 	Developer: boolean;
 	Contributor: boolean;
+	BannerHash?: string | null;
 	Top50Plays: ApiPlay[];
 	Last50Scores: ApiPlay[];
 	Source: 'api';
@@ -69,6 +70,7 @@ export interface MergedPlayer extends BasePlayer {
 	Contributor: boolean;
 	ScoreRank: number;
 	PPRank: number;
+	BannerHash?: string | null;
 	Top50Plays: MergedPlay[];
 	Last50Scores: MergedPlay[];
 	Source: 'merged';

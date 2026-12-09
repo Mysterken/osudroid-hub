@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
-	import type { AnalyticsStats } from '$lib/stores/analyticsScanner.svelte';
+	import type { AnalyticsStats } from '#lib/stores/analyticsScanner.svelte.ts';
 
 	// 🌟 FIX 1: Import ApexOptions AND the default ApexCharts class specifically as types!
 	import type { ApexOptions } from 'apexcharts';
@@ -16,22 +16,22 @@
 	let chartInstance: ApexCharts | null = null;
 
 	let seriesData = $derived.by(() => {
-		const monthlyPlays: Record<string, number> = {};
+		if (activeTab === 'plays') {
+			return Object.entries(stats.timeline)
+				.map(([month, count]) => ({
+					x: Date.parse(`${month}-01T00:00:00Z`),
+					y: count
+				}))
+				.filter((pt) => !Number.isNaN(pt.x))
+				.sort((a, b) => a.x - b.x);
+		}
 
-		Object.entries(stats.timeline).forEach(([month, count]) => {
-			monthlyPlays[month] = count;
-		});
-
-		return stats.ppTimeline.map((entry) => {
-			const dateObj = new Date(entry.date * 1000);
-			const month = dateObj.toISOString().slice(0, 7);
-			const plays = monthlyPlays[month] || 0;
-
-			return {
-				x: dateObj.getTime(),
-				y: activeTab === 'plays' ? plays : Math.round(entry.cumulativePp)
-			};
-		});
+		return [...stats.ppTimeline]
+			.sort((a, b) => a.date - b.date)
+			.map((entry) => ({
+				x: entry.date * 1000,
+				y: Math.round(entry.cumulativePp)
+			}));
 	});
 
 	$effect(() => {
@@ -165,6 +165,14 @@
 				<p class="text-xs text-gray-400 mb-1">Months Tracked</p>
 				<p class="text-lg font-bold text-white">{new Set(seriesData.map((d) => d.x)).size}</p>
 			</div>
+		</div>
+	{:else}
+		<div
+			class="w-full bg-[#2A2A2A] rounded-lg border border-[#303030] p-4 min-h-[300px] flex items-center justify-center text-sm text-gray-400 text-center"
+		>
+			{activeTab === 'pp'
+				? 'Performance timeline will appear once history scan completes.'
+				: 'No monthly playcount data recorded yet.'}
 		</div>
 	{/if}
 </div>

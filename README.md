@@ -24,15 +24,15 @@
 
 You can run this project in two ways:
 
-- 🔧 **Locally using Node.js + Yarn**
+- 🔧 **Locally using Node.js + pnpm**
 - 🐳 **Using Docker (dev or production)**
 
 ## ✅ Prerequisites
 
 ### 🔧 Local Development
 
-- [Node.js](https://nodejs.org/en/download/) (v20 or higher)
-- [Yarn](https://yarnpkg.com/getting-started/install)
+- [Node.js](https://nodejs.org/en/download/) (v22.17 or higher)
+- [pnpm](https://pnpm.io/installation)
 
 ### 🐳 Docker Setup
 
@@ -56,10 +56,10 @@ OSU_CLIENT_ID={YOUR_CLIENT_ID}
 
 ```bash
 # 1. Install dependencies
-yarn install
+pnpm install
 
 # 2. Start the dev server (with hot reload)
-yarn dev
+pnpm dev
 ```
 
 App will be available at `http://localhost:5173`
@@ -68,7 +68,7 @@ App will be available at `http://localhost:5173`
 
 ```bash
 # 1. Build the app
-yarn build
+pnpm build
 
 # 2. Start the production server
 node build/index.js
@@ -103,7 +103,7 @@ App will be available at `http://127.0.0.1:3000`
 - [Svelte 5](https://svelte.dev/blog/svelte-5-is-here) - Reactive UI components
 - [Tailwind CSS](https://tailwindcss.com/) - Utility-first CSS
 - [Lucide Icons](https://lucide.dev/) - Beautiful icon library
-- [Axios](https://axios-http.com/) - HTTP client
+- [Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API) - Typed native HTTP client
 
 ## 📌 Features
 
@@ -118,6 +118,19 @@ App will be available at `http://127.0.0.1:3000`
 - **Global Leaderboards** - See top players ranked by PP or score
 - **Advanced Filtering** - Filter by region/country and ranking type
 - **Beatmap Leaderboards** - Individual beatmap scoreboards with order by score or PP
+
+### 🏆 Tournaments Archive
+
+- **Official (ODDT) & Unofficial Tabs** - Browse archived official osu!droid Discord Tournaments alongside community/unofficial events
+- **Adding an Unofficial Tournament:** Developers can drop a validated JSON file into `data/tournaments/unofficial/<slug>.json`:
+
+```bash
+# 1. Scaffold starter file
+pnpm run tournament:init my-cup -- --name "My Cup" --format 2v2
+
+# 2. Validate against TournamentSchema
+pnpm run tournament:validate
+```
 
 ## 🎯 Cache Strategy
 

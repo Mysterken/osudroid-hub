@@ -1,4 +1,4 @@
-import { fetchLeaderboardFromApi } from '$lib/services/osudroidApi';
+import { fetchLeaderboardFromApi } from '#lib/services/osudroidApi.ts';
 
 export interface LeaderboardPlayer {
 	userId: number;

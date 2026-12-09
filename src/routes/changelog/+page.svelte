@@ -1,7 +1,7 @@
 <script lang="ts">
-	import SearchBar from '$lib/components/ui/SearchBar.svelte';
-	import ContentLayout from '$lib/components/layouts/ContentLayout.svelte';
-	import Footer from '$lib/components/layouts/Footer.svelte';
+	import SearchBar from '#lib/components/ui/SearchBar.svelte';
+	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
+	import Footer from '#lib/components/layouts/Footer.svelte';
 	import { FileTextIcon } from '@lucide/svelte';
 
 	// @ts-expect-error - md file

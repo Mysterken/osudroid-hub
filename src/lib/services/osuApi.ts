@@ -1,21 +1,32 @@
-import { OSU_CLIENT_ID, OSU_CLIENT_SECRET } from '$env/static/private';
-import { ApiError, MissingError, NotFoundError } from '$lib/services/errors/osuApiError';
-import axios from 'axios';
-import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-import logger from '$lib/utils/logger';
-import { wrapCache } from '$lib/services/cache';
+import { OSU_CLIENT_ID, OSU_CLIENT_SECRET } from '$app/env/private';
+import { ApiError, MissingError, NotFoundError } from '#lib/services/errors/osuApiError.ts';
+import { httpGetJson, httpPostForm, isHttpError } from '#lib/utils/httpClient.ts';
+import type { BeatmapExtended, BeatmapsetExtended } from '#lib/models/osuApi/beatmap.ts';
+import logger from '#lib/utils/logger.ts';
+import { wrapCache } from '#lib/services/cache.ts';
 
 const API_BASE_URL = 'https://osu.ppy.sh/api/v2';
 const TOKEN_URL = 'https://osu.ppy.sh/oauth/token';
+const TOKEN_EXPIRY_BUFFER_MS = 60_000;
+const LOOKUP_CACHE_TTL_MS = 60 * 60 * 1000;
 
-// Global variables to store the token and expiry time
 let osuAccessToken: string | null = null;
 let tokenExpiry: number | null = null;
+let tokenRefreshPromise: Promise<string> | null = null;
 
-async function callApi(url: string) {
+/**
+ * Reset the cached OAuth token state (primarily for tests).
+ */
+export function resetOsuTokenCache(): void {
+	osuAccessToken = null;
+	tokenExpiry = null;
+	tokenRefreshPromise = null;
+}
+
+async function callApi<T>(url: string): Promise<T> {
 	const token = await refreshTokenIfNeeded();
 
-	return axios.get(url, {
+	return httpGetJson<T>(url, {
 		headers: {
 			'Content-Type': 'application/json',
 			Accept: 'application/json',
@@ -24,83 +35,105 @@ async function callApi(url: string) {
 	});
 }
 
-/**
- * Get a new osu! API token and store it.
- */
+interface OsuTokenResponse {
+	access_token: string;
+	expires_in: number;
+}
+
 async function fetchNewToken(): Promise<string> {
+	if (!OSU_CLIENT_ID || !OSU_CLIENT_SECRET) {
+		throw new ApiError('osu! API credentials are not configured');
+	}
+
 	logger.info('Fetching new osu! API token...');
 
 	const params = new URLSearchParams({
 		grant_type: 'client_credentials',
-		client_id: OSU_CLIENT_ID ?? '',
-		client_secret: OSU_CLIENT_SECRET ?? '',
+		client_id: OSU_CLIENT_ID,
+		client_secret: OSU_CLIENT_SECRET,
 		scope: 'public'
 	});
 
-	const response = await axios.post(TOKEN_URL, params.toString(), {
+	const data = await httpPostForm<OsuTokenResponse>(TOKEN_URL, params, {
 		headers: {
-			'Content-Type': 'application/x-www-form-urlencoded',
 			Accept: 'application/json'
 		}
 	});
 
-	osuAccessToken = response.data.access_token;
-	tokenExpiry = Date.now() + response.data.expires_in * 1000; // Convert seconds to milliseconds
+	osuAccessToken = data.access_token;
+	tokenExpiry = Date.now() + data.expires_in * 1000;
 
 	logger.info('New osu! API token acquired.');
 
-	return osuAccessToken!;
+	return osuAccessToken;
 }
 
 /**
- * Ensures the osu! API token is valid, refreshing it if needed.
+ * Ensures the osu! API token is valid, coalescing concurrent refresh calls.
  */
 export async function refreshTokenIfNeeded(): Promise<string> {
-	if (!osuAccessToken || !tokenExpiry || Date.now() >= tokenExpiry) {
-		return await fetchNewToken();
+	if (osuAccessToken && tokenExpiry && Date.now() < tokenExpiry - TOKEN_EXPIRY_BUFFER_MS) {
+		return osuAccessToken;
 	}
-	return osuAccessToken;
+
+	if (!tokenRefreshPromise) {
+		tokenRefreshPromise = fetchNewToken().finally(() => {
+			tokenRefreshPromise = null;
+		});
+	}
+
+	return tokenRefreshPromise;
+}
+
+function safeDecodeFilename(raw: string): string {
+	try {
+		return decodeURIComponent(raw);
+	} catch {
+		return raw;
+	}
 }
 
 /**
  * Lookup a beatmap using the osu! API.
  */
 export async function lookupBeatmap(filename?: string, hash?: string): Promise<BeatmapExtended> {
-	let query: string;
+	const params = new URLSearchParams();
+	let cacheKey: string;
 
 	if (hash) {
-		query = `checksum=${encodeURIComponent(hash)}`;
+		params.set('checksum', hash);
+		cacheKey = `osu:beatmap:lookup:hash:${hash.toLowerCase()}`;
 	} else if (filename) {
-		const decodedFilename = decodeURIComponent(filename)
-			.replace(/[/?:*"]/g, '') // Remove /, ?, :, *, "
-			.replace(/&/g, '%26') // Replace & with %26
-			.replace(/#/g, '%23'); // Replace # with %23
-
-		query = `filename=${decodedFilename}.osu`;
+		const sanitizedFilename = `${safeDecodeFilename(filename).replace(/[/?:*"]/g, '')}.osu`;
+		params.set('filename', sanitizedFilename);
+		cacheKey = `osu:beatmap:lookup:file:${sanitizedFilename}`;
 	} else {
 		throw new MissingError('No filename or checksum provided for beatmap lookup');
 	}
 
-	try {
-		logger.info(`Looking up beatmap with ${hash ? 'checksum' : 'filename'}: ${hash || filename}`);
-		const response = await callApi(`${API_BASE_URL}/beatmaps/lookup?${query}`);
-		return response.data;
-	} catch (error: unknown) {
-		if (axios.isAxiosError(error)) {
-			const status = error.response?.status;
+	return wrapCache(cacheKey, LOOKUP_CACHE_TTL_MS, async () => {
+		try {
+			logger.info(`Looking up beatmap with ${hash ? 'checksum' : 'filename'}: ${hash || filename}`);
+			return await callApi<BeatmapExtended>(`${API_BASE_URL}/beatmaps/lookup?${params.toString()}`);
+		} catch (error: unknown) {
+			if (isHttpError(error)) {
+				const status = error.status;
 
-			if (status === 404) {
-				logger.warn(`🔍 Beatmap ${filename || hash} not found.`);
-				throw new NotFoundError(`Beatmap ${filename || hash} not found`);
+				if (status === 404) {
+					logger.warn(`🔍 Beatmap ${filename || hash} not found.`);
+					throw new NotFoundError(`Beatmap ${filename || hash} not found`);
+				}
+
+				logger.error({ error }, '❌ osu! API error');
+				throw new ApiError(`osu! API request failed with status ${status}`);
 			}
 
-			logger.error({ error }, '❌ osu! API error');
-			throw new ApiError(`osu! API request failed with status ${status}`);
-		}
+			if (error instanceof ApiError) throw error;
 
-		logger.error({ error }, '❌ Unexpected error fetching beatmap');
-		throw new ApiError(`Unexpected error fetching beatmap ${filename || hash}`);
-	}
+			logger.error({ error }, '❌ Unexpected error fetching beatmap');
+			throw new ApiError(`Unexpected error fetching beatmap ${filename || hash}`);
+		}
+	});
 }
 
 /**
@@ -115,17 +148,21 @@ export async function getBeatmaps(ids: number[]): Promise<BeatmapExtended[]> {
 		throw new ApiError('Too many beatmap IDs. Maximum is 50.');
 	}
 
-	const query = ids.map((id) => `ids[]=${id}`).join('&');
+	const query = ids.map((id) => `ids[]=${encodeURIComponent(String(id))}`).join('&');
 
 	try {
-		const response = await callApi(`${API_BASE_URL}/beatmaps?${query}`);
-		return response.data.beatmaps;
+		const data = await callApi<{ beatmaps: BeatmapExtended[] }>(
+			`${API_BASE_URL}/beatmaps?${query}`
+		);
+		return data.beatmaps;
 	} catch (error: unknown) {
-		if (axios.isAxiosError(error)) {
-			const status = error.response?.status;
+		if (isHttpError(error)) {
+			const status = error.status;
 			logger.error({ error }, '❌ osu! API error');
 			throw new ApiError(`osu! API request failed with status ${status}`);
 		}
+
+		if (error instanceof ApiError) throw error;
 
 		logger.error({ error }, '❌ Unexpected error fetching beatmaps');
 		throw new ApiError(`Unexpected error fetching beatmaps`);
@@ -136,7 +173,7 @@ export async function getBeatmaps(ids: number[]): Promise<BeatmapExtended[]> {
  * Fetch beatmapset by ID using the osu! API.
  * @param beatmapsetId Beatmapset ID
  */
-export async function getBeatmapset(beatmapsetId: number): Promise<BeatmapExtended> {
+export async function getBeatmapset(beatmapsetId: number): Promise<BeatmapsetExtended> {
 	const key = `osu:beatmapset:${beatmapsetId}`;
 	const ttl = 60 * 60 * 1000; // 1 hour
 
@@ -146,11 +183,10 @@ export async function getBeatmapset(beatmapsetId: number): Promise<BeatmapExtend
 		}
 		try {
 			logger.info(`🎵 Fetching beatmapset by ID: ${beatmapsetId}`);
-			const response = await callApi(`${API_BASE_URL}/beatmapsets/${beatmapsetId}`);
-			return response.data;
+			return await callApi<BeatmapsetExtended>(`${API_BASE_URL}/beatmapsets/${beatmapsetId}`);
 		} catch (error: unknown) {
-			if (axios.isAxiosError(error)) {
-				const status = error.response?.status;
+			if (isHttpError(error)) {
+				const status = error.status;
 
 				if (status === 404) {
 					logger.warn(`🔍 Beatmapset ${beatmapsetId} not found.`);
@@ -160,6 +196,8 @@ export async function getBeatmapset(beatmapsetId: number): Promise<BeatmapExtend
 				logger.error({ error }, '❌ osu! API error');
 				throw new ApiError(`osu! API request failed with status ${status}`);
 			}
+
+			if (error instanceof ApiError) throw error;
 
 			logger.error({ error }, '❌ Unexpected error fetching beatmapset');
 			throw new ApiError(`Unexpected error fetching beatmapset ${beatmapsetId}`);

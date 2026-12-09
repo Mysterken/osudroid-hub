@@ -1,4 +1,4 @@
-import { playUtils } from '$lib/utils/playUtils';
+import { playUtils } from '#lib/utils/playUtils.ts';
 
 export interface Play {
 	Filename: string;

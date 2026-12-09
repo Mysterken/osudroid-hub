@@ -1,11 +1,11 @@
 <script lang="ts">
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { TrophyIcon } from '@lucide/svelte';
-	import TopPlayCardSmall from '$lib/components/users/top-plays/TopPlayCardSmall.svelte';
-	import TopPlayCardLarge from '$lib/components/users/top-plays/TopPlayCardLarge.svelte';
-	import type { MergedPlay, Play } from '$lib/models/play';
-	import ShowMoreButton from '$lib/components/ui/ShowMoreButton.svelte';
-	import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
+	import TopPlayCardSmall from '#lib/components/users/top-plays/TopPlayCardSmall.svelte';
+	import TopPlayCardLarge from '#lib/components/users/top-plays/TopPlayCardLarge.svelte';
+	import type { MergedPlay, Play } from '#lib/models/play.ts';
+	import ShowMoreButton from '#lib/components/ui/ShowMoreButton.svelte';
+	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 
 	let {
 		topPlays,

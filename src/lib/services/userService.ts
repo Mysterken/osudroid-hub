@@ -1,12 +1,12 @@
-import { fetchUserFromApi, fetchUserFromApiByUsername } from '$lib/services/osudroidApi';
-import { scrapeUserData } from '$lib/services/scraper/osudroidScraper';
+import { fetchUserFromApi, fetchUserFromApiByUsername } from '#lib/services/osudroidApi.ts';
+import { scrapeUserData } from '#lib/services/scraper/osudroidScraper.ts';
 import {
 	type ApiPlayer,
 	type MergedPlayer,
 	mergePlayers,
 	type ScraperPlayer
-} from '$lib/models/player';
-import { NotFoundError } from '$lib/services/errors/userErrors';
+} from '#lib/models/player.ts';
+import { NotFoundError } from '#lib/services/errors/userErrors.ts';
 
 export async function getUserProfile(
 	uid: string

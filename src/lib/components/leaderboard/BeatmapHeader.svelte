@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { TrophyIcon, PlayIcon, SquareIcon, ExternalLinkIcon } from '@lucide/svelte';
-	import { playUtils } from '$lib/utils/playUtils';
-	import { getDifficultyColor } from '$lib/utils/colors';
-	import type { BeatmapExtended, Beatmapset } from '$lib/models/osuApi/beatmap';
+	import { playUtils } from '#lib/utils/playUtils.ts';
+	import { getDifficultyColor } from '#lib/utils/colors.ts';
+	import type { BeatmapExtended, Beatmapset } from '#lib/models/osuApi/beatmap.ts';
 
 	let {
 		beatmap,
@@ -95,12 +95,12 @@
 			class="relative z-10 w-full bg-black/40 border-b border-[#3C3C3C]/50 px-6 py-3 flex flex-col gap-2"
 		>
 			<div class="flex items-center gap-2 h-6">
-				<span class="text-sm font-bold text-white drop-shadow-md"
-					>{displayBeatmap?.version ?? ''}</span
-				>
-				<span class="text-yellow-400 font-bold text-sm drop-shadow-md"
-					>★ {displayBeatmap?.difficulty_rating?.toFixed(2) ?? '0.00'}</span
-				>
+				<span class="text-sm font-bold text-white drop-shadow-md">
+					{displayBeatmap?.version ?? ''}
+				</span>
+				<span class="text-yellow-400 font-bold text-sm drop-shadow-md">
+					★ {displayBeatmap?.difficulty_rating?.toFixed(2) ?? '0.00'}
+				</span>
 			</div>
 
 			<div class="flex gap-1.5 overflow-x-auto no-scrollbar pl-1 py-1 items-center">
@@ -150,26 +150,26 @@
 				</div>
 
 				<div class="flex flex-wrap items-center gap-4 text-sm mt-2">
-					<span class="text-gray-300"
-						>Length: <span class="text-white font-medium"
-							>{playUtils.formatLength(beatmap.total_length)}</span
-						></span
-					>
-					<span class="text-gray-300"
-						>BPM: <span class="text-white font-medium">{beatmap.bpm ?? 'N/A'}</span></span
-					>
-					<span class="text-gray-300"
-						>CS: <span class="text-white font-medium">{beatmap.cs}</span></span
-					>
-					<span class="text-gray-300"
-						>HP: <span class="text-white font-medium">{beatmap.drain}</span></span
-					>
-					<span class="text-gray-300"
-						>OD: <span class="text-white font-medium">{beatmap.accuracy}</span></span
-					>
-					<span class="text-gray-300"
-						>AR: <span class="text-white font-medium">{beatmap.ar}</span></span
-					>
+					<span class="text-gray-300">
+						Length: <span class="text-white font-medium">
+							{playUtils.formatLength(beatmap.total_length)}
+						</span>
+					</span>
+					<span class="text-gray-300">
+						BPM: <span class="text-white font-medium">{beatmap.bpm ?? 'N/A'}</span>
+					</span>
+					<span class="text-gray-300">
+						CS: <span class="text-white font-medium">{beatmap.cs}</span>
+					</span>
+					<span class="text-gray-300">
+						HP: <span class="text-white font-medium">{beatmap.drain}</span>
+					</span>
+					<span class="text-gray-300">
+						OD: <span class="text-white font-medium">{beatmap.accuracy}</span>
+					</span>
+					<span class="text-gray-300">
+						AR: <span class="text-white font-medium">{beatmap.ar}</span>
+					</span>
 
 					{#if beatmap.ranked !== undefined}
 						<div class="h-4 w-px bg-gray-600"></div>

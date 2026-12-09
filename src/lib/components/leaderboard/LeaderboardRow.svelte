@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatNumber, getRankColor, getRankIcon } from '$lib/utils/leaderboard';
+	import { formatNumber, getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
 	import type { Snippet } from 'svelte';
-	import { getPlayerAvatarUrl } from '$lib/utils/user';
+	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 
 	interface Props {
 		userId: number;
@@ -49,17 +49,17 @@
 	</td>
 	<td class="px-6 py-3">
 		<a
-			href={resolve(`/users/${userId}`)}
+			href={resolve(`users/${userId}`)}
 			class="flex items-center gap-3 hover:opacity-80 transition-opacity"
 		>
-			<div class="relative size-10">
+			<div class="relative size-10 shrink-0">
 				{#if isAvatarLoading}
-					<div class="absolute inset-0 rounded-full bg-gray-700 animate-pulse"></div>
+					<div class="absolute inset-0 rounded-lg bg-gray-700 animate-pulse"></div>
 				{/if}
 				<img
 					src={getPlayerAvatarUrl(userId)}
 					alt={username}
-					class="size-10 rounded-full bg-gray-700 {isAvatarLoading
+					class="size-10 rounded-lg object-cover bg-gray-700 {isAvatarLoading
 						? 'opacity-0'
 						: 'opacity-100'} transition-opacity duration-300"
 					onload={handleAvatarLoad}

@@ -1,5 +1,5 @@
 <script>
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 </script>
 
 <ContentCard sx="user-info flex gap-4">

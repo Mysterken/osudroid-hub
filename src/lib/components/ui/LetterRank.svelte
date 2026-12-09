@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getColorFromRank } from '$lib/utils/colors';
+	import { getColorFromRank } from '#lib/utils/colors.ts';
 
 	let { sx, rank }: { sx: string; rank: string } = $props();
 	let letterRank = $derived(rank?.toUpperCase());
