@@ -26,14 +26,19 @@ vite.config.ts.timestamp-*
 # Paraglide
 src/lib/paraglide
 
+# AI Tools & Assistants
+.agents/
+.claude/
+.codex/
+CLAUDE.md
+repomix-output.xml
+claude.json
+.aider*
+.cursor/
+.cursorrules
+.cline/
+.agy/
+.gemini/
+
 # IDE
 .idea
-
-# Yarn
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions

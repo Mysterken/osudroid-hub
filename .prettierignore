@@ -2,3 +2,16 @@
 package-lock.json
 pnpm-lock.yaml
 yarn.lock
+
+# AI Tools & Assistants
+.claude/
+.agents/
+.codex/
+
+# Generated & Build Outputs
+src/lib/paraglide/
+build/
+.svelte-kit/
+
+# Local Notes
+data-analysis.md

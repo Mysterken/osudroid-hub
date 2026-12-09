@@ -9,6 +9,16 @@ const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
 
 export default ts.config(
 	includeIgnoreFile(gitignorePath),
+	{
+		ignores: [
+			'.claude/**',
+			'.agents/**',
+			'.codex/**',
+			'src/lib/paraglide/**',
+			'build/**',
+			'.svelte-kit/**'
+		]
+	},
 	js.configs.recommended,
 	...ts.configs.recommended,
 	...svelte.configs['flat/recommended'],
