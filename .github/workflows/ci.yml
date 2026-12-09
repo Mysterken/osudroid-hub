@@ -31,6 +31,7 @@ jobs:
           node-version: '24'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
       - run: pnpm run lint
       - run: pnpm run check
       - run: pnpm run knip
@@ -138,7 +139,8 @@ jobs:
           data = json.loads(os.environ["NEEDS_JSON"])
           failed = [k for k, v in data.items() if v.get("result") != "success"]
           for k, v in data.items():
-              print(f"{k}: {v.get(\"result\")}")
+              res = v.get("result")
+              print(f"{k}: {res}")
           if failed:
               print(f"::error::Jobs did not succeed: {failed}", file=sys.stderr)
               sys.exit(1)

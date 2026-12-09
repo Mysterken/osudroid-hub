@@ -4,7 +4,7 @@
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 	import { CrownIcon, MedalIcon } from '@lucide/svelte';
 
-	type HofSortKey = 'titles' | 'podiums' | 'appearances' | 'best';
+	type HofSortKey = 'titles' | 'podiums' | 'appearances';
 
 	let { entries = [] }: { entries: HallOfFameEntry[] } = $props();
 	let sortBy = $state<HofSortKey>('titles');
@@ -12,8 +12,7 @@
 	const SORT_OPTIONS: { key: HofSortKey; label: string }[] = [
 		{ key: 'titles', label: 'Titles' },
 		{ key: 'podiums', label: 'Podiums' },
-		{ key: 'appearances', label: 'Played' },
-		{ key: 'best', label: 'Best Rank' }
+		{ key: 'appearances', label: 'Played' }
 	];
 
 	let sortedEntries = $derived.by(() => {
@@ -24,11 +23,6 @@
 			}
 			if (sortBy === 'appearances') {
 				return b.appearances - a.appearances || b.titles - a.titles || b.podiums - a.podiums;
-			}
-			if (sortBy === 'best') {
-				return (
-					a.bestPlacementRank - b.bestPlacementRank || b.titles - a.titles || b.podiums - a.podiums
-				);
 			}
 			return b.titles - a.titles || b.podiums - a.podiums || b.appearances - a.appearances;
 		});
@@ -126,10 +120,6 @@
 								<span class="text-pink-300 font-semibold">
 									{entry.appearances}
 									{entry.appearances === 1 ? 'edition' : 'editions'} played
-								</span>
-							{:else if sortBy === 'best'}
-								<span class="text-emerald-300 font-semibold">
-									Best: {entry.bestPlacement}
 								</span>
 							{:else}
 								<span class="text-amber-300 font-semibold flex items-center gap-1">
