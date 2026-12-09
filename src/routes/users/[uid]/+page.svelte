@@ -21,7 +21,7 @@
 	import { playUtils } from '#lib/utils/playUtils.ts';
 	import AnalyticsDashboard from '#lib/components/users/analytics/AnalyticsDashboard.svelte';
 	import { page } from '$app/state';
-	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte';
+	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import FirstPlaces from '#lib/components/users/first-places/FirstPlaces.svelte';
 
 	let { data }: PageProps = $props();

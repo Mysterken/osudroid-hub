@@ -9,7 +9,7 @@
 		TargetIcon,
 		ZapIcon
 	} from '@lucide/svelte';
-	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte';
+	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import { Collapsible } from '@skeletonlabs/skeleton-svelte';
 	import { formatRelativeTime } from '#lib/utils/time.ts';
 	import { tooltip } from '#lib/actions/tooltip.ts';

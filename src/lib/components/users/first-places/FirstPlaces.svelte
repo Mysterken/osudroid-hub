@@ -4,7 +4,7 @@
 	import { Switch } from '@skeletonlabs/skeleton-svelte';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
 	import { tooltip } from '#lib/actions/tooltip.ts';
-	import type { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte';
+	import type { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { ApiPlay } from '#lib/models/play.ts';
