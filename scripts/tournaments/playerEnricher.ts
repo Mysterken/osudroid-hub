@@ -57,7 +57,7 @@ export class PlayerEnricher {
 		this.dirty = true;
 	}
 
-	private lookupCached(uid?: number, username?: string): PlayerCacheEntry | undefined {
+	lookupCached(uid?: number, username?: string): PlayerCacheEntry | undefined {
 		if (uid && this.cache.byUid[String(uid)]) {
 			return this.cache.byUid[String(uid)];
 		}
@@ -67,9 +67,15 @@ export class PlayerEnricher {
 		return undefined;
 	}
 
-	private async fetchProfile(uid?: number, username?: string): Promise<PlayerCacheEntry | null> {
-		const cached = this.lookupCached(uid, username);
-		if (cached) return cached;
+	async fetchProfile(
+		uid?: number,
+		username?: string,
+		bypassCache = false
+	): Promise<PlayerCacheEntry | null> {
+		if (!bypassCache) {
+			const cached = this.lookupCached(uid, username);
+			if (cached) return cached;
+		}
 
 		const url = uid
 			? `${API_BASE_URL}/profile-uid/${uid}`
@@ -146,6 +152,10 @@ export class PlayerEnricher {
 		}
 
 		for (const q of tournament.qualifiers ?? []) {
+			await applyToPlayer(q);
+		}
+
+		for (const q of tournament.teamQualifiers ?? []) {
 			await applyToPlayer(q);
 		}
 

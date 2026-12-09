@@ -65,13 +65,21 @@ function enrichMatchesFromResultSheet(matches: TournamentMatch[], grid: Grid): T
 
 			const pickDir = (grid[r + 2]?.[c]?.text ?? '').trim();
 			const slotCand = (grid[r + 2]?.[c + 1]?.text ?? '').trim().toUpperCase();
+			let pickedBy: 'A' | 'B' | 'TB' | undefined;
 			if (SLOT_REGEX.test(slotCand)) {
-				if (pickDir === '▲') picksA.push(slotCand);
-				else if (pickDir === '▼') picksB.push(slotCand);
+				if (slotCand === 'TB') pickedBy = 'TB';
+				else if (pickDir === '▲') {
+					picksA.push(slotCand);
+					pickedBy = 'A';
+				} else if (pickDir === '▼') {
+					picksB.push(slotCand);
+					pickedBy = 'B';
+				}
 			}
 
 			maps.push({
 				...(SLOT_REGEX.test(slotCand) ? { slot: slotCand } : {}),
+				...(pickedBy ? { pickedBy } : {}),
 				scoreA: sA ?? 0,
 				scoreB: sB ?? 0,
 				...(sA !== sB ? { winner: (sA ?? 0) > (sB ?? 0) ? 'A' : 'B' } : {})
@@ -108,6 +116,11 @@ function enrichMatchesFromResultSheet(matches: TournamentMatch[], grid: Grid): T
 					? {
 							maps: reversed.maps.map((mp) => ({
 								...(mp.slot ? { slot: mp.slot } : {}),
+								...(mp.pickedBy
+									? {
+											pickedBy: mp.pickedBy === 'A' ? 'B' : mp.pickedBy === 'B' ? 'A' : mp.pickedBy
+										}
+									: {}),
 								scoreA: mp.scoreB,
 								scoreB: mp.scoreA,
 								...(mp.winner ? { winner: mp.winner === 'A' ? 'B' : 'A' } : {})

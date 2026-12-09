@@ -1,10 +1,16 @@
 <script lang="ts">
-	import type { TournamentMatch } from '#lib/models/tournament.ts';
+	import type {
+		TournamentMatch,
+		TournamentMappoolMap,
+		TournamentMappoolRound
+	} from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
+	import TeamAvatar from './TeamAvatar.svelte';
 	import { resolve } from '$app/paths';
-	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
+	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		CalendarIcon,
+		ChevronDownIcon,
 		ExternalLinkIcon,
 		HeadphonesIcon,
 		RadioIcon,
@@ -16,14 +22,69 @@
 
 	let {
 		match = null,
+		mappools = [],
 		dialog = $bindable()
 	}: {
 		match: TournamentMatch | null;
+		mappools?: TournamentMappoolRound[];
 		dialog?: HTMLDialogElement;
 	} = $props();
 
+	let expandedMapIndices = new SvelteSet<number>();
+
+	$effect(() => {
+		void match;
+		expandedMapIndices.clear();
+	});
+
 	let aWon = $derived(match ? match.scoreA > match.scoreB : false);
 	let bWon = $derived(match ? match.scoreB > match.scoreA : false);
+
+	const sideAPlayers = $derived(
+		match?.playersA?.length
+			? match.playersA
+			: match
+				? [{ username: match.teamA, uid: match.uidA }]
+				: []
+	);
+	const sideBPlayers = $derived(
+		match?.playersB?.length
+			? match.playersB
+			: match
+				? [{ username: match.teamB, uid: match.uidB }]
+				: []
+	);
+
+	function findPoolMap(slot?: string): TournamentMappoolMap | undefined {
+		if (!slot || mappools.length === 0) return undefined;
+		const normSlot = slot.trim().toUpperCase();
+		const normRound = (match?.round ?? '')
+			.toLowerCase()
+			.replace(/^(winners|losers)\s+/i, '')
+			.trim();
+
+		const roundCandidate = mappools.find((r) => {
+			const rr = r.round.toLowerCase().trim();
+			return rr === normRound || normRound.includes(rr) || rr.includes(normRound);
+		});
+		if (roundCandidate) {
+			const hit = roundCandidate.maps.find((mp) => mp.slot.toUpperCase() === normSlot);
+			if (hit) return hit;
+		}
+		for (const r of mappools) {
+			const hit = r.maps.find((mp) => mp.slot.toUpperCase() === normSlot);
+			if (hit) return hit;
+		}
+		return undefined;
+	}
+
+	function toggleMapRow(idx: number) {
+		if (expandedMapIndices.has(idx)) {
+			expandedMapIndices.delete(idx);
+		} else {
+			expandedMapIndices.add(idx);
+		}
+	}
 
 	function formatLocalDate(ts?: number): string | null {
 		if (!ts) return null;
@@ -83,15 +144,7 @@
 					class="grid grid-cols-[1fr_auto_1fr] items-center gap-4 bg-[#1B1B20] border border-[#32323A] rounded-xl p-4"
 				>
 					<div class="flex flex-col items-center text-center gap-2 min-w-0">
-						{#if match.uidA}
-							<img
-								src={getPlayerAvatarUrl(match.uidA, 128)}
-								alt={match.teamA}
-								class="size-14 rounded-xl object-cover bg-gray-800 {aWon
-									? 'ring-2 ring-amber-400'
-									: ''}"
-							/>
-						{/if}
+						<TeamAvatar players={sideAPlayers} teamName={match.teamA} size="lg" highlight={aWon} />
 						<div class="flex items-center gap-1.5 max-w-full">
 							{#if match.countryA}
 								<span class="fi fi-{match.countryA.toLowerCase()} rounded-xs shrink-0"></span>
@@ -115,6 +168,22 @@
 								</span>
 							{/if}
 						</div>
+						{#if sideAPlayers.length > 1}
+							<div class="flex flex-wrap justify-center gap-1.5 text-[11px] text-gray-300">
+								{#each sideAPlayers as member, mi (`a-${mi}-${member.username}`)}
+									{#if member.uid}
+										<a
+											href={resolve(`users/${member.uid}`)}
+											class="px-1.5 py-0.5 rounded bg-[#26262E] hover:text-pink-300 transition-colors"
+										>
+											{member.username}
+										</a>
+									{:else}
+										<span class="px-1.5 py-0.5 rounded bg-[#26262E]">{member.username}</span>
+									{/if}
+								{/each}
+							</div>
+						{/if}
 					</div>
 
 					<div class="flex items-center gap-3 text-3xl font-black px-2">
@@ -124,15 +193,7 @@
 					</div>
 
 					<div class="flex flex-col items-center text-center gap-2 min-w-0">
-						{#if match.uidB}
-							<img
-								src={getPlayerAvatarUrl(match.uidB, 128)}
-								alt={match.teamB}
-								class="size-14 rounded-xl object-cover bg-gray-800 {bWon
-									? 'ring-2 ring-amber-400'
-									: ''}"
-							/>
-						{/if}
+						<TeamAvatar players={sideBPlayers} teamName={match.teamB} size="lg" highlight={bWon} />
 						<div class="flex items-center gap-1.5 max-w-full">
 							{#if match.countryB}
 								<span class="fi fi-{match.countryB.toLowerCase()} rounded-xs shrink-0"></span>
@@ -156,6 +217,22 @@
 								</span>
 							{/if}
 						</div>
+						{#if sideBPlayers.length > 1}
+							<div class="flex flex-wrap justify-center gap-1.5 text-[11px] text-gray-300">
+								{#each sideBPlayers as member, mi (`b-${mi}-${member.username}`)}
+									{#if member.uid}
+										<a
+											href={resolve(`users/${member.uid}`)}
+											class="px-1.5 py-0.5 rounded bg-[#26262E] hover:text-pink-300 transition-colors"
+										>
+											{member.username}
+										</a>
+									{:else}
+										<span class="px-1.5 py-0.5 rounded bg-[#26262E]">{member.username}</span>
+									{/if}
+								{/each}
+							</div>
+						{/if}
 					</div>
 				</div>
 
@@ -277,25 +354,139 @@
 								</thead>
 								<tbody class="divide-y divide-[#2A2A32]">
 									{#each match.maps ?? [] as m, idx (idx)}
+										{@const poolMap = findPoolMap(m.slot)}
+										{@const hasPlayerScores =
+											(m.playerScoresA?.length ?? 0) > 0 || (m.playerScoresB?.length ?? 0) > 0}
+										{@const isExpanded = expandedMapIndices.has(idx)}
 										<tr>
-											<td class="py-2 px-3 font-bold text-pink-300">
-												{m.slot ?? `Map ${idx + 1}`}
+											<td class="py-2 px-3 align-top">
+												<div class="flex flex-wrap items-center gap-1.5">
+													<span class="font-bold text-pink-300">
+														{m.slot ?? `Map ${idx + 1}`}
+													</span>
+													{#if m.pickedBy === 'A'}
+														<span
+															class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-semibold"
+															title={`Picked by ${match.teamA}`}
+														>
+															Pick A
+														</span>
+													{:else if m.pickedBy === 'B'}
+														<span
+															class="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 text-[10px] font-semibold"
+															title={`Picked by ${match.teamB}`}
+														>
+															Pick B
+														</span>
+													{:else if m.pickedBy === 'TB'}
+														<span
+															class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
+														>
+															Tiebreaker
+														</span>
+													{/if}
+													{#if hasPlayerScores}
+														<button
+															type="button"
+															onclick={() => toggleMapRow(idx)}
+															aria-expanded={isExpanded}
+															class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#272730] hover:bg-[#33333E] text-[10px] text-gray-300 cursor-pointer"
+															title="Toggle player scores"
+														>
+															<span>Players</span>
+															<ChevronDownIcon
+																size={11}
+																class="transition-transform {isExpanded ? 'rotate-180' : ''}"
+															/>
+														</button>
+													{/if}
+												</div>
+												{#if poolMap}
+													<div class="mt-0.5 text-[11px] text-gray-400 truncate max-w-[230px]">
+														{#if poolMap.url}
+															<ExternalLink
+																href={poolMap.url}
+																class="hover:text-pink-300 transition-colors"
+															>
+																{poolMap.title}
+															</ExternalLink>
+														{:else}
+															<span>{poolMap.title}</span>
+														{/if}
+													</div>
+												{/if}
 											</td>
 											<td
-												class="py-2 px-3 text-right tabular-nums {m.winner === 'A'
+												class="py-2 px-3 text-right tabular-nums align-top {m.winner === 'A'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"
 											>
 												{m.scoreA !== undefined ? m.scoreA.toLocaleString() : '—'}
 											</td>
 											<td
-												class="py-2 px-3 text-right tabular-nums {m.winner === 'B'
+												class="py-2 px-3 text-right tabular-nums align-top {m.winner === 'B'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"
 											>
 												{m.scoreB !== undefined ? m.scoreB.toLocaleString() : '—'}
 											</td>
 										</tr>
+										{#if isExpanded && hasPlayerScores}
+											<tr class="bg-[#15151A]">
+												<td colspan={3} class="px-3 py-2.5">
+													<div class="grid grid-cols-1 tablet-sm:grid-cols-2 gap-3 text-[11px]">
+														<div class="space-y-1">
+															<p
+																class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold"
+															>
+																{match.teamA}
+															</p>
+															{#each m.playerScoresA ?? [] as ps, psi (`psa-${psi}-${ps.username}`)}
+																<div class="flex items-center justify-between gap-2 text-gray-300">
+																	{#if ps.uid}
+																		<a
+																			href={resolve(`users/${ps.uid}`)}
+																			class="hover:text-pink-300 truncate"
+																		>
+																			{ps.username}
+																		</a>
+																	{:else}
+																		<span class="truncate">{ps.username}</span>
+																	{/if}
+																	<span class="font-mono tabular-nums text-gray-200">
+																		{ps.score.toLocaleString()}
+																	</span>
+																</div>
+															{/each}
+														</div>
+														<div class="space-y-1">
+															<p
+																class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold"
+															>
+																{match.teamB}
+															</p>
+															{#each m.playerScoresB ?? [] as ps, psi (`psb-${psi}-${ps.username}`)}
+																<div class="flex items-center justify-between gap-2 text-gray-300">
+																	{#if ps.uid}
+																		<a
+																			href={resolve(`users/${ps.uid}`)}
+																			class="hover:text-pink-300 truncate"
+																		>
+																			{ps.username}
+																		</a>
+																	{:else}
+																		<span class="truncate">{ps.username}</span>
+																	{/if}
+																	<span class="font-mono tabular-nums text-gray-200">
+																		{ps.score.toLocaleString()}
+																	</span>
+																</div>
+															{/each}
+														</div>
+													</div>
+												</td>
+											</tr>
+										{/if}
 									{/each}
 								</tbody>
 							</table>

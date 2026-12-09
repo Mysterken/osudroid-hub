@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
+	import TeamAvatar from './TeamAvatar.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { LayoutGridIcon, ListIcon, SearchIcon, TvIcon } from '@lucide/svelte';
 
@@ -78,6 +79,16 @@
 {#snippet matchCard(m: TournamentMatch)}
 	{@const aWon = m.scoreA > m.scoreB}
 	{@const bWon = m.scoreB > m.scoreA}
+	{@const playersA = m.playersA?.length
+		? m.playersA
+		: m.uidA
+			? [{ username: m.teamA, uid: m.uidA }]
+			: []}
+	{@const playersB = m.playersB?.length
+		? m.playersB
+		: m.uidB
+			? [{ username: m.teamB, uid: m.uidB }]
+			: []}
 	<button
 		type="button"
 		onclick={() => onSelectMatch(m)}
@@ -88,6 +99,13 @@
 		>
 			<span class="font-bold text-pink-300">{m.id ?? m.round}</span>
 			<span class="flex items-center gap-1.5">
+				{#if (m.maps?.length ?? 0) > 0}
+					<span
+						class="px-1.5 py-0.2 rounded bg-pink-500/15 text-pink-200 text-[10px] font-semibold"
+					>
+						{m.maps?.length} maps
+					</span>
+				{/if}
 				{#if m.vodUrl}
 					<TvIcon size={11} class="text-rose-400" />
 				{/if}
@@ -100,6 +118,9 @@
 				class="px-2.5 py-1.5 flex items-center justify-between gap-2 {aWon ? 'bg-amber-500/5' : ''}"
 			>
 				<span class="flex items-center gap-1.5 min-w-0">
+					{#if playersA.length > 0}
+						<TeamAvatar players={playersA} teamName={m.teamA} size="xs" highlight={aWon} />
+					{/if}
 					{#if m.countryA}
 						<span class="fi fi-{m.countryA.toLowerCase()} rounded-xs shrink-0"></span>
 					{/if}
@@ -118,6 +139,9 @@
 				class="px-2.5 py-1.5 flex items-center justify-between gap-2 {bWon ? 'bg-amber-500/5' : ''}"
 			>
 				<span class="flex items-center gap-1.5 min-w-0">
+					{#if playersB.length > 0}
+						<TeamAvatar players={playersB} teamName={m.teamB} size="xs" highlight={bWon} />
+					{/if}
 					{#if m.countryB}
 						<span class="fi fi-{m.countryB.toLowerCase()} rounded-xs shrink-0"></span>
 					{/if}
@@ -234,7 +258,16 @@
 								onclick={() => onSelectMatch(m)}
 								class="border-b border-gray-800 hover:bg-[#333333] cursor-pointer transition-colors"
 							>
-								<td class="px-4 py-3 font-bold text-pink-300 whitespace-nowrap">{m.id ?? '—'}</td>
+								<td class="px-4 py-3 font-bold text-pink-300 whitespace-nowrap">
+									<span>{m.id ?? '—'}</span>
+									{#if (m.maps?.length ?? 0) > 0}
+										<span
+											class="ml-1.5 px-1.5 py-0.2 rounded bg-pink-500/15 text-pink-200 text-[10px] font-semibold"
+										>
+											{m.maps?.length} maps
+										</span>
+									{/if}
+								</td>
 								<td class="px-4 py-3 text-gray-300 whitespace-nowrap">{m.round}</td>
 								<td
 									class="px-4 py-3 text-right font-semibold {m.scoreA > m.scoreB

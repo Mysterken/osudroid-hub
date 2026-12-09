@@ -7,12 +7,16 @@
 	import TournamentBracket from '#lib/components/tournaments/TournamentBracket.svelte';
 	import TournamentMappools from '#lib/components/tournaments/TournamentMappools.svelte';
 	import MatchDetailModal from '#lib/components/tournaments/MatchDetailModal.svelte';
+	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { Tournament, TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
-	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 	import {
+		ArrowDownIcon,
 		ArrowLeftIcon,
+		ArrowUpDownIcon,
+		ArrowUpIcon,
 		BookOpenIcon,
 		ChevronDownIcon,
 		CircleAlertIcon,
@@ -24,6 +28,8 @@
 		TrophyIcon
 	} from '@lucide/svelte';
 
+	type StandingSortCol = 'placement' | 'name' | 'country' | 'seed';
+
 	const slug = $derived(page.params.slug ?? '');
 
 	let isLoading = $state(true);
@@ -33,15 +39,55 @@
 		'standings'
 	);
 	let standingsSearch = $state('');
+	let standingsSortCol = $state<StandingSortCol>('placement');
+	let standingsSortDir = $state<'asc' | 'desc'>('asc');
+
 	let qualifiersSearch = $state('');
+	let qualifierView = $state<'individual' | 'team'>('individual');
+	let qualSortKey = $state<string>('seed');
+	let qualSortDir = $state<'asc' | 'desc'>('asc');
+
 	let rulesOpen = $state(false);
 
 	let selectedMatch = $state<TournamentMatch | null>(null);
 	let matchDialog: HTMLDialogElement | undefined = $state();
 
+	$effect(() => {
+		void slug;
+		qualifierView = 'individual';
+		qualSortKey = 'seed';
+		qualSortDir = 'asc';
+		standingsSortCol = 'placement';
+		standingsSortDir = 'asc';
+	});
+
 	function openMatchModal(match: TournamentMatch) {
 		selectedMatch = match;
 		matchDialog?.showModal();
+	}
+
+	function toggleStandingsSort(col: StandingSortCol) {
+		if (standingsSortCol === col) {
+			standingsSortDir = standingsSortDir === 'asc' ? 'desc' : 'asc';
+		} else {
+			standingsSortCol = col;
+			standingsSortDir = 'asc';
+		}
+	}
+
+	function toggleQualSort(key: string) {
+		if (qualSortKey === key) {
+			qualSortDir = qualSortDir === 'asc' ? 'desc' : 'asc';
+		} else {
+			qualSortKey = key;
+			qualSortDir = key === 'seed' ? 'asc' : 'desc';
+		}
+	}
+
+	function parseSeedNumber(seed?: string): number {
+		if (!seed) return Number.MAX_SAFE_INTEGER;
+		const digits = seed.replace(/[^\d]/g, '');
+		return digits ? Number(digits) : Number.MAX_SAFE_INTEGER;
 	}
 
 	let podium = $derived(
@@ -54,32 +100,94 @@
 	let filteredStandings = $derived.by(() => {
 		const list = tournament?.standings ?? [];
 		const q = standingsSearch.trim().toLowerCase();
-		if (!q) return list;
-		return list.filter(
-			(s) =>
-				s.placement.toLowerCase().includes(q) ||
-				(s.teamName?.toLowerCase().includes(q) ?? false) ||
-				(s.country?.toLowerCase().includes(q) ?? false) ||
-				s.players.some((p) => p.username.toLowerCase().includes(q))
-		);
+		const filtered = q
+			? list.filter(
+					(s) =>
+						s.placement.toLowerCase().includes(q) ||
+						(s.teamName?.toLowerCase().includes(q) ?? false) ||
+						(s.country?.toLowerCase().includes(q) ?? false) ||
+						s.players.some((p) => p.username.toLowerCase().includes(q))
+				)
+			: [...list];
+
+		filtered.sort((a, b) => {
+			let cmp: number;
+			if (standingsSortCol === 'name') {
+				const nameA = (a.teamName || a.players[0]?.username || '').toLowerCase();
+				const nameB = (b.teamName || b.players[0]?.username || '').toLowerCase();
+				cmp = nameA.localeCompare(nameB);
+			} else if (standingsSortCol === 'country') {
+				const cA = (a.country ?? a.countryCode ?? a.players[0]?.countryCode ?? 'zzz').toLowerCase();
+				const cB = (b.country ?? b.countryCode ?? b.players[0]?.countryCode ?? 'zzz').toLowerCase();
+				cmp = cA.localeCompare(cB);
+			} else if (standingsSortCol === 'seed') {
+				const sA = parseSeedNumber(a.seed);
+				const sB = parseSeedNumber(b.seed);
+				const rA = a.players[0]?.rank ?? Number.MAX_SAFE_INTEGER;
+				const rB = b.players[0]?.rank ?? Number.MAX_SAFE_INTEGER;
+				cmp = sA !== sB ? sA - sB : rA - rB;
+			} else {
+				cmp = (a.placementRank ?? 999) - (b.placementRank ?? 999);
+			}
+			return standingsSortDir === 'asc' ? cmp : -cmp;
+		});
+
+		return filtered;
+	});
+
+	const hasIndvQualifiers = $derived((tournament?.qualifiers?.length ?? 0) > 0);
+	const hasTeamQualifiers = $derived((tournament?.teamQualifiers?.length ?? 0) > 0);
+
+	const activeQualifiers = $derived.by(() => {
+		if (qualifierView === 'team' && hasTeamQualifiers) {
+			return tournament?.teamQualifiers ?? [];
+		}
+		if (hasIndvQualifiers) {
+			return tournament?.qualifiers ?? [];
+		}
+		return tournament?.teamQualifiers ?? [];
 	});
 
 	let filteredQualifiers = $derived.by(() => {
-		const list = tournament?.qualifiers ?? [];
+		const list = activeQualifiers;
 		const q = qualifiersSearch.trim().toLowerCase();
-		if (!q) return list;
-		return list.filter(
-			(entry) =>
-				entry.username.toLowerCase().includes(q) ||
-				(entry.group?.toLowerCase().includes(q) ?? false)
-		);
+		const filtered = q
+			? list.filter(
+					(entry) =>
+						entry.username.toLowerCase().includes(q) ||
+						(entry.group?.toLowerCase().includes(q) ?? false)
+				)
+			: [...list];
+
+		filtered.sort((a, b) => {
+			let cmp: number;
+			if (qualSortKey === 'total') {
+				const vA = a.totalScore ?? a.zSum ?? -1;
+				const vB = b.totalScore ?? b.zSum ?? -1;
+				cmp = vA - vB;
+			} else if (qualSortKey.startsWith('slot:')) {
+				const slot = qualSortKey.slice(5);
+				const vA = a.mapScores?.[slot]?.score ?? -1;
+				const vB = b.mapScores?.[slot]?.score ?? -1;
+				cmp = vA - vB;
+			} else {
+				cmp = a.rank - b.rank;
+			}
+			return qualSortDir === 'asc' ? cmp : -cmp;
+		});
+
+		return filtered;
 	});
 
 	let qualifierSlots = $derived.by(() => {
-		const firstWithScores = (tournament?.qualifiers ?? []).find(
-			(q) => q.mapScores && Object.keys(q.mapScores).length > 0
-		);
-		return firstWithScores?.mapScores ? Object.keys(firstWithScores.mapScores) : [];
+		const slots = new SvelteSet<string>();
+		for (const q of activeQualifiers) {
+			if (!q.mapScores) continue;
+			for (const slot of Object.keys(q.mapScores)) {
+				slots.add(slot);
+			}
+		}
+		return [...slots];
 	});
 
 	let totalMaps = $derived(
@@ -177,7 +285,11 @@
 <SearchBar />
 
 <ContentLayout>
-	<MatchDetailModal bind:dialog={matchDialog} match={selectedMatch} />
+	<MatchDetailModal
+		bind:dialog={matchDialog}
+		match={selectedMatch}
+		mappools={tournament?.mappools ?? []}
+	/>
 
 	<div class="flex flex-col gap-6 py-6">
 		<div>
@@ -299,13 +411,12 @@
 							</div>
 
 							<div class="flex items-center gap-3">
-								{#if primaryPlayer?.uid}
-									<img
-										src={getPlayerAvatarUrl(primaryPlayer.uid, 128)}
-										alt={primaryPlayer.username}
-										class="size-12 rounded-xl object-cover bg-gray-800 shrink-0"
-									/>
-								{/if}
+								<TeamAvatar
+									players={entry.players}
+									teamName={entry.teamName}
+									size="md"
+									highlight={idx === 0}
+								/>
 								<div class="min-w-0">
 									{#if entry.teamName}
 										<p class="text-xs font-semibold text-gray-400 uppercase tracking-wide truncate">
@@ -374,7 +485,7 @@
 						Mappools ({totalMaps})
 					</button>
 				{/if}
-				{#if (tournament.qualifiers?.length ?? 0) > 0}
+				{#if hasIndvQualifiers || hasTeamQualifiers}
 					<button
 						type="button"
 						onclick={() => (activeTab = 'qualifiers')}
@@ -383,7 +494,7 @@
 							? 'bg-pink-600 text-white'
 							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
 					>
-						Qualifiers ({tournament.qualifiers?.length ?? 0})
+						Qualifiers ({activeQualifiers.length})
 					</button>
 				{/if}
 				{#if (tournament.staff?.length ?? 0) > 0}
@@ -434,10 +545,78 @@
 							<table class="w-full text-sm">
 								<thead class="bg-[#1A1A1A] text-gray-400 border-b border-gray-700">
 									<tr>
-										<th class="px-5 py-3 text-left font-semibold">Placement</th>
-										<th class="px-5 py-3 text-left font-semibold">Player / Team</th>
-										<th class="px-5 py-3 text-left font-semibold">Country</th>
-										<th class="px-5 py-3 text-right font-semibold">Seed / Rank</th>
+										<th class="px-5 py-3 text-left font-semibold">
+											<button
+												type="button"
+												onclick={() => toggleStandingsSort('placement')}
+												class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
+											>
+												<span>Placement</span>
+												{#if standingsSortCol === 'placement'}
+													{#if standingsSortDir === 'asc'}
+														<ArrowUpIcon size={13} class="text-pink-400" />
+													{:else}
+														<ArrowDownIcon size={13} class="text-pink-400" />
+													{/if}
+												{:else}
+													<ArrowUpDownIcon size={13} class="opacity-40" />
+												{/if}
+											</button>
+										</th>
+										<th class="px-5 py-3 text-left font-semibold">
+											<button
+												type="button"
+												onclick={() => toggleStandingsSort('name')}
+												class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
+											>
+												<span>Player / Team</span>
+												{#if standingsSortCol === 'name'}
+													{#if standingsSortDir === 'asc'}
+														<ArrowUpIcon size={13} class="text-pink-400" />
+													{:else}
+														<ArrowDownIcon size={13} class="text-pink-400" />
+													{/if}
+												{:else}
+													<ArrowUpDownIcon size={13} class="opacity-40" />
+												{/if}
+											</button>
+										</th>
+										<th class="px-5 py-3 text-left font-semibold">
+											<button
+												type="button"
+												onclick={() => toggleStandingsSort('country')}
+												class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
+											>
+												<span>Country</span>
+												{#if standingsSortCol === 'country'}
+													{#if standingsSortDir === 'asc'}
+														<ArrowUpIcon size={13} class="text-pink-400" />
+													{:else}
+														<ArrowDownIcon size={13} class="text-pink-400" />
+													{/if}
+												{:else}
+													<ArrowUpDownIcon size={13} class="opacity-40" />
+												{/if}
+											</button>
+										</th>
+										<th class="px-5 py-3 text-right font-semibold">
+											<button
+												type="button"
+												onclick={() => toggleStandingsSort('seed')}
+												class="inline-flex items-center justify-end gap-1 ml-auto hover:text-white cursor-pointer"
+											>
+												<span>Seed / Rank</span>
+												{#if standingsSortCol === 'seed'}
+													{#if standingsSortDir === 'asc'}
+														<ArrowUpIcon size={13} class="text-pink-400" />
+													{:else}
+														<ArrowDownIcon size={13} class="text-pink-400" />
+													{/if}
+												{:else}
+													<ArrowUpDownIcon size={13} class="opacity-40" />
+												{/if}
+											</button>
+										</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -454,28 +633,38 @@
 												</span>
 											</td>
 											<td class="px-5 py-3">
-												{#if entry.teamName}
-													<p class="text-xs font-semibold text-pink-300 mb-0.5">{entry.teamName}</p>
-												{/if}
-												<div class="flex flex-wrap items-center gap-3">
-													{#each entry.players as p (p.uid ?? p.username)}
-														{#if p.uid}
-															<a
-																href={resolve(`users/${p.uid}`)}
-																class="text-white font-medium hover:text-pink-300 hover:underline flex items-center gap-2"
-															>
-																<img
-																	src={getPlayerAvatarUrl(p.uid, 128)}
-																	alt={p.username}
-																	class="size-6 rounded-full object-cover bg-gray-800"
-																	loading="lazy"
-																/>
-																<span>{p.username}</span>
-															</a>
-														{:else}
-															<span class="text-white font-medium">{p.username}</span>
+												<div class="flex items-center gap-3">
+													{#if entry.players.length > 1}
+														<TeamAvatar
+															players={entry.players}
+															teamName={entry.teamName}
+															size="sm"
+														/>
+													{/if}
+													<div class="min-w-0">
+														{#if entry.teamName}
+															<p class="text-xs font-semibold text-pink-300 mb-0.5">
+																{entry.teamName}
+															</p>
 														{/if}
-													{/each}
+														<div class="flex flex-wrap items-center gap-3">
+															{#each entry.players as p (p.uid ?? p.username)}
+																{#if p.uid}
+																	<a
+																		href={resolve(`users/${p.uid}`)}
+																		class="text-white font-medium hover:text-pink-300 hover:underline flex items-center gap-1.5"
+																	>
+																		{#if entry.players.length === 1}
+																			<TeamAvatar players={[p]} size="xs" />
+																		{/if}
+																		<span>{p.username}</span>
+																	</a>
+																{:else}
+																	<span class="text-white font-medium">{p.username}</span>
+																{/if}
+															{/each}
+														</div>
+													</div>
 												</div>
 											</td>
 											<td class="px-5 py-3 text-gray-300 whitespace-nowrap">
@@ -515,7 +704,35 @@
 					<div
 						class="p-4 border-b border-[#383838] flex flex-col tablet-sm:flex-row tablet-sm:items-center justify-between gap-3"
 					>
-						<h2 class="text-lg font-bold text-white">Qualifiers Results</h2>
+						<div class="flex flex-wrap items-center gap-3">
+							<h2 class="text-lg font-bold text-white">Qualifiers Results</h2>
+							{#if hasIndvQualifiers && hasTeamQualifiers}
+								<div
+									class="flex items-center gap-1 bg-[#1D1D1D] border border-[#353535] rounded-lg p-0.5"
+								>
+									<button
+										type="button"
+										onclick={() => (qualifierView = 'individual')}
+										class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer {qualifierView ===
+										'individual'
+											? 'bg-pink-600 text-white'
+											: 'text-gray-400 hover:text-white'}"
+									>
+										Individual ({tournament.qualifiers?.length ?? 0})
+									</button>
+									<button
+										type="button"
+										onclick={() => (qualifierView = 'team')}
+										class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer {qualifierView ===
+										'team'
+											? 'bg-pink-600 text-white'
+											: 'text-gray-400 hover:text-white'}"
+									>
+										Team ({tournament.teamQualifiers?.length ?? 0})
+									</button>
+								</div>
+							{/if}
+						</div>
 						<div class="relative w-full tablet-sm:w-72">
 							<SearchIcon
 								size={15}
@@ -533,11 +750,65 @@
 						<table class="w-full text-sm">
 							<thead class="bg-[#1A1A1A] text-gray-400 border-b border-gray-700">
 								<tr>
-									<th class="px-4 py-3 text-left font-semibold">Seed</th>
-									<th class="px-4 py-3 text-left font-semibold">Player</th>
-									<th class="px-4 py-3 text-right font-semibold">Total / Score</th>
+									<th class="px-4 py-3 text-left font-semibold">
+										<button
+											type="button"
+											onclick={() => toggleQualSort('seed')}
+											class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
+										>
+											<span>Seed</span>
+											{#if qualSortKey === 'seed'}
+												{#if qualSortDir === 'asc'}
+													<ArrowUpIcon size={13} class="text-pink-400" />
+												{:else}
+													<ArrowDownIcon size={13} class="text-pink-400" />
+												{/if}
+											{:else}
+												<ArrowUpDownIcon size={13} class="opacity-40" />
+											{/if}
+										</button>
+									</th>
+									<th class="px-4 py-3 text-left font-semibold">
+										{qualifierView === 'team' ? 'Team' : 'Player'}
+									</th>
+									<th class="px-4 py-3 text-right font-semibold">
+										<button
+											type="button"
+											onclick={() => toggleQualSort('total')}
+											class="inline-flex items-center justify-end gap-1 ml-auto hover:text-white cursor-pointer"
+										>
+											<span>Total / Score</span>
+											{#if qualSortKey === 'total'}
+												{#if qualSortDir === 'asc'}
+													<ArrowUpIcon size={13} class="text-pink-400" />
+												{:else}
+													<ArrowDownIcon size={13} class="text-pink-400" />
+												{/if}
+											{:else}
+												<ArrowUpDownIcon size={13} class="opacity-40" />
+											{/if}
+										</button>
+									</th>
 									{#each qualifierSlots as slot (slot)}
-										<th class="px-3 py-3 text-right font-semibold text-xs">{slot}</th>
+										{@const sKey = `slot:${slot}`}
+										<th class="px-3 py-3 text-right font-semibold text-xs">
+											<button
+												type="button"
+												onclick={() => toggleQualSort(sKey)}
+												class="inline-flex items-center justify-end gap-1 ml-auto hover:text-white cursor-pointer"
+											>
+												<span>{slot}</span>
+												{#if qualSortKey === sKey}
+													{#if qualSortDir === 'asc'}
+														<ArrowUpIcon size={12} class="text-pink-400" />
+													{:else}
+														<ArrowDownIcon size={12} class="text-pink-400" />
+													{/if}
+												{:else}
+													<ArrowUpDownIcon size={12} class="opacity-40" />
+												{/if}
+											</button>
+										</th>
 									{/each}
 								</tr>
 							</thead>
@@ -582,14 +853,34 @@
 										</td>
 										{#each qualifierSlots as slot (slot)}
 											{@const ms = q.mapScores?.[slot]}
-											<td class="px-3 py-2.5 text-right text-xs text-gray-300 whitespace-nowrap">
+											<td class="px-3 py-2.5 text-right text-xs whitespace-nowrap">
 												{#if ms?.score}
-													<span>{ms.score.toLocaleString()}</span>
+													<span
+														class={ms.rank === 1
+															? 'text-amber-300 font-bold'
+															: ms.rank === 2
+																? 'text-slate-200 font-semibold'
+																: ms.rank === 3
+																	? 'text-orange-300 font-semibold'
+																	: 'text-gray-300'}
+													>
+														{ms.score.toLocaleString()}
+													</span>
 													{#if ms.rank}
-														<span class="text-gray-500 ml-1">(#{ms.rank})</span>
+														<span
+															class="ml-1 {ms.rank === 1
+																? 'text-amber-400 font-bold'
+																: ms.rank === 2
+																	? 'text-slate-300'
+																	: ms.rank === 3
+																		? 'text-orange-400'
+																		: 'text-gray-500'}"
+														>
+															(#{ms.rank})
+														</span>
 													{/if}
 												{:else}
-													—
+													<span class="text-gray-500">—</span>
 												{/if}
 											</td>
 										{/each}

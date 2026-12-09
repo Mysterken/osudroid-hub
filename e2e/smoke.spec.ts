@@ -455,8 +455,16 @@ test.describe('osudroid-hub smoke suite', () => {
 					picksA: ['NM1'],
 					picksB: ['HR1'],
 					maps: [
-						{ slot: 'NM1', scoreA: 985000, scoreB: 920000, winner: 'A' },
-						{ slot: 'HR1', scoreA: 870000, scoreB: 940000, winner: 'B' }
+						{
+							slot: 'NM1',
+							pickedBy: 'A',
+							scoreA: 985000,
+							scoreB: 920000,
+							winner: 'A',
+							playerScoresA: [{ username: 'Asore', uid: 406407, score: 985000 }],
+							playerScoresB: [{ username: 'MG_hypervisk', uid: 177086, score: 920000 }]
+						},
+						{ slot: 'HR1', pickedBy: 'B', scoreA: 870000, scoreB: 940000, winner: 'B' }
 					],
 					vodUrl: 'https://youtube.com/watch?v=dQw4w9WgXcQ'
 				}
@@ -489,6 +497,15 @@ test.describe('osudroid-hub smoke suite', () => {
 					countryCode: 'RU',
 					totalScore: 10134022,
 					mapScores: { NM1: { rank: 1, score: 1000000 } }
+				}
+			],
+			teamQualifiers: [
+				{
+					rank: 1,
+					username: 'Team Alpha',
+					countryCode: 'RU',
+					totalScore: 20500000,
+					mapScores: { NM1: { rank: 1, score: 1950000 } }
 				}
 			]
 		};
@@ -552,29 +569,43 @@ test.describe('osudroid-hub smoke suite', () => {
 			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
 		).toBeVisible();
 		await expect(page.getByText('All-Time Hall of Fame')).toBeVisible();
+		await expect(page.locator('#tournament-sort')).toBeVisible();
+		await page.getByRole('button', { name: 'Podiums' }).click();
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 
 		await page.getByRole('link', { name: 'View Details' }).click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await expect(page.locator('table tbody')).toContainText('Asore');
+		await page.getByRole('button', { name: 'Player / Team' }).click();
 
 		await page.getByRole('button', { name: /Format, Scoring & Rules/ }).click();
 		await expect(page.getByText('Modified ScoreV2')).toBeVisible();
 
 		await page.getByRole('button', { name: /Bracket & Matches \(1\)/ }).click();
+		await expect(page.getByText('2 maps').first()).toBeVisible();
 		await page.locator('button', { hasText: 'GF-1' }).first().click();
 		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
+		await expect(page.getByRole('dialog')).toContainText(
+			'Camellia - Kizuitara Shunkashuutou [Seasons]'
+		);
+		await expect(page.getByText('Pick A')).toBeVisible();
 		await expect(page.getByText('985,000')).toBeVisible();
+		await page.getByRole('button', { name: 'Players' }).click();
+		await expect(page.getByRole('dialog')).toContainText('MG_hypervisk');
 		await expect(page.getByRole('link', { name: /Watch Stream VOD/ })).toBeVisible();
 		await page.getByRole('button', { name: 'Close match details' }).click();
 
 		await page.getByRole('button', { name: /Mappools \(1\)/ }).click();
 		await expect(page.getByRole('link', { name: /Download Mappool Pack/ })).toBeVisible();
-		await expect(page.getByText('Camellia - Kizuitara Shunkashuutou [Seasons]')).toBeVisible();
+		await expect(
+			page.getByRole('link', { name: 'Camellia - Kizuitara Shunkashuutou [Seasons]' })
+		).toBeVisible();
 
 		await page.getByRole('button', { name: /Qualifiers \(1\)/ }).click();
 		await expect(page.getByText('10,134,022')).toBeVisible();
+		await page.getByRole('button', { name: /Team \(1\)/ }).click();
+		await expect(page.getByText('Team Alpha')).toBeVisible();
 
 		await page.getByRole('button', { name: /Staff \(1\)/ }).click();
 		await expect(page.getByRole('link', { name: 'SiXiG' })).toBeVisible();

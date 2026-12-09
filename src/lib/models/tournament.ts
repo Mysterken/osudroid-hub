@@ -81,11 +81,20 @@ export const TournamentMappoolRoundSchema = v.object({
 	maps: v.array(TournamentMappoolMapSchema)
 });
 
+export const TournamentMatchPlayerScoreSchema = v.object({
+	uid: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	username: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	score: v.number()
+});
+
 export const TournamentMatchMapScoreSchema = v.object({
 	slot: v.optional(v.string()),
 	scoreA: v.optional(v.number()),
 	scoreB: v.optional(v.number()),
-	winner: v.optional(v.picklist(['A', 'B']))
+	winner: v.optional(v.picklist(['A', 'B'])),
+	pickedBy: v.optional(v.picklist(['A', 'B', 'TB'])),
+	playerScoresA: v.optional(v.array(TournamentMatchPlayerScoreSchema)),
+	playerScoresB: v.optional(v.array(TournamentMatchPlayerScoreSchema))
 });
 
 export const TournamentMatchSchema = v.object({
@@ -99,6 +108,8 @@ export const TournamentMatchSchema = v.object({
 	teamB: v.pipe(v.string(), v.trim(), v.minLength(1)),
 	uidA: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	uidB: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	playersA: v.optional(v.array(TournamentPlayerSchema)),
+	playersB: v.optional(v.array(TournamentPlayerSchema)),
 	countryA: v.optional(v.string()),
 	countryB: v.optional(v.string()),
 	scoreA: v.pipe(v.number(), v.integer(), v.minValue(0)),
@@ -156,9 +167,12 @@ export const TournamentSchema = v.object({
 	staff: v.optional(v.array(TournamentStaffGroupSchema), []),
 	mappools: v.optional(v.array(TournamentMappoolRoundSchema), []),
 	matches: v.optional(v.array(TournamentMatchSchema), []),
-	qualifiers: v.optional(v.array(TournamentQualifierEntrySchema), [])
+	qualifiers: v.optional(v.array(TournamentQualifierEntrySchema), []),
+	teamQualifiers: v.optional(v.array(TournamentQualifierEntrySchema), [])
 });
 
+export type TournamentPlayer = v.InferOutput<typeof TournamentPlayerSchema>;
+export type TournamentMappoolMap = v.InferOutput<typeof TournamentMappoolMapSchema>;
 export type TournamentFormat = v.InferOutput<typeof TournamentFormatSchema>;
 export type TournamentStatus = v.InferOutput<typeof TournamentStatusSchema>;
 type TournamentLinks = v.InferOutput<typeof TournamentLinksSchema>;

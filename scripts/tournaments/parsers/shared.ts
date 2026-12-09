@@ -762,7 +762,12 @@ export function parseQualifiersGrid(grid: Grid): TournamentQualifierEntry[] {
 		const lower = grid[r].map((c) => c.text.toLowerCase().trim());
 		const rIdx = lower.findIndex((c) => c === '#' || c === 'rank' || c === 'seed');
 		const nIdx = lower.findIndex(
-			(c) => c.includes('player name') || c === 'players' || c === 'player' || c === 'team'
+			(c) =>
+				c.includes('player name') ||
+				c === 'players' ||
+				c === 'player' ||
+				c === 'team' ||
+				c === 'team name'
 		);
 		if (nIdx !== -1 && (rIdx !== -1 || lower.some((c) => c === 'total' || c === 'time slot'))) {
 			headerRow = r;
@@ -771,11 +776,14 @@ export function parseQualifiersGrid(grid: Grid): TournamentQualifierEntry[] {
 			totalCol = lower.findIndex((c) => c.includes('total') || c === 'avg');
 			zSumCol = lower.findIndex((c) => c.includes('z-sum') || c.includes('zsum'));
 
-			for (const checkRow of [r - 1, r]) {
+			const seenCols = new Set<number>();
+			for (const checkRow of [r - 2, r - 1, r]) {
 				if (checkRow < 0) continue;
 				grid[checkRow].forEach((cell, col) => {
+					if (seenCols.has(col)) return;
 					const token = cell.text.trim().toUpperCase();
 					if (SLOT_REGEX.test(token)) {
+						seenCols.add(col);
 						slotCols.push({ slot: token, col });
 					}
 				});
@@ -1208,24 +1216,60 @@ export function parseStackedMatchesGrid(
 
 		for (let c = cols.mapStart; c < endMapCol - 1; c += step) {
 			let slot = '';
-			for (const sr of block) {
+			let pickedSide: 'A' | 'B' | undefined;
+			for (const sr of sideA) {
 				const maybeSlot = (sr[c]?.text ?? '').trim();
 				if (SLOT_REGEX.test(maybeSlot)) {
 					slot = maybeSlot.toUpperCase();
+					pickedSide = 'A';
 					break;
 				}
 			}
+			if (!slot) {
+				for (const sr of sideB) {
+					const maybeSlot = (sr[c]?.text ?? '').trim();
+					if (SLOT_REGEX.test(maybeSlot)) {
+						slot = maybeSlot.toUpperCase();
+						pickedSide = 'B';
+						break;
+					}
+				}
+			}
+			const pickedBy = slot === 'TB' ? ('TB' as const) : pickedSide;
 			const scoreCol = rowsPerSide === 4 ? c + 2 : c + 1;
 			const valA = cleanScore(sideA[0][scoreCol]?.text ?? sideA[0][c + 1]?.text);
 			const valB = cleanScore(sideB[0][scoreCol]?.text ?? sideB[0][c + 1]?.text);
+
+			const extractSidePlayerScores = (rows: Grid) => {
+				if (rowsPerSide <= 1 || cols!.player < 0) return [];
+				const list = rows
+					.map((sr) => ({
+						username: (sr[cols!.player]?.text ?? '').trim(),
+						score: cleanScore(sr[c + 1]?.text)
+					}))
+					.filter(
+						(entry): entry is { username: string; score: number } =>
+							Boolean(entry.username) && entry.score !== undefined
+					);
+				// In 2-row team layouts where only row 0 holds a single team-total cell, omit misleading 1-player scores.
+				if (rowsPerSide === 2 && list.length < 2) return [];
+				return list;
+			};
+
+			const playerScoresA = extractSidePlayerScores(sideA);
+			const playerScoresB = extractSidePlayerScores(sideB);
+
 			if (slot || (valA !== undefined && valB !== undefined && (valA > 0 || valB > 0))) {
 				maps.push({
 					...(slot ? { slot } : {}),
+					...(pickedBy ? { pickedBy } : {}),
 					...(valA !== undefined ? { scoreA: valA } : {}),
 					...(valB !== undefined ? { scoreB: valB } : {}),
 					...(valA !== undefined && valB !== undefined && valA !== valB
 						? { winner: valA > valB ? 'A' : 'B' }
-						: {})
+						: {}),
+					...(playerScoresA.length > 0 ? { playerScoresA } : {}),
+					...(playerScoresB.length > 0 ? { playerScoresB } : {})
 				});
 			}
 		}
@@ -1355,9 +1399,11 @@ export async function parseStandardTabsEdition(
 	const scheduleTab =
 		tabs.find((t) => /^match schedule$/i.test(t.name)) ??
 		tabs.find((t) => /^schedule$/i.test(t.name));
-	const qualsTab =
-		tabs.find((t) => /qualifiers? results? \(indv/i.test(t.name) || /individual/i.test(t.name)) ??
-		tabs.find((t) => /^qualifiers? results?$/i.test(t.name));
+	const indvQualsTab = tabs.find(
+		(t) => /qualifiers? results? \(indv/i.test(t.name) || /individual/i.test(t.name)
+	);
+	const teamQualsTab = tabs.find((t) => /^qualifiers? results?$/i.test(t.name));
+	const primaryQualsTab = indvQualsTab ?? teamQualsTab;
 
 	const info = infoTab
 		? parseInfoGrid(await fetchSheetGrid(meta.sheetId, infoTab.gid), sheetUrl)
@@ -1388,9 +1434,13 @@ export async function parseStandardTabsEdition(
 		standings = derivePlacementsFromMatches(standings, matches);
 	}
 
-	const qualifiers = qualsTab
-		? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, qualsTab.gid))
+	const qualifiers = primaryQualsTab
+		? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, primaryQualsTab.gid))
 		: [];
+	const teamQualifiers =
+		indvQualsTab && teamQualsTab && teamQualsTab.gid !== indvQualsTab.gid
+			? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, teamQualsTab.gid))
+			: [];
 
 	return {
 		links: info.links,
@@ -1400,6 +1450,7 @@ export async function parseStandardTabsEdition(
 		mappools: pool.mappools,
 		...(pool.tiebreakerSetId ? { tiebreakerSetId: pool.tiebreakerSetId } : {}),
 		matches,
-		qualifiers
+		qualifiers,
+		...(teamQualifiers.length > 0 ? { teamQualifiers } : {})
 	};
 }

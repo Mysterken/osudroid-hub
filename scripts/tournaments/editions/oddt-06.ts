@@ -87,9 +87,13 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 		if (resCol === -1 || !Number.isFinite(scoreA) || !Number.isFinite(scoreB)) continue;
 
 		const banCol = resCol - 1;
+		const pA2 = (blockA[1][4]?.text ?? '').trim();
+		const pB2 = (blockB[1][4]?.text ?? '').trim();
 		const maps: NonNullable<TournamentMatch['maps']> = [];
 		for (let c = 5; c < banCol; c += 2) {
-			const slot = ((blockA[0][c]?.text || blockB[0][c]?.text) ?? '').trim().toUpperCase();
+			const pickA = (blockA[0][c]?.text ?? '').trim().toUpperCase();
+			const pickB = (blockB[0][c]?.text ?? '').trim().toUpperCase();
+			const slot = pickA || pickB;
 			const sA1 = toScore(blockA[0][c + 1]?.text);
 			const sA2 = toScore(blockA[1][c + 1]?.text);
 			const sB1 = toScore(blockB[0][c + 1]?.text);
@@ -97,11 +101,36 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 			if (SLOT_REGEX.test(slot) && (sA1 !== undefined || sB1 !== undefined)) {
 				const totA = (sA1 ?? 0) + (sA2 ?? 0);
 				const totB = (sB1 ?? 0) + (sB2 ?? 0);
+				const pickedBy =
+					slot === 'TB'
+						? ('TB' as const)
+						: SLOT_REGEX.test(pickA)
+							? ('A' as const)
+							: SLOT_REGEX.test(pickB)
+								? ('B' as const)
+								: undefined;
+				const playerScoresA = [
+					{ username: pA1, score: sA1 },
+					{ username: pA2, score: sA2 }
+				].filter(
+					(e): e is { username: string; score: number } =>
+						Boolean(e.username) && e.score !== undefined
+				);
+				const playerScoresB = [
+					{ username: pB1, score: sB1 },
+					{ username: pB2, score: sB2 }
+				].filter(
+					(e): e is { username: string; score: number } =>
+						Boolean(e.username) && e.score !== undefined
+				);
 				maps.push({
 					slot,
+					...(pickedBy ? { pickedBy } : {}),
 					scoreA: totA,
 					scoreB: totB,
-					...(totA !== totB ? { winner: totA > totB ? 'A' : 'B' } : {})
+					...(totA !== totB ? { winner: totA > totB ? 'A' : 'B' } : {}),
+					...(playerScoresA.length > 0 ? { playerScoresA } : {}),
+					...(playerScoresB.length > 0 ? { playerScoresB } : {})
 				});
 			}
 		}

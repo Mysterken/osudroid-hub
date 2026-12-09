@@ -194,10 +194,15 @@ function parseRightHandMatches(
 
 				const maps: NonNullable<TournamentMatch['maps']> = [];
 				for (let c = 14; c < pickedCol - 2; c += 2) {
-					const rawSlot = ((sideRows[0][c]?.text || sideRows[2][c]?.text) ?? '')
+					const rawA = (sideRows[0][c]?.text ?? '')
 						.trim()
 						.replace(/[\s/]+/g, '')
 						.toUpperCase();
+					const rawB = (sideRows[2][c]?.text ?? '')
+						.trim()
+						.replace(/[\s/]+/g, '')
+						.toUpperCase();
+					const rawSlot = rawA || rawB;
 					const a1 = cleanScore(sideRows[0][c + 1]?.text);
 					const a2 = cleanScore(sideRows[1][c + 1]?.text);
 					const b1 = cleanScore(sideRows[2][c + 1]?.text);
@@ -205,11 +210,36 @@ function parseRightHandMatches(
 					if (SLOT_REGEX.test(rawSlot) || (a1 !== undefined && b1 !== undefined)) {
 						const mapA = (a1 ?? 0) + (a2 ?? 0);
 						const mapB = (b1 ?? 0) + (b2 ?? 0);
+						const pickedBy =
+							rawSlot === 'TB'
+								? ('TB' as const)
+								: SLOT_REGEX.test(rawA) && !SLOT_REGEX.test(rawB)
+									? ('A' as const)
+									: SLOT_REGEX.test(rawB) && !SLOT_REGEX.test(rawA)
+										? ('B' as const)
+										: undefined;
+						const playerScoresA = [
+							{ username: p1, score: a1 },
+							{ username: p2, score: a2 }
+						].filter(
+							(e): e is { username: string; score: number } =>
+								Boolean(e.username) && e.score !== undefined
+						);
+						const playerScoresB = [
+							{ username: p3, score: b1 },
+							{ username: p4, score: b2 }
+						].filter(
+							(e): e is { username: string; score: number } =>
+								Boolean(e.username) && e.score !== undefined
+						);
 						maps.push({
 							...(SLOT_REGEX.test(rawSlot) ? { slot: rawSlot } : {}),
+							...(pickedBy ? { pickedBy } : {}),
 							scoreA: mapA,
 							scoreB: mapB,
-							...(mapA !== mapB ? { winner: mapA > mapB ? 'A' : 'B' } : {})
+							...(mapA !== mapB ? { winner: mapA > mapB ? 'A' : 'B' } : {}),
+							...(playerScoresA.length > 0 ? { playerScoresA } : {}),
+							...(playerScoresB.length > 0 ? { playerScoresB } : {})
 						});
 					}
 				}
@@ -288,15 +318,23 @@ function parseRightHandMatches(
 
 			const maps: NonNullable<TournamentMatch['maps']> = [];
 			for (let c = 14; c < effectiveBanCol; c += 2) {
-				const slotCand = ((rowA[c]?.text || rowB[c]?.text) ?? '')
-					.trim()
-					.replace(/\s+/g, '')
-					.toUpperCase();
+				const slotA = (rowA[c]?.text ?? '').trim().replace(/\s+/g, '').toUpperCase();
+				const slotB = (rowB[c]?.text ?? '').trim().replace(/\s+/g, '').toUpperCase();
+				const slotCand = slotA || slotB;
 				const valA = cleanScore(rowA[c + 1]?.text);
 				const valB = cleanScore(rowB[c + 1]?.text);
 				if (SLOT_REGEX.test(slotCand) || (valA !== undefined && valB !== undefined)) {
+					const pickedBy =
+						slotCand === 'TB'
+							? ('TB' as const)
+							: SLOT_REGEX.test(slotA) && !SLOT_REGEX.test(slotB)
+								? ('A' as const)
+								: SLOT_REGEX.test(slotB) && !SLOT_REGEX.test(slotA)
+									? ('B' as const)
+									: undefined;
 					maps.push({
 						...(SLOT_REGEX.test(slotCand) ? { slot: slotCand } : {}),
+						...(pickedBy ? { pickedBy } : {}),
 						...(valA !== undefined ? { scoreA: valA } : {}),
 						...(valB !== undefined ? { scoreB: valB } : {}),
 						...(valA !== undefined && valB !== undefined && valA !== valB

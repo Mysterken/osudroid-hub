@@ -186,4 +186,103 @@ describe('tournamentService', () => {
 		expect(legacyFallback).toHaveLength(1);
 		expect(legacyFallback[0].slug).toBe('oddt-8');
 	});
+
+	it('merges runtime entity and edition overrides and auto-links 2v2 match rosters', () => {
+		fs.writeFileSync(
+			path.join(tempDir, 'oddt-8.json'),
+			JSON.stringify({
+				slug: 'oddt-8',
+				name: 'osu!droid 8th Discord Tournament',
+				shortName: 'ODDT 8',
+				edition: 8,
+				year: 2020,
+				startDate: '2019-12-28',
+				endDate: '2020-02-22',
+				format: '2v2',
+				status: 'completed',
+				standings: [
+					{
+						placement: '1st',
+						placementRank: 1,
+						teamName: 'Legacy Team',
+						players: [{ username: 'LegacyWinner' }, { uid: 406407, username: 'Asore' }]
+					},
+					{
+						placement: '2nd',
+						placementRank: 2,
+						teamName: 'Second Team',
+						players: [{ username: 'OldNick' }, { uid: 177086, username: 'MG_hypervisk' }]
+					}
+				],
+				mappools: [
+					{
+						round: 'Grand Finals',
+						maps: [{ slot: 'TB', title: 'xi - Ascension to Heaven [Death]' }]
+					}
+				],
+				matches: [
+					{
+						id: 'GF-1',
+						round: 'Grand Finals',
+						bracket: 'grand_finals',
+						teamA: 'Legacy Team',
+						teamB: 'Second Team',
+						scoreA: 6,
+						scoreB: 4
+					}
+				]
+			})
+		);
+
+		const beforeOverride = getTournamentBySlug('oddt-8');
+		expect(beforeOverride?.tiebreakerSetId).toBeUndefined();
+		expect(beforeOverride?.matches?.[0].playersA).toBeUndefined();
+
+		const overridesDir = path.join(tempDir, 'overrides');
+		fs.mkdirSync(overridesDir, { recursive: true });
+		fs.writeFileSync(
+			path.join(overridesDir, 'entities.json'),
+			JSON.stringify({
+				players: {
+					legacywinner: { uid: 77777, username: 'LegacyWinner', countryCode: 'JP' },
+					newname: { uid: 88888, username: 'NewName', countryCode: 'KR', aliases: ['OldNick'] },
+					asore: { uid: 406407, username: 'Asore', countryCode: 'RU' }
+				},
+				beatmaps: {
+					'xi - ascension to heaven [death]': {
+						beatmapId: 111222,
+						beatmapsetId: 555666,
+						sr: 6.42,
+						confidence: 'high'
+					}
+				}
+			})
+		);
+		fs.writeFileSync(
+			path.join(overridesDir, 'oddt-8.json'),
+			JSON.stringify({
+				description: 'Custom overridden edition note',
+				mappoolPatches: {
+					'Grand Finals': { packUrl: 'https://example.com/gf-pack.zip' }
+				}
+			})
+		);
+
+		const merged = getTournamentBySlug('oddt-8');
+		expect(merged?.description).toBe('Custom overridden edition note');
+		expect(merged?.tiebreakerSetId).toBe(555666);
+		expect(merged?.bannerUrl).toBe('https://assets.ppy.sh/beatmaps/555666/covers/cover@2x.jpg');
+		expect(merged?.mappools?.[0].packUrl).toBe('https://example.com/gf-pack.zip');
+		expect(merged?.mappools?.[0].maps[0]).toMatchObject({
+			beatmapId: 111222,
+			beatmapsetId: 555666,
+			sr: 6.42,
+			url: 'https://osu.ppy.sh/beatmapsets/555666#osu/111222'
+		});
+		expect(merged?.standings[0].countryCode).toBe('JP');
+		expect(merged?.standings[1].players[0].uid).toBe(88888);
+		expect(merged?.matches?.[0].playersA?.map((p) => p.uid)).toEqual([77777, 406407]);
+		expect(merged?.matches?.[0].playersB?.map((p) => p.uid)).toEqual([88888, 177086]);
+		expect(merged?.matches?.[0].countryA).toBe('JP');
+	});
 });

@@ -20,7 +20,8 @@
 		"test:unit": "vitest",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"import:tournaments": "node scripts/import-tournaments.ts"
+		"import:tournaments": "node scripts/import-tournaments.ts",
+		"enrich:tournaments": "node --env-file-if-exists=.env scripts/enrich-tournaments.ts"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",

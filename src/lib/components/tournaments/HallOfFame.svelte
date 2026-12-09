@@ -4,12 +4,41 @@
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 	import { CrownIcon, MedalIcon } from '@lucide/svelte';
 
+	type HofSortKey = 'titles' | 'podiums' | 'appearances' | 'best';
+
 	let { entries = [] }: { entries: HallOfFameEntry[] } = $props();
+	let sortBy = $state<HofSortKey>('titles');
+
+	const SORT_OPTIONS: { key: HofSortKey; label: string }[] = [
+		{ key: 'titles', label: 'Titles' },
+		{ key: 'podiums', label: 'Podiums' },
+		{ key: 'appearances', label: 'Played' },
+		{ key: 'best', label: 'Best Rank' }
+	];
+
+	let sortedEntries = $derived.by(() => {
+		const copy = [...entries];
+		copy.sort((a, b) => {
+			if (sortBy === 'podiums') {
+				return b.podiums - a.podiums || b.titles - a.titles || b.appearances - a.appearances;
+			}
+			if (sortBy === 'appearances') {
+				return b.appearances - a.appearances || b.titles - a.titles || b.podiums - a.podiums;
+			}
+			if (sortBy === 'best') {
+				return (
+					a.bestPlacementRank - b.bestPlacementRank || b.titles - a.titles || b.podiums - a.podiums
+				);
+			}
+			return b.titles - a.titles || b.podiums - a.podiums || b.appearances - a.appearances;
+		});
+		return copy;
+	});
 </script>
 
 {#if entries.length > 0}
 	<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-5">
-		<div class="flex items-center justify-between gap-2 mb-4">
+		<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 			<div class="flex items-center gap-2.5">
 				<span
 					class="flex items-center justify-center size-8 rounded-lg bg-amber-500/20 text-amber-400"
@@ -23,10 +52,25 @@
 					</p>
 				</div>
 			</div>
+
+			<div class="flex items-center gap-1 bg-[#1D1D1D] border border-[#353535] rounded-xl p-1">
+				{#each SORT_OPTIONS as opt (opt.key)}
+					<button
+						type="button"
+						onclick={() => (sortBy = opt.key)}
+						class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer {sortBy ===
+						opt.key
+							? 'bg-pink-600 text-white'
+							: 'text-gray-400 hover:text-white'}"
+					>
+						{opt.label}
+					</button>
+				{/each}
+			</div>
 		</div>
 
 		<div class="grid grid-cols-1 tablet-sm:grid-cols-2 desktop-sm:grid-cols-4 gap-3">
-			{#each entries.slice(0, 8) as entry, idx (entry.uid ?? entry.username)}
+			{#each sortedEntries.slice(0, 8) as entry, idx (entry.uid ?? entry.username)}
 				<div
 					class="flex items-center gap-3 p-3 rounded-xl bg-[#1F1F1F] border {idx === 0
 						? 'border-amber-500/50'

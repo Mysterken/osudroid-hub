@@ -9,6 +9,13 @@ import {
 	type TournamentStanding,
 	type TournamentSummary
 } from '#lib/models/tournament.ts';
+import {
+	applyTournamentOverrides,
+	TournamentEditionOverrideSchema,
+	TournamentEntitiesOverrideSchema,
+	type TournamentEditionOverride,
+	type TournamentEntitiesOverride
+} from '#lib/models/tournamentOverrides.ts';
 import logger from '#lib/utils/logger.ts';
 
 let tournamentsDir = path.resolve('data/tournaments');
@@ -24,6 +31,29 @@ export function configureTournamentsDir(customDir: string): void {
 	cachedTournaments = [];
 }
 
+function loadValidatedOverride<T>(
+	filePath: string,
+	schema: v.GenericSchema<unknown, T>
+): T | undefined {
+	if (!fs.existsSync(filePath)) return undefined;
+	try {
+		const raw = fs.readFileSync(filePath, 'utf-8');
+		const json: unknown = JSON.parse(raw);
+		const result = v.safeParse(schema, json);
+		if (!result.success) {
+			logger.warn(
+				{ file: filePath, issues: result.issues.map((i) => i.message) },
+				'Skipping invalid tournament override JSON file'
+			);
+			return undefined;
+		}
+		return result.output;
+	} catch (err) {
+		logger.warn({ file: filePath, err }, 'Failed to read tournament override JSON file');
+		return undefined;
+	}
+}
+
 function loadAllTournaments(): Tournament[] {
 	if (!fs.existsSync(tournamentsDir)) {
 		cachedMtimeSignature = '';
@@ -33,7 +63,9 @@ function loadAllTournaments(): Tournament[] {
 
 	const entries = fs
 		.readdirSync(tournamentsDir, { withFileTypes: true })
-		.filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+		.filter(
+			(entry) => entry.isFile() && entry.name.endsWith('.json') && !entry.name.startsWith('.')
+		)
 		.map((entry) => {
 			const fullPath = path.join(tournamentsDir, entry.name);
 			const stat = fs.statSync(fullPath);
@@ -41,9 +73,44 @@ function loadAllTournaments(): Tournament[] {
 		})
 		.sort((a, b) => a.name.localeCompare(b.name));
 
-	const signature = entries.map((e) => `${e.name}:${e.mtimeMs}:${e.size}`).join('|');
+	const overridesDir = path.join(tournamentsDir, 'overrides');
+	const overrideEntries = fs.existsSync(overridesDir)
+		? fs
+				.readdirSync(overridesDir, { withFileTypes: true })
+				.filter(
+					(entry) => entry.isFile() && entry.name.endsWith('.json') && !entry.name.startsWith('.')
+				)
+				.map((entry) => {
+					const fullPath = path.join(overridesDir, entry.name);
+					const stat = fs.statSync(fullPath);
+					return {
+						name: `overrides/${entry.name}`,
+						fullPath,
+						mtimeMs: stat.mtimeMs,
+						size: stat.size
+					};
+				})
+				.sort((a, b) => a.name.localeCompare(b.name))
+		: [];
+
+	const signature = [...entries, ...overrideEntries]
+		.map((e) => `${e.name}:${e.mtimeMs}:${e.size}`)
+		.join('|');
 	if (signature === cachedMtimeSignature && cachedMtimeSignature !== '') {
 		return cachedTournaments;
+	}
+
+	const entitiesOverride: TournamentEntitiesOverride | undefined = loadValidatedOverride(
+		path.join(overridesDir, 'entities.json'),
+		TournamentEntitiesOverrideSchema
+	);
+
+	const editionOverrides = new Map<string, TournamentEditionOverride>();
+	for (const ovEntry of overrideEntries) {
+		const base = path.basename(ovEntry.name, '.json');
+		if (base === 'entities') continue;
+		const parsedOv = loadValidatedOverride(ovEntry.fullPath, TournamentEditionOverrideSchema);
+		if (parsedOv) editionOverrides.set(base.toLowerCase(), parsedOv);
 	}
 
 	const parsed: Tournament[] = [];
@@ -59,7 +126,12 @@ function loadAllTournaments(): Tournament[] {
 				);
 				continue;
 			}
-			parsed.push(result.output);
+			const editionOv = editionOverrides.get(result.output.slug.toLowerCase());
+			const merged =
+				entitiesOverride || editionOv
+					? applyTournamentOverrides(result.output, entitiesOverride, editionOv)
+					: result.output;
+			parsed.push(merged);
 		} catch (err) {
 			logger.warn({ file: entry.name, err }, 'Failed to load tournament JSON file');
 		}

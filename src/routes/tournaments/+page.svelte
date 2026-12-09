@@ -25,10 +25,11 @@
 	let selectedYear = $state('all');
 	let selectedFormat = $state('all');
 	let searchText = $state('');
+	let sortBy = $state<'newest' | 'oldest' | 'participants' | 'matches' | 'maps'>('newest');
 
 	let filteredTournaments = $derived.by(() => {
 		const q = searchText.trim().toLowerCase();
-		return tournaments.filter((t) => {
+		const filtered = tournaments.filter((t) => {
 			if (selectedYear !== 'all' && String(t.year) !== selectedYear) return false;
 			if (selectedFormat !== 'all' && t.format !== selectedFormat) return false;
 			if (q) {
@@ -40,6 +41,24 @@
 			}
 			return true;
 		});
+
+		filtered.sort((a, b) => {
+			const edA = a.edition ?? a.year;
+			const edB = b.edition ?? b.year;
+			if (sortBy === 'oldest') return edA - edB;
+			if (sortBy === 'participants') {
+				return b.participantCount - a.participantCount || edB - edA;
+			}
+			if (sortBy === 'matches') {
+				return b.matchCount - a.matchCount || edB - edA;
+			}
+			if (sortBy === 'maps') {
+				return b.mappoolCount - a.mappoolCount || edB - edA;
+			}
+			return edB - edA;
+		});
+
+		return filtered;
 	});
 
 	$effect(() => {
@@ -117,7 +136,7 @@
 		{/if}
 
 		<div
-			class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-4 tablet-sm:p-5 grid grid-cols-1 tablet-sm:grid-cols-3 gap-4"
+			class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-4 tablet-sm:p-5 grid grid-cols-1 tablet-sm:grid-cols-2 desktop-sm:grid-cols-4 gap-4"
 		>
 			<div>
 				<label
@@ -173,6 +192,26 @@
 					{#each formats as fmt (fmt)}
 						<option value={fmt}>{fmt.toUpperCase()}</option>
 					{/each}
+				</select>
+			</div>
+
+			<div>
+				<label
+					for="tournament-sort"
+					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
+				>
+					Sort By
+				</label>
+				<select
+					id="tournament-sort"
+					bind:value={sortBy}
+					class="select w-full bg-[#3D3D3D] border-gray-600 focus:border-pink-500 rounded-xl text-sm"
+				>
+					<option value="newest">Newest First</option>
+					<option value="oldest">Oldest First</option>
+					<option value="participants">Most Participants</option>
+					<option value="matches">Most Matches</option>
+					<option value="maps">Most Maps</option>
 				</select>
 			</div>
 		</div>

@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as v from 'valibot';
 import { TournamentSchema, type Tournament } from '../src/lib/models/tournament.ts';
+import {
+	applyTournamentOverrides,
+	TournamentEditionOverrideSchema,
+	TournamentEntitiesOverrideSchema
+} from '../src/lib/models/tournamentOverrides.ts';
 import { EDITION_IMPORTERS } from './tournaments/editions/index.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
 import type { ArchiveManifestEntry, EditionImporter } from './tournaments/types.ts';
@@ -64,12 +69,39 @@ async function importSingleEdition(
 		staff: parsed.staff ?? [],
 		mappools: parsed.mappools ?? [],
 		matches: parsed.matches ?? [],
-		qualifiers: parsed.qualifiers ?? []
+		qualifiers: parsed.qualifiers ?? [],
+		...(parsed.teamQualifiers && parsed.teamQualifiers.length > 0
+			? { teamQualifiers: parsed.teamQualifiers }
+			: {})
 	};
 
 	await enricher.enrichTournament(rawTournament, fetchMissingPlayers);
 
-	const validated = v.parse(TournamentSchema, rawTournament);
+	const overridesDir = path.join(outDir, 'overrides');
+	const loadOptionalOverride = <TSchema extends v.GenericSchema>(
+		filePath: string,
+		schema: TSchema
+	): v.InferOutput<TSchema> | undefined => {
+		if (!fs.existsSync(filePath)) return undefined;
+		const parsedJson = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+		return v.parse(schema, parsedJson);
+	};
+
+	const entitiesOverride = loadOptionalOverride(
+		path.join(overridesDir, 'entities.json'),
+		TournamentEntitiesOverrideSchema
+	);
+	const editionOverride = loadOptionalOverride(
+		path.join(overridesDir, `${spec.slug}.json`),
+		TournamentEditionOverrideSchema
+	);
+	const mergedTournament = applyTournamentOverrides(
+		rawTournament,
+		entitiesOverride,
+		editionOverride
+	);
+
+	const validated = v.parse(TournamentSchema, mergedTournament);
 	const outPath = path.join(outDir, `${spec.slug}.json`);
 	const tmpPath = `${outPath}.tmp`;
 	fs.writeFileSync(tmpPath, `${JSON.stringify(validated, null, '\t')}\n`, 'utf-8');
