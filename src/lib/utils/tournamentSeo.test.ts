@@ -88,5 +88,10 @@ describe('tournamentSeo', () => {
 		expect(matchSeo.title).toBe('GF-1: Asore 7–5 yeahbennou — ODDT 17 - osu!droid Hub');
 		expect(matchSeo.description).toContain('across 1 maps');
 		expect(matchSeo.canonicalUrl).toBe('https://odp.mysterken.com/tournaments/oddt-17?match=GF-1');
+		expect(matchSeo.imageUrl).toBe(
+			'https://odp.mysterken.com/api/og/tournaments/oddt-17?match=GF-1'
+		);
+		expect(matchSeo.imageWidth).toBe(1200);
+		expect(matchSeo.imageHeight).toBe(630);
 	});
 });

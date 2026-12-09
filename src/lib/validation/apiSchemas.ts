@@ -214,3 +214,7 @@ export const tournamentsQuerySchema = v.object({
 export const optionalUsernameQuerySchema = v.object({
 	username: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(64)))
 });
+
+export const matchOgQuerySchema = v.object({
+	match: v.pipe(v.string(), v.trim(), v.minLength(1, 'Match ID is required.'), v.maxLength(80))
+});

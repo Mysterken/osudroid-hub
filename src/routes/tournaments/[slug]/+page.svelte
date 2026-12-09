@@ -429,6 +429,10 @@
 		<meta property="og:url" content={seo.canonicalUrl} />
 		{#if seo.imageUrl}
 			<meta property="og:image" content={seo.imageUrl} />
+			{#if seo.imageWidth && seo.imageHeight}
+				<meta property="og:image:width" content={String(seo.imageWidth)} />
+				<meta property="og:image:height" content={String(seo.imageHeight)} />
+			{/if}
 			<meta name="twitter:image" content={seo.imageUrl} />
 		{/if}
 		<meta name="twitter:card" content={seo.twitterCard} />

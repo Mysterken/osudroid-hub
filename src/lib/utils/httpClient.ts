@@ -96,6 +96,21 @@ export async function httpGetText(url: string, options?: HttpRequestOptions): Pr
 }
 
 /**
+ * Perform an HTTP GET request and return the raw response body as a Buffer along with its Content-Type.
+ */
+export async function httpGetBuffer(
+	url: string,
+	options?: HttpRequestOptions
+): Promise<{ buffer: Buffer; contentType: string }> {
+	const response = await executeRequest(url, { method: 'GET' }, options);
+	const arrayBuffer = await response.arrayBuffer();
+	return {
+		buffer: Buffer.from(arrayBuffer),
+		contentType: response.headers.get('content-type') ?? 'application/octet-stream'
+	};
+}
+
+/**
  * Perform an HTTP POST request with a URL-encoded form body and parse the JSON response.
  */
 export async function httpPostForm<T>(

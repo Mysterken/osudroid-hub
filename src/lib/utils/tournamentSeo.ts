@@ -5,6 +5,8 @@ export interface TournamentSeoMeta {
 	description: string;
 	canonicalUrl: string;
 	imageUrl?: string;
+	imageWidth?: number;
+	imageHeight?: number;
 	twitterCard: 'summary_large_image' | 'summary';
 	jsonLd: string;
 }
@@ -76,6 +78,9 @@ function buildMatchSeoMeta(
 	const canonicalUrl = match.id
 		? `${origin}/tournaments/${tournament.slug}?match=${encodeURIComponent(match.id)}`
 		: `${origin}/tournaments/${tournament.slug}`;
+	const ogImageUrl = match.id
+		? `${origin}/api/og/tournaments/${encodeURIComponent(tournament.slug)}?match=${encodeURIComponent(match.id)}`
+		: tournament.bannerUrl;
 
 	const jsonLd = safeJsonLd({
 		'@context': 'https://schema.org',
@@ -85,7 +90,7 @@ function buildMatchSeoMeta(
 		url: canonicalUrl,
 		startDate: tournament.startDate,
 		...(tournament.endDate ? { endDate: tournament.endDate } : {}),
-		...(tournament.bannerUrl ? { image: tournament.bannerUrl } : {}),
+		...(ogImageUrl ? { image: ogImageUrl } : {}),
 		competitor: [
 			{ '@type': 'SportsTeam', name: match.teamA },
 			{ '@type': 'SportsTeam', name: match.teamB }
@@ -101,8 +106,9 @@ function buildMatchSeoMeta(
 		title,
 		description,
 		canonicalUrl,
-		imageUrl: tournament.bannerUrl,
-		twitterCard: tournament.bannerUrl ? 'summary_large_image' : 'summary',
+		imageUrl: ogImageUrl,
+		...(match.id ? { imageWidth: 1200, imageHeight: 630 } : {}),
+		twitterCard: ogImageUrl ? 'summary_large_image' : 'summary',
 		jsonLd
 	};
 }
