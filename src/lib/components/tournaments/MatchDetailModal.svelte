@@ -40,7 +40,7 @@
 <dialog
 	bind:this={dialog}
 	onclick={handleBackdropClick}
-	class="backdrop:bg-black/75 backdrop:backdrop-blur-xs bg-transparent p-4 m-auto max-w-2xl w-full"
+	class="backdrop:bg-black/75 backdrop:backdrop-blur-xs bg-transparent p-4 m-auto max-w-2xl w-full max-h-[90vh] overflow-y-auto"
 >
 	{#if match}
 		<div
@@ -216,22 +216,90 @@
 					{/if}
 				</div>
 
-				{#if (match.bansA?.length ?? 0) > 0 || (match.bansB?.length ?? 0) > 0}
+				{#if (match.bansA?.length ?? 0) > 0 || (match.bansB?.length ?? 0) > 0 || (match.picksA?.length ?? 0) > 0 || (match.picksB?.length ?? 0) > 0}
 					<div
-						class="bg-[#1B1B20] border border-[#32323A] rounded-xl p-3 text-xs flex flex-wrap justify-between gap-3"
+						class="bg-[#1B1B20] border border-[#32323A] rounded-xl p-3 text-xs flex flex-col gap-2"
 					>
-						{#if match.bansA?.length}
-							<div>
-								<span class="text-gray-400">{match.teamA} Bans:</span>
-								<span class="ml-1 font-bold text-rose-300">{match.bansA.join(', ')}</span>
+						{#if (match.picksA?.length ?? 0) > 0 || (match.picksB?.length ?? 0) > 0}
+							<div class="flex flex-wrap justify-between gap-3">
+								{#if match.picksA?.length}
+									<div>
+										<span class="text-gray-400">{match.teamA} Picks:</span>
+										<span class="ml-1 font-bold text-emerald-300">{match.picksA.join(', ')}</span>
+									</div>
+								{/if}
+								{#if match.picksB?.length}
+									<div>
+										<span class="text-gray-400">{match.teamB} Picks:</span>
+										<span class="ml-1 font-bold text-emerald-300">{match.picksB.join(', ')}</span>
+									</div>
+								{/if}
 							</div>
 						{/if}
-						{#if match.bansB?.length}
-							<div>
-								<span class="text-gray-400">{match.teamB} Bans:</span>
-								<span class="ml-1 font-bold text-rose-300">{match.bansB.join(', ')}</span>
+						{#if (match.bansA?.length ?? 0) > 0 || (match.bansB?.length ?? 0) > 0}
+							<div class="flex flex-wrap justify-between gap-3">
+								{#if match.bansA?.length}
+									<div>
+										<span class="text-gray-400">{match.teamA} Bans:</span>
+										<span class="ml-1 font-bold text-rose-300">{match.bansA.join(', ')}</span>
+									</div>
+								{/if}
+								{#if match.bansB?.length}
+									<div>
+										<span class="text-gray-400">{match.teamB} Bans:</span>
+										<span class="ml-1 font-bold text-rose-300">{match.bansB.join(', ')}</span>
+									</div>
+								{/if}
 							</div>
 						{/if}
+					</div>
+				{/if}
+
+				{#if (match.maps?.length ?? 0) > 0}
+					<div class="bg-[#1B1B20] border border-[#32323A] rounded-xl overflow-hidden">
+						<div class="px-3.5 py-2 bg-[#16161B] border-b border-[#2F2F37]">
+							<h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">
+								Map-by-Map Results
+							</h3>
+						</div>
+						<div class="overflow-x-auto">
+							<table class="w-full text-xs">
+								<thead class="text-[11px] text-gray-400 border-b border-[#2A2A32]">
+									<tr>
+										<th class="py-2 px-3 text-left font-medium">Map</th>
+										<th class="py-2 px-3 text-right font-medium truncate max-w-36">
+											{match.teamA}
+										</th>
+										<th class="py-2 px-3 text-right font-medium truncate max-w-36">
+											{match.teamB}
+										</th>
+									</tr>
+								</thead>
+								<tbody class="divide-y divide-[#2A2A32]">
+									{#each match.maps ?? [] as m, idx (idx)}
+										<tr>
+											<td class="py-2 px-3 font-bold text-pink-300">
+												{m.slot ?? `Map ${idx + 1}`}
+											</td>
+											<td
+												class="py-2 px-3 text-right tabular-nums {m.winner === 'A'
+													? 'font-bold text-amber-300'
+													: 'text-gray-300'}"
+											>
+												{m.scoreA !== undefined ? m.scoreA.toLocaleString() : '—'}
+											</td>
+											<td
+												class="py-2 px-3 text-right tabular-nums {m.winner === 'B'
+													? 'font-bold text-amber-300'
+													: 'text-gray-300'}"
+											>
+												{m.scoreB !== undefined ? m.scoreB.toLocaleString() : '—'}
+											</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
 					</div>
 				{/if}
 

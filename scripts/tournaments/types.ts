@@ -15,8 +15,6 @@ export interface SheetTab {
 	gid: string;
 }
 
-export type ParserEra = 'era1' | 'era2' | 'era3' | 'era4';
-
 export interface ArchiveManifestEntry {
 	edition: number;
 	slug: string;
@@ -26,9 +24,13 @@ export interface ArchiveManifestEntry {
 	startDate: string;
 	endDate?: string;
 	sheetId: string;
-	era: ParserEra;
 	format: '1v1' | '2v2' | '3v3' | '4v4' | 'team' | 'country';
 	statusOverride?: 'completed' | 'ongoing' | 'upcoming';
+}
+
+export interface EditionImporter {
+	meta: ArchiveManifestEntry;
+	parse: () => Promise<Partial<Tournament>>;
 }
 
 export interface PlayerCacheEntry {

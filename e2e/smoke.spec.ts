@@ -450,6 +450,14 @@ test.describe('osudroid-hub smoke suite', () => {
 					referee: 'SiXiG',
 					streamer: 'NeroYuki',
 					commentator: 'Dynoblade',
+					bansA: ['DT1'],
+					bansB: ['HR2'],
+					picksA: ['NM1'],
+					picksB: ['HR1'],
+					maps: [
+						{ slot: 'NM1', scoreA: 985000, scoreB: 920000, winner: 'A' },
+						{ slot: 'HR1', scoreA: 870000, scoreB: 940000, winner: 'B' }
+					],
 					vodUrl: 'https://youtube.com/watch?v=dQw4w9WgXcQ'
 				}
 			],
@@ -556,6 +564,8 @@ test.describe('osudroid-hub smoke suite', () => {
 
 		await page.getByRole('button', { name: /Bracket & Matches \(1\)/ }).click();
 		await page.locator('button', { hasText: 'GF-1' }).first().click();
+		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
+		await expect(page.getByText('985,000')).toBeVisible();
 		await expect(page.getByRole('link', { name: /Watch Stream VOD/ })).toBeVisible();
 		await page.getByRole('button', { name: 'Close match details' }).click();
 
@@ -564,7 +574,7 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByText('Camellia - Kizuitara Shunkashuutou [Seasons]')).toBeVisible();
 
 		await page.getByRole('button', { name: /Qualifiers \(1\)/ }).click();
-		await expect(page.locator('table tbody')).toContainText('10,134,022');
+		await expect(page.getByText('10,134,022')).toBeVisible();
 
 		await page.getByRole('button', { name: /Staff \(1\)/ }).click();
 		await expect(page.getByRole('link', { name: 'SiXiG' })).toBeVisible();

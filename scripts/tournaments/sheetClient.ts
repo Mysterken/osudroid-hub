@@ -39,89 +39,74 @@ export function unwrapGoogleUrl(rawHref?: string): string | undefined {
 	}
 }
 
-export function parseHtmlSheetToGrid(html: string): Grid {
+/**
+ * Extract all hyperlinks from Google Sheets `/htmlview/sheet` indexed by cell text and ordered row hints
+ * so CSV's unshifted rectangular grid keeps 100% accurate columns while preserving every URL!
+ */
+export function extractHtmlHyperlinks(html: string): {
+	byText: Map<string, string[]>;
+	allLinks: Array<{ text: string; href: string }>;
+} {
 	const $ = cheerio.load(html);
-	const rows = $('table.waffle tbody tr').toArray();
-	const grid: Grid = [];
-	const occupied = new Map<number, Set<number>>();
+	const byText = new Map<string, string[]>();
+	const allLinks: Array<{ text: string; href: string }> = [];
 
-	for (let r = 0; r < rows.length; r++) {
-		const rowEl = rows[r];
-		const cells = $(rowEl).children('td').toArray();
-		if (cells.length === 0) continue;
-
-		const targetRowIdx = grid.length;
-		if (!grid[targetRowIdx]) grid[targetRowIdx] = [];
-		const rowOccupied = occupied.get(targetRowIdx) ?? new Set<number>();
-
-		let colCursor = 0;
-		for (const tdEl of cells) {
-			while (rowOccupied.has(colCursor)) {
-				colCursor++;
-			}
-
-			const $td = $(tdEl);
-			$td.find('br').replaceWith('\n');
-			const colspan = Math.max(1, Number.parseInt($td.attr('colspan') ?? '1', 10) || 1);
-			const rowspan = Math.max(1, Number.parseInt($td.attr('rowspan') ?? '1', 10) || 1);
-
-			const text = $td
-				.text()
-				.replace(/[\u200B-\u200D\uFEFF\u202F]/g, ' ')
-				.replace(/\r/g, '')
-				.split('\n')
-				.map((line) => line.trim())
-				.filter(Boolean)
-				.join('\n')
-				.trim();
-
-			const anchor = $td.find('a[href]').first();
-			const href = unwrapGoogleUrl(anchor.attr('href'));
-			const cellValue: Cell = href ? { text, href } : { text };
-
-			for (let dr = 0; dr < rowspan; dr++) {
-				const rr = targetRowIdx + dr;
-				if (!grid[rr]) grid[rr] = [];
-				if (!occupied.has(rr)) occupied.set(rr, new Set<number>());
-				const occ = occupied.get(rr)!;
-
-				for (let dc = 0; dc < colspan; dc++) {
-					const cc = colCursor + dc;
-					occ.add(cc);
-					// Populate origin cell with text+href; fill spanned cells cleanly with empty filler so column indices stay exact
-					grid[rr][cc] = dr === 0 && dc === 0 ? cellValue : { text: '' };
-				}
-			}
-
-			colCursor += colspan;
+	$('table.waffle tbody tr td a[href]').each((_, el) => {
+		const $a = $(el);
+		const href = unwrapGoogleUrl($a.attr('href'));
+		if (!href) return;
+		const text = $a
+			.text()
+			.replace(/[\u200B-\u200D\uFEFF\u202F]/g, ' ')
+			.trim();
+		allLinks.push({ text, href });
+		if (text) {
+			const list = byText.get(text) ?? [];
+			if (!list.includes(href)) list.push(href);
+			byText.set(text, list);
 		}
-	}
+	});
 
-	// Ensure contiguous arrays with empty cells instead of sparse holes
-	for (const row of grid) {
-		for (let c = 0; c < row.length; c++) {
-			if (!row[c]) row[c] = { text: '' };
-		}
-	}
-
-	return grid;
+	return { byText, allLinks };
 }
 
 export async function fetchSheetGrid(sheetId: string, gid: string): Promise<Grid> {
+	const csv = await fetchText(
+		`https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`
+	);
+	const grid = parseCsvToGrid(csv);
+
+	// Overlay hyperlinks from htmlview/sheet onto matching CSV cells cleanly
 	try {
 		const html = await fetchText(
 			`https://docs.google.com/spreadsheets/d/${sheetId}/htmlview/sheet?headers=false&gid=${gid}`
 		);
-		const grid = parseHtmlSheetToGrid(html);
-		if (grid.length > 0) return grid;
+		const { byText } = extractHtmlHyperlinks(html);
+		const consumed = new Map<string, number>();
+
+		for (const row of grid) {
+			for (const cell of row) {
+				if (!cell.text) continue;
+				const clean = cell.text.replace(/[\u200B-\u200D\uFEFF\u202F]/g, ' ').trim();
+				cell.text = clean;
+				const urls = byText.get(clean);
+				if (urls && urls.length > 0) {
+					const idx = consumed.get(clean) ?? 0;
+					cell.href = urls[Math.min(idx, urls.length - 1)];
+					consumed.set(clean, idx + 1);
+				}
+			}
+		}
 	} catch {
-		// Fall back to CSV export if htmlview/sheet fails
+		// Clean CSV without hyperlinks if htmlview is unavailable
+		for (const row of grid) {
+			for (const cell of row) {
+				cell.text = cell.text.replace(/[\u200B-\u200D\uFEFF\u202F]/g, ' ').trim();
+			}
+		}
 	}
 
-	const csv = await fetchText(
-		`https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`
-	);
-	return parseCsvToGrid(csv);
+	return grid;
 }
 
 export function parseCsvToGrid(text: string): Grid {

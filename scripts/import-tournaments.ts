@@ -2,13 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as v from 'valibot';
 import { TournamentSchema, type Tournament } from '../src/lib/models/tournament.ts';
-import { ARCHIVE_TOURNAMENTS } from './tournaments/manifest.ts';
-import { parseEra1 } from './tournaments/parsers/era1Legacy.ts';
-import { parseEra2 } from './tournaments/parsers/era2Mid.ts';
-import { parseEra3 } from './tournaments/parsers/era3Classic.ts';
-import { parseEra4 } from './tournaments/parsers/era4Modern.ts';
+import { EDITION_IMPORTERS } from './tournaments/editions/index.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
-import type { ArchiveManifestEntry } from './tournaments/types.ts';
+import type { ArchiveManifestEntry, EditionImporter } from './tournaments/types.ts';
 
 function inferStatus(spec: ArchiveManifestEntry): 'completed' | 'ongoing' | 'upcoming' {
 	if (spec.statusOverride) return spec.statusOverride;
@@ -17,27 +13,36 @@ function inferStatus(spec: ArchiveManifestEntry): 'completed' | 'ongoing' | 'upc
 	return 'completed';
 }
 
-async function importSingleTournament(
-	spec: ArchiveManifestEntry,
+function collectWarnings(t: Tournament): string[] {
+	const warnings: string[] = [];
+	if (t.standings.length === 0) warnings.push('0 standings');
+	if (t.format === '2v2' && t.slug !== 'oddt-4') {
+		const singleMemberTeams = t.standings.filter((s) => s.players.length < 2);
+		if (singleMemberTeams.length > t.standings.length / 2) {
+			warnings.push(`${singleMemberTeams.length}/${t.standings.length} single-player 2v2 rows`);
+		}
+	}
+	if (t.status === 'completed' && !t.standings.some((s) => (s.placementRank ?? 999) === 1)) {
+		warnings.push('missing 1st');
+	}
+	if (
+		t.standings.some((s) =>
+			/https?:\/\/|mappool|not participated/i.test(s.players[0]?.username ?? '')
+		)
+	) {
+		warnings.push('suspect standing username');
+	}
+	return warnings;
+}
+
+async function importSingleEdition(
+	importer: EditionImporter,
 	outDir: string,
 	enricher: PlayerEnricher,
 	fetchMissingPlayers: boolean
 ): Promise<void> {
-	let parsed: Partial<Tournament>;
-	switch (spec.era) {
-		case 'era1':
-			parsed = await parseEra1(spec);
-			break;
-		case 'era2':
-			parsed = await parseEra2(spec);
-			break;
-		case 'era3':
-			parsed = await parseEra3(spec);
-			break;
-		case 'era4':
-			parsed = await parseEra4(spec);
-			break;
-	}
+	const spec = importer.meta;
+	const parsed = await importer.parse();
 
 	const rawTournament: Tournament = {
 		slug: spec.slug,
@@ -73,15 +78,17 @@ async function importSingleTournament(
 	const mapCount = (validated.mappools ?? []).reduce((n, r) => n + r.maps.length, 0);
 	const packCount = (validated.mappools ?? []).filter((r) => Boolean(r.packUrl)).length;
 	const staffCount = (validated.staff ?? []).reduce((n, g) => n + g.players.length, 0);
+	const warnings = collectWarnings(validated);
 
 	console.log(
-		`✓ ${spec.shortName.padEnd(7)} (${validated.status.padEnd(9)}) | ` +
-			`${String(validated.standings.length).padStart(3)} standings | ` +
-			`${String(validated.matches?.length ?? 0).padStart(2)} matches | ` +
-			`${String(mapCount).padStart(3)} maps (${packCount} packs) | ` +
-			`${String(validated.qualifiers?.length ?? 0).padStart(3)} quals | ` +
-			`${String(staffCount).padStart(2)} staff` +
-			(validated.tiebreakerSetId ? ` | TB ${validated.tiebreakerSetId}` : '')
+		`✓ ${spec.shortName.padEnd(7)} (${validated.format.padEnd(7)}, ${validated.status.padEnd(9)}) | ` +
+			`${String(validated.standings.length).padStart(3)} st | ` +
+			`${String(validated.matches?.length ?? 0).padStart(2)} mt | ` +
+			`${String(mapCount).padStart(3)} mp (${packCount} pk) | ` +
+			`${String(validated.qualifiers?.length ?? 0).padStart(3)} ql | ` +
+			`${String(staffCount).padStart(2)} sf` +
+			(validated.tiebreakerSetId ? ` | TB ${validated.tiebreakerSetId}` : '') +
+			(warnings.length > 0 ? ` | ⚠ ${warnings.join(', ')}` : '')
 	);
 }
 
@@ -95,19 +102,21 @@ async function main() {
 	const fetchMissingPlayers = args.includes('--enrich-players');
 
 	const targets = filterSlug
-		? ARCHIVE_TOURNAMENTS.filter((t) => t.slug === filterSlug || String(t.edition) === filterSlug)
-		: ARCHIVE_TOURNAMENTS;
+		? EDITION_IMPORTERS.filter(
+				(e) => e.meta.slug === filterSlug || String(e.meta.edition) === filterSlug
+			)
+		: EDITION_IMPORTERS;
 
 	const enricher = new PlayerEnricher(outDir);
 	console.log(
-		`Importing ${targets.length} tournament(s) into ${outDir}${fetchMissingPlayers ? ' (with player profile enrichment)' : ''}...`
+		`Importing ${targets.length} edition(s) into ${outDir}${fetchMissingPlayers ? ' (with player profile enrichment)' : ''}...`
 	);
 
-	for (const spec of targets) {
+	for (const importer of targets) {
 		try {
-			await importSingleTournament(spec, outDir, enricher, fetchMissingPlayers);
+			await importSingleEdition(importer, outDir, enricher, fetchMissingPlayers);
 		} catch (err) {
-			console.error(`✗ Failed ${spec.slug}:`, err instanceof Error ? err.message : err);
+			console.error(`✗ Failed ${importer.meta.slug}:`, err instanceof Error ? err.message : err);
 		}
 	}
 }
