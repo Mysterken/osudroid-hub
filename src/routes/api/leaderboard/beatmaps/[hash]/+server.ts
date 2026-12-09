@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import type { RequestHandler } from './$types';
 import { fetchBeatmapScoresFromApi } from '#lib/services/osudroidApi.ts';
+import { upsertBeatmapLeaders } from '#lib/services/analyticsStore.ts';
 import { NotFoundError, ApiError } from '#lib/services/errors/userErrors.ts';
 import logger from '#lib/utils/logger.ts';
 import { beatmapHashSchema, beatmapScoresQuerySchema } from '#lib/validation/apiSchemas.ts';
@@ -32,6 +33,26 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	try {
 		logger.info(`🎵 Fetching scores for beatmap hash: ${hash}, order=${order}, page=${page}`);
 		const scores = await fetchBeatmapScoresFromApi(hash, order, page);
+
+		if (order === 'score' && page === 0 && scores.length > 0) {
+			try {
+				const top = scores[0];
+				upsertBeatmapLeaders([
+					{
+						hash,
+						topUid: top.uid ?? null,
+						topUsername: top.username ?? null,
+						topScore: top.score ?? 0,
+						topPp: top.pp ?? null,
+						topScoreId: top.id ?? null,
+						checkedAt: Math.floor(Date.now() / 1000)
+					}
+				]);
+			} catch (err) {
+				logger.warn({ err }, '⚠️ Non-fatal error recording beatmap leader snapshot');
+			}
+		}
+
 		return Response.json(scores);
 	} catch (error) {
 		if (error instanceof NotFoundError) {

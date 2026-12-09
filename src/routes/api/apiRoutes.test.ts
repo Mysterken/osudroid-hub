@@ -20,15 +20,28 @@ const osuApiMock = vi.hoisted(() => ({
 	lookupBeatmap: vi.fn(),
 	getBeatmapset: vi.fn()
 }));
+const analyticsStoreMock = vi.hoisted(() => ({
+	getSharedPlayerAnalytics: vi.fn(),
+	saveSharedPlayerAnalytics: vi.fn(),
+	pruneFirstPlaceCandidates: vi.fn(),
+	upsertBeatmapLeaders: vi.fn()
+}));
 
 vi.mock('#lib/services/userService.ts', () => userServiceMock);
 vi.mock('#lib/services/leaderboardService.ts', () => leaderboardServiceMock);
 vi.mock('#lib/services/osudroidApi.ts', () => osudroidApiMock);
 vi.mock('#lib/services/beatmaps/fetchBeatmaps.ts', () => fetchBeatmapsMock);
 vi.mock('#lib/services/osuApi.ts', () => osuApiMock);
+vi.mock('#lib/services/analyticsStore.ts', () => analyticsStoreMock);
 
 import { GET as getHealth } from './health/+server.ts';
 import { GET as getUser } from './users/[id]/+server.ts';
+import {
+	GET as getUserAnalytics,
+	POST as postUserAnalytics
+} from './users/[id]/analytics/+server.ts';
+import { POST as postPruneFirsts } from './analytics/prune-firsts/+server.ts';
+import { POST as postBeatmapLeaders } from './analytics/leaders/+server.ts';
 import { GET as searchUser } from './users/search/[username]/+server.ts';
 import { GET as getLeaderboard } from './leaderboard/+server.ts';
 import { GET as getBeatmapScores } from './leaderboard/beatmaps/[hash]/+server.ts';
@@ -164,5 +177,101 @@ describe('API routes', () => {
 		} as Parameters<typeof getBeatmapsetById>[0]);
 		expect(zero.status).toBe(200);
 		expect(await zero.json()).toMatchObject({ id: 0, title: 'Unknown Title' });
+	});
+
+	it('GET/POST /api/users/[id]/analytics validates payloads and delegates to analyticsStore', async () => {
+		analyticsStoreMock.getSharedPlayerAnalytics.mockReturnValueOnce(null);
+		const notFound = await getUserAnalytics({
+			params: { id: '42' }
+		} as Parameters<typeof getUserAnalytics>[0]);
+		expect(notFound.status).toBe(404);
+
+		const badPost = await postUserAnalytics({
+			params: { id: '42' },
+			request: new Request('http://localhost/api/users/42/analytics', {
+				method: 'POST',
+				body: JSON.stringify({ mode: 'invalid' })
+			})
+		} as Parameters<typeof postUserAnalytics>[0]);
+		expect(badPost.status).toBe(400);
+
+		const validPayload = {
+			mode: 'quick',
+			stats: {
+				playCount: 1,
+				maxCombo: 100,
+				maxComboPlay: null,
+				highestScore: null,
+				grades: { S: 1 },
+				hits: { perfect: 10, geki: 2, good: 0, katu: 0, bad: 0, miss: 0 },
+				mods: {},
+				timeline: {},
+				ppTimeline: [],
+				mappers: {},
+				artists: {},
+				firstPlaces: [],
+				duplicateHashes: 0
+			},
+			lastScoreId: 55,
+			pagesFetched: 1,
+			hashesTotal: 0,
+			hashesChecked: 0,
+			checkedHashes: [],
+			rawPpPlays: [],
+			bestScores: {},
+			lastUpdated: 1700000000
+		};
+		const okPost = await postUserAnalytics({
+			params: { id: '42' },
+			request: new Request('http://localhost/api/users/42/analytics', {
+				method: 'POST',
+				body: JSON.stringify(validPayload)
+			})
+		} as Parameters<typeof postUserAnalytics>[0]);
+		expect(okPost.status).toBe(200);
+		expect(analyticsStoreMock.saveSharedPlayerAnalytics).toHaveBeenCalledTimes(1);
+	});
+
+	it('POST /api/analytics/prune-firsts and /api/analytics/leaders validate and store leaders', async () => {
+		const badPrune = await postPruneFirsts({
+			request: new Request('http://localhost/api/analytics/prune-firsts', {
+				method: 'POST',
+				body: JSON.stringify({ uid: 0, candidates: [] })
+			})
+		} as Parameters<typeof postPruneFirsts>[0]);
+		expect(badPrune.status).toBe(400);
+
+		analyticsStoreMock.pruneFirstPlaceCandidates.mockReturnValueOnce({
+			confirmed: [],
+			skipped: ['a'.repeat(32)],
+			toVerify: []
+		});
+		const okPrune = await postPruneFirsts({
+			request: new Request('http://localhost/api/analytics/prune-firsts', {
+				method: 'POST',
+				body: JSON.stringify({
+					uid: 42,
+					candidates: [{ hash: 'A'.repeat(32), bestScore: 1000 }]
+				})
+			})
+		} as Parameters<typeof postPruneFirsts>[0]);
+		expect(okPrune.status).toBe(200);
+		expect(await okPrune.json()).toEqual({
+			confirmed: [],
+			skipped: ['a'.repeat(32)],
+			toVerify: []
+		});
+
+		analyticsStoreMock.upsertBeatmapLeaders.mockReturnValueOnce(1);
+		const okLeaders = await postBeatmapLeaders({
+			request: new Request('http://localhost/api/analytics/leaders', {
+				method: 'POST',
+				body: JSON.stringify({
+					leaders: [{ hash: 'b'.repeat(32), topUsername: 'Winner', topScore: 5000 }]
+				})
+			})
+		} as Parameters<typeof postBeatmapLeaders>[0]);
+		expect(okLeaders.status).toBe(200);
+		expect(await okLeaders.json()).toEqual({ updated: 1 });
 	});
 });

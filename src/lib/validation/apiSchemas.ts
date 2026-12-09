@@ -102,3 +102,92 @@ export const batchBeatmapsBodySchema = v.object({
 		v.maxLength(100, 'Too many lookups. Maximum is 100.')
 	)
 });
+
+const rawPpPlaySchema = v.object({
+	hash: v.string(),
+	date: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	pp: v.pipe(v.number(), v.minValue(0))
+});
+
+const bestScoreSummarySchema = v.object({
+	score: v.pipe(v.number(), v.minValue(0)),
+	pp: v.pipe(v.number(), v.minValue(0)),
+	mark: v.pipe(v.string(), v.maxLength(8)),
+	id: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)))
+});
+
+export const sharedAnalyticsSaveSchema = v.object({
+	mode: v.picklist(['quick', 'deep']),
+	stats: v.looseObject({
+		playCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+		maxCombo: v.pipe(v.number(), v.integer(), v.minValue(0)),
+		maxComboPlay: v.nullable(v.record(v.string(), v.unknown())),
+		highestScore: v.nullable(v.record(v.string(), v.unknown())),
+		grades: v.record(v.string(), v.number()),
+		hits: v.object({
+			perfect: v.number(),
+			geki: v.number(),
+			good: v.number(),
+			katu: v.number(),
+			bad: v.number(),
+			miss: v.number()
+		}),
+		mods: v.record(
+			v.string(),
+			v.object({
+				count: v.number(),
+				ppCount: v.number(),
+				totalPp: v.number(),
+				avgPp: v.number()
+			})
+		),
+		timeline: v.record(v.string(), v.number()),
+		ppTimeline: v.array(
+			v.object({
+				date: v.number(),
+				cumulativePp: v.number()
+			})
+		),
+		mappers: v.record(v.string(), v.number()),
+		artists: v.record(v.string(), v.number()),
+		firstPlaces: v.pipe(v.array(v.record(v.string(), v.unknown())), v.maxLength(20_000)),
+		duplicateHashes: v.pipe(v.number(), v.integer(), v.minValue(0))
+	}),
+	lastScoreId: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	pagesFetched: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	hashesTotal: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	hashesChecked: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	checkedHashes: v.pipe(v.array(beatmapHashSchema), v.maxLength(20_000)),
+	rawPpPlays: v.pipe(v.array(rawPpPlaySchema), v.maxLength(50_000)),
+	bestScores: v.record(v.string(), bestScoreSummarySchema),
+	lastUpdated: v.pipe(v.number(), v.integer(), v.minValue(0))
+});
+
+export const pruneFirstsBodySchema = v.object({
+	uid: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	candidates: v.pipe(
+		v.array(
+			v.object({
+				hash: beatmapHashSchema,
+				bestScore: v.pipe(v.number(), v.minValue(0))
+			})
+		),
+		v.maxLength(10_000)
+	)
+});
+
+export const beatmapLeadersReportSchema = v.object({
+	leaders: v.pipe(
+		v.array(
+			v.object({
+				hash: beatmapHashSchema,
+				topUid: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1))), null),
+				topUsername: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(64))), null),
+				topScore: v.pipe(v.number(), v.minValue(0)),
+				topPp: v.optional(v.nullable(v.pipe(v.number(), v.minValue(0))), null),
+				topScoreId: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))), null)
+			})
+		),
+		v.maxLength(500)
+	)
+});

@@ -9,6 +9,7 @@ node_modules
 /build
 /coverage
 data/hashToIdCache.json
+data/analytics.db*
 
 # OS
 .DS_Store
