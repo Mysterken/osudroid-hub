@@ -96,20 +96,56 @@
 	});
 
 	// Derived Top Stats
+	function normalizeModString(raw: string): string {
+		const clean = raw.replace(/RV6/gi, '').replace(/^[,\s]+|[,\s]+$/g, '');
+		return !clean || clean === 'None' ? 'NM' : clean;
+	}
+
+	function extractPlayModKey(mods: Play['Mods']): string {
+		if (!Array.isArray(mods) || mods.length === 0) return 'NM';
+		const parts = mods
+			.map((m) => (typeof m === 'string' ? m : m.acronym))
+			.filter((m) => m && m.toUpperCase() !== 'RV6' && m !== 'None');
+		return parts.length > 0 ? parts.join('') : 'NM';
+	}
+
+	const hasUsableHistoryMods = $derived.by(() => {
+		const entries = Object.entries(scanner.stats.mods);
+		if (entries.length === 0) return false;
+		// Older cached snapshots stored all score-search rows (mods: null) as NM
+		const onlyFakeNm =
+			entries.length === 1 &&
+			entries[0][0] === 'NM' &&
+			entries[0][1].count === scanner.stats.playCount &&
+			top50Plays.some((p) => extractPlayModKey(p.Mods) !== 'NM');
+		return !onlyFakeNm;
+	});
+
 	let topMods = $derived.by(() => {
 		const merged: Record<string, { count: number; avgPp: number }> = {};
 
-		for (const [mod, { count, avgPp }] of Object.entries(scanner.stats.mods)) {
-			const clean = mod.replace(/RV6/gi, '').replace(/^[,\s]+|[,\s]+$/g, '');
-			const key = !clean || clean === 'None' ? 'NM' : clean;
+		if (hasUsableHistoryMods) {
+			for (const [mod, { count, avgPp }] of Object.entries(scanner.stats.mods)) {
+				const key = normalizeModString(mod);
+				const curr = merged[key] || { count: 0, avgPp: 0 };
+				const totalCount = curr.count + count;
 
-			const curr = merged[key] || { count: 0, avgPp: 0 };
-			const totalCount = curr.count + count;
-
-			merged[key] = {
-				count: totalCount,
-				avgPp: totalCount ? (curr.avgPp * curr.count + avgPp * count) / totalCount : 0
-			};
+				merged[key] = {
+					count: totalCount,
+					avgPp: totalCount ? (curr.avgPp * curr.count + avgPp * count) / totalCount : 0
+				};
+			}
+		} else {
+			for (const play of top50Plays) {
+				const key = extractPlayModKey(play.Mods);
+				const curr = merged[key] || { count: 0, avgPp: 0 };
+				const pp = play.MapPP ?? 0;
+				const totalCount = curr.count + 1;
+				merged[key] = {
+					count: totalCount,
+					avgPp: (curr.avgPp * curr.count + pp) / totalCount
+				};
+			}
 		}
 
 		return Object.entries(merged)
@@ -422,7 +458,17 @@
 					</div>
 
 					<div class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C] tablet-sm:col-span-1">
-						<h3 class="text-sm font-semibold text-gray-300 mb-3">Top Mod Combinations</h3>
+						<div class="flex items-center justify-between gap-2 mb-3">
+							<h3 class="text-sm font-semibold text-gray-300">Top Mod Combinations</h3>
+							{#if !hasUsableHistoryMods && topMods.length > 0}
+								<span
+									class="text-[10px] font-medium text-gray-400 bg-[#1E1E1E] px-1.5 py-0.5 rounded border border-[#3C3C3C]"
+									title="The score-search history API omits mods; showing breakdown from Top 50 plays"
+								>
+									Top 50
+								</span>
+							{/if}
+						</div>
 						<ul class="space-y-2">
 							{#each topMods as [modName, stats] (modName)}
 								<li class="flex justify-between items-center text-xs">

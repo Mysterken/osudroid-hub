@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import {
 		AwardIcon,
+		ChevronDownIcon,
 		CodeIcon,
 		HeartIcon,
 		MedalIcon,
@@ -53,6 +54,19 @@
 				loading="lazy"
 			/>
 		{:else}
+			{#if badge.backgroundImageUrl}
+				<img
+					src={badge.backgroundImageUrl}
+					alt=""
+					aria-hidden="true"
+					class="absolute inset-0 w-full h-full object-cover object-center opacity-40 group-hover:opacity-55 transition-opacity duration-200"
+					loading="lazy"
+				/>
+				<div
+					class="absolute inset-0"
+					style="background: linear-gradient(105deg, #14141beb 0%, #14141bbd 58%, {badge.accentColor}44 100%);"
+				></div>
+			{/if}
 			<div
 				class="absolute inset-y-0 left-0 w-1"
 				style="background-color: {badge.accentColor};"
@@ -125,9 +139,14 @@
 			<button
 				type="button"
 				onclick={() => (showAll = !showAll)}
-				class="h-[40px] px-3 rounded-lg bg-[#24242D] hover:bg-[#30303B] border border-white/15 text-xs font-semibold text-gray-200 transition-colors cursor-pointer"
+				aria-expanded={showAll}
+				class="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-white/[0.06] hover:bg-pink-500/15 border border-white/15 hover:border-pink-400/40 text-[11px] font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
 			>
-				{showAll ? 'Show less' : `+${badges.length - DEFAULT_VISIBLE} more`}
+				<span>{showAll ? 'Show less' : `Show ${badges.length - DEFAULT_VISIBLE} more`}</span>
+				<ChevronDownIcon
+					size={13}
+					class="text-pink-400 transition-transform duration-200 {showAll ? 'rotate-180' : ''}"
+				/>
 			</button>
 		{/if}
 	</div>

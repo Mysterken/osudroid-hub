@@ -329,6 +329,7 @@ export function getPlayerTournamentHistory(
 	const history: PlayerTournamentEntry[] = [];
 
 	for (const t of all) {
+		const bannerUrl = resolveBannerUrl(t);
 		for (const standing of t.standings) {
 			const matched = standing.players.some(
 				(p) =>
@@ -351,6 +352,7 @@ export function getPlayerTournamentHistory(
 					teamName: standing.teamName,
 					badgeGrant: standing.badgeGrant,
 					badgeImageUrl: t.badgeImageUrl,
+					bannerUrl,
 					accentColor: t.accentColor
 				});
 			}
@@ -376,6 +378,7 @@ export function getPlayerTournamentHistory(
 					staffRole: staffGroup.role,
 					grantsBadge: staffGroup.grantsBadge,
 					badgeImageUrl: t.badgeImageUrl,
+					bannerUrl,
 					accentColor: t.accentColor
 				});
 			}

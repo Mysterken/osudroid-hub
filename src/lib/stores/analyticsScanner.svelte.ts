@@ -115,6 +115,7 @@ export class PlayerAnalyticsScanner {
 
 	private abortController: AbortController | null = null;
 	private previousWorkingStatus: 'scraping_profile' | 'scanning_firsts' | null = null;
+	private lastTop50Plays: Play[] = [];
 	private rateLimiters: Record<RateLimitBucket, { nextRequestTime: number; remaining: number }> = {
 		'score-search': { nextRequestTime: 0, remaining: 20 },
 		'game-leaderboard': { nextRequestTime: 0, remaining: 20 }
@@ -205,6 +206,10 @@ export class PlayerAnalyticsScanner {
 		this.status = ['scraping_profile', 'scanning_firsts', 'rate_limited'].includes(savedStatus)
 			? 'idle'
 			: savedStatus;
+
+		if (this.stats.ppTimeline.length === 0 && this.rawPpPlays.length > 0) {
+			this.buildPPTimeline([]);
+		}
 	}
 
 	private async fetchSharedSnapshot(): Promise<Partial<SavedAnalyticsState> | null> {
@@ -326,6 +331,7 @@ export class PlayerAnalyticsScanner {
 		}
 
 		this.mode = mode;
+		this.lastTop50Plays = top50Plays;
 		this.error = null;
 		this.prunedCount = 0;
 		this.abortController = new AbortController();
@@ -423,9 +429,12 @@ export class PlayerAnalyticsScanner {
 			}
 
 			this.pagesFetched = page + 1;
-			this.saveState();
 			if (this.pagesFetched % 5 === 0) {
+				this.buildPPTimeline(this.lastTop50Plays);
+				this.saveState();
 				void this.saveSharedState();
+			} else {
+				this.saveState();
 			}
 			if (data.length < 100) break;
 			page++;
@@ -831,27 +840,30 @@ export class PlayerAnalyticsScanner {
 	}
 
 	private aggregateModsAndPP(play: BeatmapScore): void {
-		const modKey = playUtils.parseModsArray(play.mods).join('') || 'NM';
+		const hasModsField = Array.isArray(play.mods);
+		if (hasModsField) {
+			const modKey = playUtils.parseModsArray(play.mods).join('') || 'NM';
 
-		if (!this.stats.mods[modKey]) {
-			this.stats.mods[modKey] = { count: 0, ppCount: 0, totalPp: 0, avgPp: 0 };
+			if (!this.stats.mods[modKey]) {
+				this.stats.mods[modKey] = { count: 0, ppCount: 0, totalPp: 0, avgPp: 0 };
+			}
+
+			const modStats = this.stats.mods[modKey];
+			modStats.count++;
+
+			if (play.pp && play.pp > 0) {
+				modStats.ppCount++;
+				modStats.totalPp += play.pp;
+				modStats.avgPp = modStats.totalPp / modStats.ppCount;
+			}
 		}
 
-		const modStats = this.stats.mods[modKey];
-		modStats.count++;
-
-		if (play.pp && play.pp > 0) {
-			modStats.ppCount++;
-			modStats.totalPp += play.pp;
-			modStats.avgPp = modStats.totalPp / modStats.ppCount;
-
-			if (play.date && play.hash) {
-				this.rawPpPlays.push({
-					hash: String(play.hash).toLowerCase(),
-					date: play.date,
-					pp: play.pp
-				});
-			}
+		if (play.pp && play.pp > 0 && play.date && play.hash) {
+			this.rawPpPlays.push({
+				hash: String(play.hash).toLowerCase(),
+				date: play.date,
+				pp: play.pp
+			});
 		}
 	}
 

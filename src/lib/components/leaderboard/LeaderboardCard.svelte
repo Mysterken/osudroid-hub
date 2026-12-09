@@ -50,14 +50,14 @@
 			<span class="text-sm font-semibold {rankColor}">#{rank}</span>
 		</div>
 
-		<div class="relative size-12">
+		<div class="relative size-12 shrink-0">
 			{#if isAvatarLoading}
-				<div class="absolute inset-0 rounded-full bg-gray-700 animate-pulse"></div>
+				<div class="absolute inset-0 rounded-lg bg-gray-700 animate-pulse"></div>
 			{/if}
 			<img
 				src={getPlayerAvatarUrl(userId)}
 				alt={username}
-				class="size-12 rounded-full bg-gray-700 {isAvatarLoading
+				class="size-12 rounded-lg object-cover bg-gray-700 {isAvatarLoading
 					? 'opacity-0'
 					: 'opacity-100'} transition-opacity duration-300"
 				onload={handleAvatarLoad}

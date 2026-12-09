@@ -120,10 +120,22 @@
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={buildEntryHref(entry)}
-						class="group flex items-center justify-between gap-3 p-3 rounded-lg bg-[#1F1F1F] hover:bg-[#262626] border border-[#363636] hover:border-pink-500/40 transition-colors"
+						class="group relative overflow-hidden flex items-center justify-between gap-3 p-3 rounded-lg bg-[#1F1F1F] hover:bg-[#262626] border border-[#363636] hover:border-pink-500/40 transition-colors"
 					>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						<div class="min-w-0 flex-1">
+						{#if entry.bannerUrl}
+							<img
+								src={entry.bannerUrl}
+								alt=""
+								aria-hidden="true"
+								class="absolute inset-0 w-full h-full object-cover object-center opacity-20 group-hover:opacity-30 transition-opacity duration-200"
+								loading="lazy"
+							/>
+							<div
+								class="absolute inset-0 bg-gradient-to-r from-[#1F1F1F] via-[#1F1F1F]/90 to-[#1F1F1F]/50"
+							></div>
+						{/if}
+						<div class="relative z-10 min-w-0 flex-1">
 							<div class="flex items-center gap-2 mb-1">
 								<span
 									class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold border {placementBadgeClasses(
@@ -155,7 +167,7 @@
 						</div>
 						<ChevronRightIcon
 							size={16}
-							class="text-gray-500 group-hover:text-pink-400 shrink-0 transition-colors"
+							class="relative z-10 text-gray-500 group-hover:text-pink-400 shrink-0 transition-colors"
 						/>
 					</a>
 				{/each}

@@ -712,7 +712,7 @@
 														<TeamAvatar
 															players={entry.players}
 															teamName={entry.teamName}
-															size="sm"
+															size="md"
 														/>
 													{/if}
 													<div class="min-w-0">
@@ -729,7 +729,7 @@
 																		class="text-white font-medium hover:text-pink-300 hover:underline flex items-center gap-1.5"
 																	>
 																		{#if entry.players.length === 1}
-																			<TeamAvatar players={[p]} size="xs" />
+																			<TeamAvatar players={[p]} size="sm" />
 																		{/if}
 																		<span>{p.username}</span>
 																	</a>

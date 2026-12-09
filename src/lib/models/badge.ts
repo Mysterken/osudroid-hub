@@ -17,6 +17,7 @@ export interface ProfileBadge {
 	description: string;
 	category: BadgeCategory;
 	imageUrl?: string;
+	backgroundImageUrl?: string;
 	accentColor: string;
 	icon?: string;
 	awardedAt?: string;

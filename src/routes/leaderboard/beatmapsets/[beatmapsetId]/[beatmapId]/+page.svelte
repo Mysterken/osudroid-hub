@@ -438,7 +438,7 @@
 							href={resolve(`users/${score.uid}`)}
 							class="flex items-center gap-2 hover:opacity-80 transition-opacity"
 						>
-							<div class="relative size-6 shrink-0 rounded-full overflow-hidden bg-gray-800">
+							<div class="relative size-6 shrink-0 rounded-md overflow-hidden bg-gray-800">
 								<div class="absolute inset-0 animate-pulse bg-gray-700"></div>
 								<img
 									src={getPlayerAvatarUrl(score.uid)}
@@ -520,7 +520,7 @@
 							href={resolve(`users/${score.uid}`)}
 							class="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity"
 						>
-							<div class="relative size-8 shrink-0 rounded-full overflow-hidden bg-gray-800">
+							<div class="relative size-8 shrink-0 rounded-lg overflow-hidden bg-gray-800">
 								<div class="absolute inset-0 animate-pulse bg-gray-700"></div>
 								<img
 									src={getPlayerAvatarUrl(score.uid)}

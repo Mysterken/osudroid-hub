@@ -241,5 +241,6 @@ export interface PlayerTournamentEntry {
 	grantsBadge?: boolean;
 	badgeGrant?: TournamentBadgeGrant;
 	badgeImageUrl?: string;
+	bannerUrl?: string;
 	accentColor?: string;
 }
