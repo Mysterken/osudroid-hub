@@ -1,0 +1,3 @@
+# zizmor: static analyzer for GitHub Actions workflows.
+# https://docs.zizmor.sh/audits/
+rules: {}
