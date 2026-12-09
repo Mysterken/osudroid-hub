@@ -3,22 +3,25 @@
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import Footer from '#lib/components/layouts/Footer.svelte';
+	import TournamentBanner from '#lib/components/tournaments/TournamentBanner.svelte';
+	import TournamentBracket from '#lib/components/tournaments/TournamentBracket.svelte';
+	import TournamentMappools from '#lib/components/tournaments/TournamentMappools.svelte';
+	import MatchDetailModal from '#lib/components/tournaments/MatchDetailModal.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import type { Tournament, TournamentStanding } from '#lib/models/tournament.ts';
+	import type { Tournament, TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 	import {
 		ArrowLeftIcon,
-		CalendarIcon,
+		BookOpenIcon,
+		ChevronDownIcon,
 		CircleAlertIcon,
 		ExternalLinkIcon,
-		LayersIcon,
 		LoaderCircleIcon,
 		MedalIcon,
 		SearchIcon,
 		ShieldIcon,
-		TrophyIcon,
-		UsersIcon
+		TrophyIcon
 	} from '@lucide/svelte';
 
 	const slug = $derived(page.params.slug ?? '');
@@ -26,8 +29,20 @@
 	let isLoading = $state(true);
 	let errorMessage = $state<string | null>(null);
 	let tournament = $state<Tournament | null>(null);
-	let activeTab = $state<'standings' | 'mappools' | 'matches' | 'staff'>('standings');
+	let activeTab = $state<'standings' | 'matches' | 'mappools' | 'qualifiers' | 'staff'>(
+		'standings'
+	);
 	let standingsSearch = $state('');
+	let qualifiersSearch = $state('');
+	let rulesOpen = $state(false);
+
+	let selectedMatch = $state<TournamentMatch | null>(null);
+	let matchDialog: HTMLDialogElement | undefined = $state();
+
+	function openMatchModal(match: TournamentMatch) {
+		selectedMatch = match;
+		matchDialog?.showModal();
+	}
 
 	let podium = $derived(
 		(tournament?.standings ?? [])
@@ -49,8 +64,30 @@
 		);
 	});
 
+	let filteredQualifiers = $derived.by(() => {
+		const list = tournament?.qualifiers ?? [];
+		const q = qualifiersSearch.trim().toLowerCase();
+		if (!q) return list;
+		return list.filter(
+			(entry) =>
+				entry.username.toLowerCase().includes(q) ||
+				(entry.group?.toLowerCase().includes(q) ?? false)
+		);
+	});
+
+	let qualifierSlots = $derived.by(() => {
+		const firstWithScores = (tournament?.qualifiers ?? []).find(
+			(q) => q.mapScores && Object.keys(q.mapScores).length > 0
+		);
+		return firstWithScores?.mapScores ? Object.keys(firstWithScores.mapScores) : [];
+	});
+
 	let totalMaps = $derived(
 		(tournament?.mappools ?? []).reduce((sum, round) => sum + round.maps.length, 0)
+	);
+
+	let totalStaff = $derived(
+		(tournament?.staff ?? []).reduce((sum, group) => sum + group.players.length, 0)
 	);
 
 	let externalLinks = $derived.by(() => {
@@ -131,16 +168,6 @@
 		if (rank <= 8) return 'bg-pink-500/15 text-pink-300 border-pink-500/30';
 		return 'bg-[#1C1C1C] text-gray-300 border-[#3C3C3C]';
 	}
-
-	function slotColor(slot: string): string {
-		const prefix = slot.slice(0, 2).toUpperCase();
-		if (prefix === 'NM') return 'bg-sky-500/20 text-sky-300 border-sky-500/40';
-		if (prefix === 'HD') return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-		if (prefix === 'HR') return 'bg-rose-500/20 text-rose-300 border-rose-500/40';
-		if (prefix === 'DT') return 'bg-purple-500/20 text-purple-300 border-purple-500/40';
-		if (prefix === 'FM') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-		return 'bg-pink-500/20 text-pink-300 border-pink-500/40';
-	}
 </script>
 
 <svelte:head>
@@ -150,6 +177,8 @@
 <SearchBar />
 
 <ContentLayout>
+	<MatchDetailModal bind:dialog={matchDialog} match={selectedMatch} />
+
 	<div class="flex flex-col gap-6 py-6">
 		<div>
 			<a
@@ -178,66 +207,89 @@
 				</a>
 			</div>
 		{:else}
-			<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-6">
-				<div class="flex flex-col tablet-lg:flex-row tablet-lg:items-center justify-between gap-4">
-					<div>
-						<div class="flex flex-wrap items-center gap-2 mb-2">
-							<span
-								class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30"
-							>
-								{tournament.shortName}
-							</span>
-							<span
-								class="px-2.5 py-0.5 rounded-md text-xs font-semibold uppercase bg-[#1C1C1C] text-gray-300 border border-gray-700"
-							>
-								{tournament.format}
-							</span>
-							<span
-								class="px-2.5 py-0.5 rounded-md text-xs font-semibold capitalize bg-emerald-500/10 text-emerald-300 border border-emerald-500/30"
-							>
-								{tournament.status}
-							</span>
-						</div>
-						<h1 class="text-2xl tablet-sm:text-3xl font-extrabold text-white">
-							{tournament.name}
-						</h1>
-						<div class="flex flex-wrap items-center gap-4 mt-2 text-sm text-gray-400">
-							<span class="flex items-center gap-1.5">
-								<CalendarIcon size={14} />
-								{tournament.startDate}{tournament.endDate ? ` → ${tournament.endDate}` : ''}
-							</span>
-							<span class="flex items-center gap-1.5">
-								<UsersIcon size={14} />
-								{tournament.standings.length} standings entries
-							</span>
-							{#if totalMaps > 0}
-								<span class="flex items-center gap-1.5">
-									<LayersIcon size={14} />
-									{totalMaps} mappool beatmaps
-								</span>
+			<TournamentBanner
+				shortName={tournament.shortName}
+				name={tournament.name}
+				format={tournament.format}
+				status={tournament.status}
+				startDate={tournament.startDate}
+				endDate={tournament.endDate}
+				bannerUrl={tournament.bannerUrl}
+				accentColor={tournament.accentColor}
+				participantCount={tournament.standings.length}
+				mappoolCount={totalMaps}
+				matchCount={tournament.matches?.length ?? 0}
+			>
+				{#snippet actions()}
+					{#each externalLinks as link (link.label)}
+						<ExternalLink
+							href={link.url}
+							class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-black/55 hover:bg-black/80 text-white border border-white/20 backdrop-blur-xs flex items-center gap-1.5 transition-colors"
+						>
+							{link.label}
+							<ExternalLinkIcon size={13} />
+						</ExternalLink>
+					{/each}
+				{/snippet}
+			</TournamentBanner>
+
+			{#if tournament.rules}
+				<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
+					<button
+						type="button"
+						onclick={() => (rulesOpen = !rulesOpen)}
+						class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-[#313138] transition-colors cursor-pointer"
+					>
+						<span class="flex items-center gap-2 text-sm font-bold text-white">
+							<BookOpenIcon size={16} class="text-pink-400" />
+							Format, Scoring & Rules
+						</span>
+						<ChevronDownIcon
+							size={16}
+							class="text-gray-400 transition-transform duration-200 {rulesOpen
+								? 'rotate-180'
+								: ''}"
+						/>
+					</button>
+					{#if rulesOpen}
+						<div
+							class="px-5 pb-4 pt-1 border-t border-[#36363E] grid grid-cols-1 tablet-sm:grid-cols-2 gap-4 text-xs"
+						>
+							{#if tournament.rules.format}
+								<div>
+									<p class="text-gray-400 uppercase font-semibold mb-1">Format</p>
+									<p class="text-gray-200 whitespace-pre-line">{tournament.rules.format}</p>
+								</div>
+							{/if}
+							{#if tournament.rules.elimination}
+								<div>
+									<p class="text-gray-400 uppercase font-semibold mb-1">Elimination</p>
+									<p class="text-gray-200 whitespace-pre-line">{tournament.rules.elimination}</p>
+								</div>
+							{/if}
+							{#if tournament.rules.scoring}
+								<div>
+									<p class="text-gray-400 uppercase font-semibold mb-1">Scoring</p>
+									<p class="text-gray-200 whitespace-pre-line">{tournament.rules.scoring}</p>
+								</div>
+							{/if}
+							{#if tournament.rules.winCondition}
+								<div>
+									<p class="text-gray-400 uppercase font-semibold mb-1">Win Conditions</p>
+									<p class="text-gray-200 whitespace-pre-line">{tournament.rules.winCondition}</p>
+								</div>
 							{/if}
 						</div>
-					</div>
-
-					<div class="flex flex-wrap gap-2">
-						{#each externalLinks as link (link.label)}
-							<ExternalLink
-								href={link.url}
-								class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1F1F1F] hover:bg-[#333333] text-white border border-[#3C3C3C] flex items-center gap-1.5 transition-colors"
-							>
-								{link.label}
-								<ExternalLinkIcon size={13} />
-							</ExternalLink>
-						{/each}
-					</div>
-				</div>
-			</section>
+					{/if}
+				</section>
+			{/if}
 
 			{#if podium.length > 0}
 				<section class="grid grid-cols-1 tablet-sm:grid-cols-3 gap-4">
 					{#each podium as entry, idx (`podium-${idx}-${entry.placement}`)}
 						{@const style = podiumStyle(entry.placementRank ?? idx + 1)}
 						{@const primaryPlayer = entry.players[0]}
+						{@const code = entry.countryCode ?? primaryPlayer?.countryCode}
 						<div class="rounded-2xl border p-5 flex flex-col gap-3 {style.border}">
 							<div class="flex items-center justify-between">
 								<span class="px-2.5 py-1 rounded-lg text-xs font-bold {style.badge}">
@@ -260,7 +312,10 @@
 											{entry.teamName}
 										</p>
 									{/if}
-									<div class="flex flex-wrap gap-x-2 gap-y-1">
+									<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										{#if code}
+											<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
+										{/if}
 										{#each entry.players as p (p.uid ?? p.username)}
 											{#if p.uid}
 												<a
@@ -295,6 +350,18 @@
 				>
 					Standings ({tournament.standings.length})
 				</button>
+				{#if (tournament.matches?.length ?? 0) > 0}
+					<button
+						type="button"
+						onclick={() => (activeTab = 'matches')}
+						class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab ===
+						'matches'
+							? 'bg-pink-600 text-white'
+							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
+					>
+						Bracket & Matches ({tournament.matches?.length ?? 0})
+					</button>
+				{/if}
 				{#if (tournament.mappools?.length ?? 0) > 0}
 					<button
 						type="button"
@@ -307,16 +374,16 @@
 						Mappools ({totalMaps})
 					</button>
 				{/if}
-				{#if (tournament.matches?.length ?? 0) > 0}
+				{#if (tournament.qualifiers?.length ?? 0) > 0}
 					<button
 						type="button"
-						onclick={() => (activeTab = 'matches')}
+						onclick={() => (activeTab = 'qualifiers')}
 						class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab ===
-						'matches'
+						'qualifiers'
 							? 'bg-pink-600 text-white'
 							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
 					>
-						Matches ({tournament.matches?.length ?? 0})
+						Qualifiers ({tournament.qualifiers?.length ?? 0})
 					</button>
 				{/if}
 				{#if (tournament.staff?.length ?? 0) > 0}
@@ -328,7 +395,7 @@
 							? 'bg-pink-600 text-white'
 							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
 					>
-						Staff
+						Staff ({totalStaff})
 					</button>
 				{/if}
 			</div>
@@ -375,6 +442,7 @@
 								</thead>
 								<tbody>
 									{#each filteredStandings as entry, i (`standing-${i}-${entry.placement}`)}
+										{@const code = entry.countryCode ?? entry.players[0]?.countryCode}
 										<tr class="border-b border-gray-800 hover:bg-[#333333] transition-colors">
 											<td class="px-5 py-3 whitespace-nowrap">
 												<span
@@ -389,7 +457,7 @@
 												{#if entry.teamName}
 													<p class="text-xs font-semibold text-pink-300 mb-0.5">{entry.teamName}</p>
 												{/if}
-												<div class="flex flex-wrap items-center gap-2">
+												<div class="flex flex-wrap items-center gap-3">
 													{#each entry.players as p (p.uid ?? p.username)}
 														{#if p.uid}
 															<a
@@ -410,10 +478,17 @@
 													{/each}
 												</div>
 											</td>
-											<td class="px-5 py-3 text-gray-300">
-												{entry.country ?? entry.players[0]?.country ?? '—'}
+											<td class="px-5 py-3 text-gray-300 whitespace-nowrap">
+												{#if code}
+													<span class="inline-flex items-center gap-2">
+														<span class="fi fi-{code.toLowerCase()} rounded-xs"></span>
+														<span>{entry.country ?? entry.players[0]?.country ?? code}</span>
+													</span>
+												{:else}
+													<span>{entry.country ?? entry.players[0]?.country ?? '—'}</span>
+												{/if}
 											</td>
-											<td class="px-5 py-3 text-right text-gray-400">
+											<td class="px-5 py-3 text-right text-gray-400 whitespace-nowrap">
 												{#if entry.seed}
 													<span>{entry.seed}</span>
 												{/if}
@@ -431,101 +506,98 @@
 						</div>
 					{/if}
 				</section>
+			{:else if activeTab === 'matches'}
+				<TournamentBracket matches={tournament.matches ?? []} onSelectMatch={openMatchModal} />
 			{:else if activeTab === 'mappools'}
-				<section class="flex flex-col gap-5">
-					{#each tournament.mappools ?? [] as roundGroup (roundGroup.round)}
-						<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
-							<div
-								class="px-5 py-3.5 bg-[#1F1F1F] border-b border-[#383838] flex items-center justify-between"
-							>
-								<h3 class="text-base font-bold text-white">{roundGroup.round}</h3>
-								<span class="text-xs text-gray-400">{roundGroup.maps.length} maps</span>
-							</div>
-							<div class="divide-y divide-[#343434]">
-								{#each roundGroup.maps as map, idx (`${roundGroup.round}-${map.slot}-${idx}`)}
-									<div
-										class="p-4 flex flex-col tablet-sm:flex-row tablet-sm:items-center justify-between gap-3 hover:bg-[#303030] transition-colors"
-									>
-										<div class="flex items-start tablet-sm:items-center gap-3 min-w-0">
-											<span
-												class="px-2.5 py-1 rounded-md text-xs font-extrabold border shrink-0 {slotColor(
-													map.slot
-												)}"
-											>
-												{map.slot}
-											</span>
-											<div class="min-w-0">
-												{#if map.beatmapsetId && map.beatmapId}
+				<TournamentMappools mappools={tournament.mappools ?? []} />
+			{:else if activeTab === 'qualifiers'}
+				<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
+					<div
+						class="p-4 border-b border-[#383838] flex flex-col tablet-sm:flex-row tablet-sm:items-center justify-between gap-3"
+					>
+						<h2 class="text-lg font-bold text-white">Qualifiers Results</h2>
+						<div class="relative w-full tablet-sm:w-72">
+							<SearchIcon
+								size={15}
+								class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+							/>
+							<input
+								type="search"
+								bind:value={qualifiersSearch}
+								placeholder="Filter qualifier players..."
+								class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
+							/>
+						</div>
+					</div>
+					<div class="overflow-x-auto">
+						<table class="w-full text-sm">
+							<thead class="bg-[#1A1A1A] text-gray-400 border-b border-gray-700">
+								<tr>
+									<th class="px-4 py-3 text-left font-semibold">Seed</th>
+									<th class="px-4 py-3 text-left font-semibold">Player</th>
+									<th class="px-4 py-3 text-right font-semibold">Total / Score</th>
+									{#each qualifierSlots as slot (slot)}
+										<th class="px-3 py-3 text-right font-semibold text-xs">{slot}</th>
+									{/each}
+								</tr>
+							</thead>
+							<tbody>
+								{#each filteredQualifiers as q (q.rank + q.username)}
+									<tr class="border-b border-gray-800 hover:bg-[#333333] transition-colors">
+										<td class="px-4 py-2.5 font-bold text-pink-300 whitespace-nowrap">
+											#{q.rank}
+											{#if q.group}
+												<span
+													class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[#1B1B1B] text-gray-300"
+												>
+													{q.group}
+												</span>
+											{/if}
+										</td>
+										<td class="px-4 py-2.5 whitespace-nowrap">
+											<span class="inline-flex items-center gap-2">
+												{#if q.countryCode}
+													<span class="fi fi-{q.countryCode.toLowerCase()} rounded-xs"></span>
+												{/if}
+												{#if q.uid}
 													<a
-														href={resolve(
-															`leaderboard/beatmapsets/${map.beatmapsetId}/${map.beatmapId}`
-														)}
-														class="text-sm font-semibold text-white hover:text-pink-300 hover:underline block truncate"
+														href={resolve(`users/${q.uid}`)}
+														class="text-white font-medium hover:text-pink-300"
 													>
-														{map.title}
+														{q.username}
 													</a>
 												{:else}
-													<p class="text-sm font-semibold text-white truncate">{map.title}</p>
+													<span class="text-white font-medium">{q.username}</span>
 												{/if}
-												<p class="text-xs text-gray-400 flex flex-wrap items-center gap-2 mt-0.5">
-													{#if map.description}
-														<span class="text-gray-300">{map.description}</span>
+											</span>
+										</td>
+										<td
+											class="px-4 py-2.5 text-right font-semibold text-gray-200 whitespace-nowrap"
+										>
+											{q.totalScore
+												? q.totalScore.toLocaleString()
+												: q.zSum
+													? q.zSum.toFixed(2)
+													: '—'}
+										</td>
+										{#each qualifierSlots as slot (slot)}
+											{@const ms = q.mapScores?.[slot]}
+											<td class="px-3 py-2.5 text-right text-xs text-gray-300 whitespace-nowrap">
+												{#if ms?.score}
+													<span>{ms.score.toLocaleString()}</span>
+													{#if ms.rank}
+														<span class="text-gray-500 ml-1">(#{ms.rank})</span>
 													{/if}
-													{#if map.mapper}
-														<span>mapped by {map.mapper}</span>
-													{/if}
-												</p>
-											</div>
-										</div>
-
-										<div class="flex items-center gap-3 text-xs shrink-0">
-											{#if map.droidSr}
-												<span class="px-2 py-1 rounded bg-[#1B1B1B] text-pink-300 font-semibold">
-													Droid {map.droidSr.toFixed(2)}★
-												</span>
-											{/if}
-											{#if map.sr}
-												<span class="px-2 py-1 rounded bg-[#1B1B1B] text-gray-300 font-semibold">
-													PC {map.sr.toFixed(2)}★
-												</span>
-											{/if}
-											{#if map.url}
-												<ExternalLink
-													href={map.url}
-													class="p-1.5 rounded bg-[#1B1B1B] text-gray-300 hover:text-white"
-													ariaLabel="Open on osu.ppy.sh"
-												>
-													<ExternalLinkIcon size={13} />
-												</ExternalLink>
-											{/if}
-										</div>
-									</div>
+												{:else}
+													—
+												{/if}
+											</td>
+										{/each}
+									</tr>
 								{/each}
-							</div>
-						</div>
-					{/each}
-				</section>
-			{:else if activeTab === 'matches'}
-				<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl divide-y divide-[#343434]">
-					{#each tournament.matches ?? [] as m, i (`match-${i}`)}
-						<div class="p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-							<div>
-								<span class="text-xs text-gray-400 uppercase font-semibold">{m.round}</span>
-								<p class="text-white font-semibold mt-0.5">
-									{m.teamA} <span class="text-pink-400 mx-1.5">{m.scoreA} - {m.scoreB}</span>
-									{m.teamB}
-								</p>
-							</div>
-							{#if m.mpLink}
-								<ExternalLink
-									href={m.mpLink}
-									class="text-xs text-pink-300 hover:underline flex items-center gap-1"
-								>
-									Match Link <ExternalLinkIcon size={12} />
-								</ExternalLink>
-							{/if}
-						</div>
-					{/each}
+							</tbody>
+						</table>
+					</div>
 				</section>
 			{:else if activeTab === 'staff'}
 				<section class="grid grid-cols-1 tablet-sm:grid-cols-2 gap-4">
@@ -540,8 +612,11 @@
 									{#if p.uid}
 										<a
 											href={resolve(`users/${p.uid}`)}
-											class="px-2.5 py-1 rounded-lg bg-[#1C1C1C] hover:bg-[#333333] text-xs font-medium text-white"
+											class="px-2.5 py-1 rounded-lg bg-[#1C1C1C] hover:bg-[#333333] text-xs font-medium text-white inline-flex items-center gap-1.5"
 										>
+											{#if p.countryCode}
+												<span class="fi fi-{p.countryCode.toLowerCase()} rounded-xs"></span>
+											{/if}
 											{p.username}
 										</a>
 									{:else}

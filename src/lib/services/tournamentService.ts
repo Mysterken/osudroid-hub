@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as v from 'valibot';
 import {
 	TournamentSchema,
+	type HallOfFameEntry,
 	type PlayerTournamentEntry,
 	type Tournament,
 	type TournamentStanding,
@@ -92,8 +93,17 @@ function buildPodium(standings: TournamentStanding[]): TournamentStanding[] {
 		.slice(0, 3);
 }
 
+function resolveBannerUrl(t: Tournament): string | undefined {
+	if (t.bannerUrl) return t.bannerUrl;
+	if (t.tiebreakerSetId) {
+		return `https://assets.ppy.sh/beatmaps/${t.tiebreakerSetId}/covers/cover@2x.jpg`;
+	}
+	return undefined;
+}
+
 function toSummary(t: Tournament): TournamentSummary {
 	const mappoolCount = (t.mappools ?? []).reduce((sum, round) => sum + round.maps.length, 0);
+	const staffCount = (t.staff ?? []).reduce((sum, g) => sum + g.players.length, 0);
 	const uniquePlayers = new Set<string>();
 	for (const s of t.standings) {
 		for (const p of s.players) {
@@ -112,19 +122,97 @@ function toSummary(t: Tournament): TournamentSummary {
 		format: t.format,
 		status: t.status,
 		description: t.description,
-		bannerUrl: t.bannerUrl,
+		bannerUrl: resolveBannerUrl(t),
+		tiebreakerSetId: t.tiebreakerSetId,
 		accentColor: t.accentColor,
 		links: t.links ?? {},
 		participantCount: uniquePlayers.size,
 		mappoolCount,
+		matchCount: t.matches?.length ?? 0,
+		staffCount,
+		hasQualifiers: (t.qualifiers?.length ?? 0) > 0,
+		hasBracket: (t.matches?.length ?? 0) > 0,
 		podium: buildPodium(t.standings)
 	};
+}
+
+export function computeHallOfFame(tournaments: Tournament[]): HallOfFameEntry[] {
+	const byKey = new Map<string, HallOfFameEntry>();
+	const nameToKey = new Map<string, string>();
+
+	// Process newest first so UIDs & latest casing take precedence
+	for (const t of tournaments) {
+		if (t.status === 'upcoming') continue;
+		const seenInTournament = new Set<string>();
+
+		for (const standing of t.standings) {
+			const rank = getStandingRank(standing);
+			for (const p of standing.players) {
+				const lowerName = p.username.toLowerCase();
+				const existingKey = p.uid
+					? byKey.has(`uid:${p.uid}`)
+						? `uid:${p.uid}`
+						: nameToKey.get(lowerName)
+					: nameToKey.get(lowerName);
+				const key = existingKey ?? (p.uid ? `uid:${p.uid}` : `name:${lowerName}`);
+
+				if (!byKey.has(key)) {
+					byKey.set(key, {
+						...(p.uid ? { uid: p.uid } : {}),
+						username: p.username,
+						...(p.countryCode ? { countryCode: p.countryCode } : {}),
+						titles: 0,
+						podiums: 0,
+						appearances: 0,
+						bestPlacement: standing.placement,
+						bestPlacementRank: rank,
+						tournaments: []
+					});
+				}
+				nameToKey.set(lowerName, key);
+
+				const entry = byKey.get(key)!;
+				if (!entry.uid && p.uid) entry.uid = p.uid;
+				if (!entry.countryCode && p.countryCode) entry.countryCode = p.countryCode;
+
+				if (!seenInTournament.has(key)) {
+					seenInTournament.add(key);
+					entry.appearances++;
+					if (rank === 1) entry.titles++;
+					if (rank <= 3) entry.podiums++;
+					if (rank < entry.bestPlacementRank) {
+						entry.bestPlacementRank = rank;
+						entry.bestPlacement = standing.placement;
+					}
+					if (rank <= 8 || entry.tournaments.length < 3) {
+						entry.tournaments.push({
+							slug: t.slug,
+							shortName: t.shortName,
+							year: t.year,
+							placement: standing.placement
+						});
+					}
+				}
+			}
+		}
+	}
+
+	return [...byKey.values()]
+		.filter((e) => e.titles > 0 || e.podiums > 0 || e.appearances >= 3)
+		.sort((a, b) => {
+			if (b.titles !== a.titles) return b.titles - a.titles;
+			if (b.podiums !== a.podiums) return b.podiums - a.podiums;
+			if (b.appearances !== a.appearances) return b.appearances - a.appearances;
+			return a.bestPlacementRank - b.bestPlacementRank;
+		})
+		.slice(0, 12);
 }
 
 export function listTournaments(filters?: { year?: number; format?: string; q?: string }): {
 	tournaments: TournamentSummary[];
 	years: number[];
 	formats: string[];
+	hallOfFame: HallOfFameEntry[];
 } {
 	const all = loadAllTournaments();
 	const years = [...new Set(all.map((t) => t.year))].sort((a, b) => b - a);
@@ -147,13 +235,17 @@ export function listTournaments(filters?: { year?: number; format?: string; q?: 
 	return {
 		tournaments: filtered.map(toSummary),
 		years,
-		formats
+		formats,
+		hallOfFame: computeHallOfFame(all)
 	};
 }
 
 export function getTournamentBySlug(slug: string): Tournament | null {
 	const normalized = slug.trim().toLowerCase();
-	return loadAllTournaments().find((t) => t.slug === normalized) ?? null;
+	const found = loadAllTournaments().find((t) => t.slug === normalized) ?? null;
+	if (!found) return null;
+	const bannerUrl = resolveBannerUrl(found);
+	return bannerUrl && bannerUrl !== found.bannerUrl ? { ...found, bannerUrl } : found;
 }
 
 export function getPlayerTournamentHistory(

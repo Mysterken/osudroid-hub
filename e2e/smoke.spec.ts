@@ -376,7 +376,7 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
 	});
 
-	test('tournaments archive and tournament detail pages render mocked archive data', async ({
+	test('tournaments archive, hall of fame, interactive bracket, match modal, mappools, and qualifiers render', async ({
 		page
 	}) => {
 		await mockExternalMedia(page);
@@ -391,6 +391,14 @@ test.describe('osudroid-hub smoke suite', () => {
 			endDate: '2025-10-12',
 			format: '1v1',
 			status: 'completed',
+			tiebreakerSetId: 2314646,
+			bannerUrl: 'https://assets.ppy.sh/beatmaps/2314646/covers/cover@2x.jpg',
+			rules: {
+				format: 'Head-to-Head (1v1)',
+				scoring: 'Modified ScoreV2',
+				elimination: 'Double Elimination from RO16',
+				winCondition: 'BO15 Grand Finals'
+			},
 			links: {
 				sheet: 'https://docs.google.com/spreadsheets/d/example',
 				bracket: 'https://challonge.com/example'
@@ -400,29 +408,79 @@ test.describe('osudroid-hub smoke suite', () => {
 					placement: '1st',
 					placementRank: 1,
 					seed: 'Top Seed',
-					players: [{ uid: 406407, username: 'Asore', country: 'Russia', rank: 4 }]
+					country: 'Russia',
+					countryCode: 'RU',
+					players: [
+						{ uid: 406407, username: 'Asore', country: 'Russia', countryCode: 'RU', rank: 4 }
+					]
 				},
 				{
 					placement: '2nd',
 					placementRank: 2,
 					seed: 'Top Seed',
-					players: [{ uid: 177086, username: 'MG_hypervisk', country: 'Brazil', rank: 7 }]
+					country: 'Brazil',
+					countryCode: 'BR',
+					players: [
+						{ uid: 177086, username: 'MG_hypervisk', country: 'Brazil', countryCode: 'BR', rank: 7 }
+					]
+				}
+			],
+			staff: [
+				{
+					role: 'Referee',
+					grantsBadge: true,
+					players: [{ uid: 43, username: 'SiXiG', countryCode: 'ID' }]
+				}
+			],
+			matches: [
+				{
+					id: 'GF-1',
+					round: 'Grand Finals',
+					bracket: 'grand_finals',
+					roomId: '150',
+					date: '12/10/2025 14:00',
+					teamA: 'Asore',
+					teamB: 'MG_hypervisk',
+					uidA: 406407,
+					uidB: 177086,
+					countryA: 'RU',
+					countryB: 'BR',
+					scoreA: 8,
+					scoreB: 5,
+					referee: 'SiXiG',
+					streamer: 'NeroYuki',
+					commentator: 'Dynoblade',
+					vodUrl: 'https://youtube.com/watch?v=dQw4w9WgXcQ'
 				}
 			],
 			mappools: [
 				{
 					round: 'Grand Finals',
+					packUrl: 'https://www.mediafire.com/file/pack.zip/file',
 					maps: [
 						{
 							slot: 'NM1',
 							title: 'Camellia - Kizuitara Shunkashuutou [Seasons]',
+							description: 'Jump',
 							beatmapsetId: 100,
 							beatmapId: 200,
 							sr: 9.47,
 							droidSr: 6.96,
-							mapper: 'Leaf'
+							mapper: 'Leaf',
+							coverUrl: 'https://assets.ppy.sh/beatmaps/100/covers/cover.jpg'
 						}
 					]
+				}
+			],
+			qualifiers: [
+				{
+					rank: 1,
+					group: 'RO32',
+					uid: 406407,
+					username: 'Asore',
+					countryCode: 'RU',
+					totalScore: 10134022,
+					mapScores: { NM1: { rank: 1, score: 1000000 } }
 				}
 			]
 		};
@@ -443,10 +501,28 @@ test.describe('osudroid-hub smoke suite', () => {
 							endDate: mockTournament.endDate,
 							format: mockTournament.format,
 							status: mockTournament.status,
+							bannerUrl: mockTournament.bannerUrl,
 							links: mockTournament.links,
 							participantCount: 2,
 							mappoolCount: 1,
+							matchCount: 1,
+							staffCount: 1,
+							hasQualifiers: true,
+							hasBracket: true,
 							podium: mockTournament.standings
+						}
+					],
+					hallOfFame: [
+						{
+							uid: 406407,
+							username: 'Asore',
+							countryCode: 'RU',
+							titles: 2,
+							podiums: 3,
+							appearances: 5,
+							bestPlacement: '1st',
+							bestPlacementRank: 1,
+							tournaments: [{ slug: 'oddt-17', shortName: 'ODDT 17', year: 2025, placement: '1st' }]
 						}
 					],
 					years: [2025],
@@ -467,6 +543,7 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
 		).toBeVisible();
+		await expect(page.getByText('All-Time Hall of Fame')).toBeVisible();
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 
 		await page.getByRole('link', { name: 'View Details' }).click();
@@ -474,8 +551,22 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await expect(page.locator('table tbody')).toContainText('Asore');
 
+		await page.getByRole('button', { name: /Format, Scoring & Rules/ }).click();
+		await expect(page.getByText('Modified ScoreV2')).toBeVisible();
+
+		await page.getByRole('button', { name: /Bracket & Matches \(1\)/ }).click();
+		await page.locator('button', { hasText: 'GF-1' }).first().click();
+		await expect(page.getByRole('link', { name: /Watch Stream VOD/ })).toBeVisible();
+		await page.getByRole('button', { name: 'Close match details' }).click();
+
 		await page.getByRole('button', { name: /Mappools \(1\)/ }).click();
-		await expect(page.getByText('Grand Finals')).toBeVisible();
+		await expect(page.getByRole('link', { name: /Download Mappool Pack/ })).toBeVisible();
 		await expect(page.getByText('Camellia - Kizuitara Shunkashuutou [Seasons]')).toBeVisible();
+
+		await page.getByRole('button', { name: /Qualifiers \(1\)/ }).click();
+		await expect(page.locator('table tbody')).toContainText('10,134,022');
+
+		await page.getByRole('button', { name: /Staff \(1\)/ }).click();
+		await expect(page.getByRole('link', { name: 'SiXiG' })).toBeVisible();
 	});
 });

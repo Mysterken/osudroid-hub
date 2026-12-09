@@ -58,6 +58,16 @@ function loadCustomBadges(): CustomBadgeDefinition[] {
 	return cachedCustomBadges;
 }
 
+function formatStaffShortLabel(role: string, shortName: string): string {
+	const lower = role.toLowerCase();
+	if (lower.includes('host')) return `HOST • ${shortName}`;
+	if (lower.includes('ref')) return `REF • ${shortName}`;
+	if (lower.includes('stream')) return `STREAM • ${shortName}`;
+	if (lower.includes('comm')) return `COMM • ${shortName}`;
+	if (lower.includes('pool')) return `POOL • ${shortName}`;
+	return `STAFF • ${shortName}`;
+}
+
 export { buildRoleBadges };
 
 export function getPlayerBadges(
@@ -135,11 +145,12 @@ export function getPlayerBadges(
 				});
 			}
 		} else if (entry.kind === 'staff' && entry.grantsBadge) {
+			const role = entry.staffRole ?? 'Staff';
 			pushUnique({
-				id: `tournament-${entry.slug}-staff-${(entry.staffRole ?? 'staff').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-				title: `${entry.name} ${entry.staffRole ?? 'Staff'}`,
-				shortLabel: `STAFF • ${entry.shortName}`,
-				description: `Served as ${entry.staffRole ?? 'Staff'} for ${entry.name} (${entry.year}).`,
+				id: `tournament-${entry.slug}-staff-${role.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+				title: `${entry.name} ${role}`,
+				shortLabel: formatStaffShortLabel(role, entry.shortName),
+				description: `Served as ${role} for ${entry.name} (${entry.year}).`,
 				category: 'staff',
 				imageUrl: entry.badgeImageUrl,
 				accentColor: '#8b5cf6',

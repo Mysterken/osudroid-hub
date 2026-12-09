@@ -48,6 +48,21 @@ describe('badgeService', () => {
 						role: 'Host',
 						players: [{ uid: 42, username: 'Mysterken' }],
 						grantsBadge: true
+					},
+					{
+						role: 'Referee',
+						players: [{ uid: 43, username: 'SiXiG' }],
+						grantsBadge: true
+					},
+					{
+						role: 'Streamer',
+						players: [{ uid: 44, username: 'NeroYuki' }],
+						grantsBadge: true
+					},
+					{
+						role: 'Commentator',
+						players: [{ uid: 45, username: 'Dynoblade' }],
+						grantsBadge: true
 					}
 				]
 			})
@@ -75,7 +90,7 @@ describe('badgeService', () => {
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	});
 
-	it('auto-grants tournament champion, custom standing, and badged staff badges', () => {
+	it('auto-grants tournament champion, custom standing, and role-specific staff badges', () => {
 		const championBadges = getPlayerBadges(406407);
 		expect(championBadges).toHaveLength(1);
 		expect(championBadges[0]).toMatchObject({
@@ -90,6 +105,10 @@ describe('badgeService', () => {
 			title: 'Dark Horse Quarterfinalist',
 			shortLabel: 'DH • ODDT 17'
 		});
+
+		expect(getPlayerBadges(43)[0].shortLabel).toBe('REF • ODDT 17');
+		expect(getPlayerBadges(44)[0].shortLabel).toBe('STREAM • ODDT 17');
+		expect(getPlayerBadges(45)[0].shortLabel).toBe('COMM • ODDT 17');
 	});
 
 	it('combines staff, role flags, and curated custom badges', () => {
@@ -104,5 +123,6 @@ describe('badgeService', () => {
 			'role-supporter',
 			'hub-founder'
 		]);
+		expect(badges[0].shortLabel).toBe('HOST • ODDT 17');
 	});
 });

@@ -13,10 +13,19 @@ export const TournamentLinksSchema = v.object({
 	wiki: v.optional(v.string())
 });
 
+export const TournamentRulesSchema = v.object({
+	format: v.optional(v.string()),
+	scoring: v.optional(v.string()),
+	elimination: v.optional(v.string()),
+	winCondition: v.optional(v.string()),
+	notes: v.optional(v.string())
+});
+
 export const TournamentPlayerSchema = v.object({
 	uid: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	username: v.pipe(v.string(), v.trim(), v.minLength(1)),
 	country: v.optional(v.pipe(v.string(), v.trim())),
+	countryCode: v.optional(v.pipe(v.string(), v.trim())),
 	rank: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1)))
 });
 
@@ -34,6 +43,7 @@ export const TournamentStandingSchema = v.object({
 	seed: v.optional(v.string()),
 	teamName: v.optional(v.string()),
 	country: v.optional(v.string()),
+	countryCode: v.optional(v.string()),
 	players: v.pipe(v.array(TournamentPlayerSchema), v.minLength(1)),
 	badgeGrant: v.optional(TournamentBadgeGrantSchema)
 });
@@ -53,24 +63,76 @@ export const TournamentMappoolMapSchema = v.object({
 	hash: v.optional(v.string()),
 	sr: v.optional(v.pipe(v.number(), v.minValue(0))),
 	droidSr: v.optional(v.pipe(v.number(), v.minValue(0))),
+	ar: v.optional(v.number()),
+	od: v.optional(v.number()),
+	cs: v.optional(v.number()),
+	hp: v.optional(v.number()),
+	bpm: v.optional(v.number()),
+	length: v.optional(v.string()),
 	mapper: v.optional(v.string()),
 	nominator: v.optional(v.string()),
+	coverUrl: v.optional(v.string()),
 	url: v.optional(v.string())
 });
 
 export const TournamentMappoolRoundSchema = v.object({
 	round: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	packUrl: v.optional(v.string()),
 	maps: v.array(TournamentMappoolMapSchema)
 });
 
+export const TournamentMatchMapScoreSchema = v.object({
+	slot: v.optional(v.string()),
+	scoreA: v.optional(v.number()),
+	scoreB: v.optional(v.number()),
+	winner: v.optional(v.picklist(['A', 'B']))
+});
+
 export const TournamentMatchSchema = v.object({
+	id: v.optional(v.string()),
 	round: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	bracket: v.optional(v.picklist(['upper', 'lower', 'grand_finals', 'group', 'qualifiers'])),
+	roomId: v.optional(v.string()),
+	date: v.optional(v.string()),
+	timestamp: v.optional(v.number()),
 	teamA: v.pipe(v.string(), v.trim(), v.minLength(1)),
 	teamB: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	uidA: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	uidB: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	countryA: v.optional(v.string()),
+	countryB: v.optional(v.string()),
 	scoreA: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	scoreB: v.pipe(v.number(), v.integer(), v.minValue(0)),
-	date: v.optional(v.string()),
-	mpLink: v.optional(v.string())
+	referee: v.optional(v.string()),
+	streamer: v.optional(v.string()),
+	commentator: v.optional(v.string()),
+	vodUrl: v.optional(v.string()),
+	mpLink: v.optional(v.string()),
+	bansA: v.optional(v.array(v.string())),
+	bansB: v.optional(v.array(v.string())),
+	picksA: v.optional(v.array(v.string())),
+	picksB: v.optional(v.array(v.string())),
+	maps: v.optional(v.array(TournamentMatchMapScoreSchema)),
+	note: v.optional(v.string())
+});
+
+export const TournamentQualifierEntrySchema = v.object({
+	rank: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	group: v.optional(v.string()),
+	uid: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	username: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	countryCode: v.optional(v.string()),
+	totalScore: v.optional(v.number()),
+	zSum: v.optional(v.number()),
+	mapScores: v.optional(
+		v.record(
+			v.string(),
+			v.object({
+				rank: v.optional(v.number()),
+				score: v.optional(v.number())
+			})
+		)
+	)
 });
 
 export const TournamentSchema = v.object({
@@ -86,12 +148,15 @@ export const TournamentSchema = v.object({
 	description: v.optional(v.string()),
 	bannerUrl: v.optional(v.string()),
 	badgeImageUrl: v.optional(v.string()),
+	tiebreakerSetId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	accentColor: v.optional(v.string()),
+	rules: v.optional(TournamentRulesSchema),
 	links: v.optional(TournamentLinksSchema, {}),
 	standings: v.array(TournamentStandingSchema),
 	staff: v.optional(v.array(TournamentStaffGroupSchema), []),
 	mappools: v.optional(v.array(TournamentMappoolRoundSchema), []),
-	matches: v.optional(v.array(TournamentMatchSchema), [])
+	matches: v.optional(v.array(TournamentMatchSchema), []),
+	qualifiers: v.optional(v.array(TournamentQualifierEntrySchema), [])
 });
 
 export type TournamentFormat = v.InferOutput<typeof TournamentFormatSchema>;
@@ -99,6 +164,8 @@ export type TournamentStatus = v.InferOutput<typeof TournamentStatusSchema>;
 type TournamentLinks = v.InferOutput<typeof TournamentLinksSchema>;
 type TournamentBadgeGrant = v.InferOutput<typeof TournamentBadgeGrantSchema>;
 export type TournamentStanding = v.InferOutput<typeof TournamentStandingSchema>;
+export type TournamentMappoolRound = v.InferOutput<typeof TournamentMappoolRoundSchema>;
+export type TournamentMatch = v.InferOutput<typeof TournamentMatchSchema>;
 export type Tournament = v.InferOutput<typeof TournamentSchema>;
 
 export interface TournamentSummary {
@@ -113,11 +180,33 @@ export interface TournamentSummary {
 	status: TournamentStatus;
 	description?: string;
 	bannerUrl?: string;
+	tiebreakerSetId?: number;
 	accentColor?: string;
 	links: TournamentLinks;
 	participantCount: number;
 	mappoolCount: number;
+	matchCount: number;
+	staffCount: number;
+	hasQualifiers: boolean;
+	hasBracket: boolean;
 	podium: TournamentStanding[];
+}
+
+export interface HallOfFameEntry {
+	uid?: number;
+	username: string;
+	countryCode?: string;
+	titles: number;
+	podiums: number;
+	appearances: number;
+	bestPlacement: string;
+	bestPlacementRank: number;
+	tournaments: Array<{
+		slug: string;
+		shortName: string;
+		year: number;
+		placement: string;
+	}>;
 }
 
 export interface PlayerTournamentEntry {

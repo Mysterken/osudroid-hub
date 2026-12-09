@@ -27,4 +27,5 @@ extend-ignore-re = [
     '0x[0-9a-fA-F_]+',
     '1[A-Za-z0-9_-]{35,}',
     '2\(ND\)|st\|nd\|rd\|th|2ND\b',
+    'viet nam',
 ]

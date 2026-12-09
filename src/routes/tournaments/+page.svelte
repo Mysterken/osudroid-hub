@@ -3,22 +3,22 @@
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import Footer from '#lib/components/layouts/Footer.svelte';
-	import type { TournamentSummary } from '#lib/models/tournament.ts';
+	import TournamentBanner from '#lib/components/tournaments/TournamentBanner.svelte';
+	import HallOfFame from '#lib/components/tournaments/HallOfFame.svelte';
+	import type { HallOfFameEntry, TournamentSummary } from '#lib/models/tournament.ts';
 	import { resolve } from '$app/paths';
 	import {
-		CalendarIcon,
 		ExternalLinkIcon,
-		LayersIcon,
 		LoaderCircleIcon,
 		MedalIcon,
 		SearchIcon,
-		TrophyIcon,
-		UsersIcon
+		TrophyIcon
 	} from '@lucide/svelte';
 
 	let isLoading = $state(true);
 	let loadError = $state<string | null>(null);
 	let tournaments = $state<TournamentSummary[]>([]);
+	let hallOfFame = $state<HallOfFameEntry[]>([]);
 	let years = $state<number[]>([]);
 	let formats = $state<string[]>([]);
 
@@ -54,6 +54,7 @@
 					tournaments: TournamentSummary[];
 					years: number[];
 					formats: string[];
+					hallOfFame?: HallOfFameEntry[];
 				};
 			})
 			.then((data) => {
@@ -61,6 +62,7 @@
 				tournaments = data.tournaments ?? [];
 				years = data.years ?? [];
 				formats = data.formats ?? [];
+				hallOfFame = data.hallOfFame ?? [];
 			})
 			.catch((err) => {
 				if (cancelled) return;
@@ -88,7 +90,7 @@
 	<meta property="og:title" content="Tournaments - osu!droid" />
 	<meta
 		property="og:description"
-		content="Unified archive of osu!droid Discord Tournaments: standings, mappools, winners, and player histories."
+		content="Unified archive of osu!droid Discord Tournaments: standings, mappools, brackets, winners, and player histories."
 	/>
 </svelte:head>
 
@@ -105,10 +107,14 @@
 			<div>
 				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">Tournaments Archive</h1>
 				<p class="text-gray-400 mt-1">
-					Unified standings, mappools, and historical results from osu!droid tournaments
+					Unified standings, brackets, mappools, and historical results from osu!droid tournaments
 				</p>
 			</div>
 		</div>
+
+		{#if !isLoading && hallOfFame.length > 0}
+			<HallOfFame entries={hallOfFame} />
+		{/if}
 
 		<div
 			class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-4 tablet-sm:p-5 grid grid-cols-1 tablet-sm:grid-cols-3 gap-4"
@@ -195,55 +201,42 @@
 				</p>
 			</div>
 		{:else}
-			<div class="grid grid-cols-1 tablet-lg:grid-cols-2 gap-4">
+			<div class="grid grid-cols-1 tablet-lg:grid-cols-2 gap-5">
 				{#each filteredTournaments as tournament (tournament.slug)}
 					<div
-						class="bg-[#2A2A2A] border border-[#3C3C3C] hover:border-pink-500/50 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors"
+						class="bg-[#2A2A2A] border border-[#3C3C3C] hover:border-pink-500/50 rounded-2xl flex flex-col justify-between overflow-hidden transition-colors"
 					>
-						<div>
-							<div class="flex items-start justify-between gap-3">
-								<div class="min-w-0">
-									<div class="flex flex-wrap items-center gap-2 mb-2">
-										<span
-											class="px-2 py-0.5 rounded-md text-xs font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30"
-										>
-											{tournament.shortName}
-										</span>
-										<span
-											class="px-2 py-0.5 rounded-md text-xs font-semibold uppercase bg-[#1D1D1D] text-gray-300 border border-gray-700"
-										>
-											{tournament.format}
-										</span>
-										<span
-											class="px-2 py-0.5 rounded-md text-xs font-semibold capitalize bg-emerald-500/10 text-emerald-300 border border-emerald-500/30"
-										>
-											{tournament.status}
-										</span>
-									</div>
-									<a
-										href={resolve(`tournaments/${tournament.slug}`)}
-										class="text-xl font-bold text-white hover:text-pink-300 transition-colors block"
-									>
-										{tournament.name}
-									</a>
-									<p class="text-xs text-gray-400 flex items-center gap-1.5 mt-1">
-										<CalendarIcon size={12} />
-										<span>
-											{tournament.startDate}{tournament.endDate ? ` → ${tournament.endDate}` : ''}
-										</span>
-									</p>
-								</div>
-							</div>
+						<a href={resolve(`tournaments/${tournament.slug}`)} class="block">
+							<TournamentBanner
+								compact
+								shortName={tournament.shortName}
+								name={tournament.name}
+								format={tournament.format}
+								status={tournament.status}
+								startDate={tournament.startDate}
+								endDate={tournament.endDate}
+								bannerUrl={tournament.bannerUrl}
+								accentColor={tournament.accentColor}
+								participantCount={tournament.participantCount}
+								mappoolCount={tournament.mappoolCount}
+								matchCount={tournament.matchCount}
+							/>
+						</a>
 
+						<div class="p-5 flex-1 flex flex-col justify-between gap-4">
 							{#if tournament.podium.length > 0}
-								<div class="mt-4 pt-3 border-t border-[#383838] flex flex-col gap-1.5">
+								<div class="flex flex-col gap-1.5">
 									{#each tournament.podium as entry, idx (`${tournament.slug}-podium-${idx}`)}
+										{@const code = entry.countryCode ?? entry.players[0]?.countryCode}
 										<div class="flex items-center justify-between text-sm">
 											<span class="flex items-center gap-2 min-w-0">
 												<MedalIcon size={14} class="{podiumColor(idx)} shrink-0" />
 												<span class="font-bold {podiumColor(idx)} w-8 shrink-0">
 													{entry.placement}
 												</span>
+												{#if code}
+													<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
+												{/if}
 												<span class="text-white font-medium truncate">
 													{entry.teamName
 														? `${entry.teamName} (${entry.players.map((p) => p.username).join(', ')})`
@@ -253,39 +246,46 @@
 										</div>
 									{/each}
 								</div>
+							{:else}
+								<p class="text-xs text-gray-400">
+									{tournament.status === 'upcoming'
+										? `${tournament.participantCount} registered players so far.`
+										: 'Check full standings and tournament sheet for historical placements.'}
+								</p>
 							{/if}
-						</div>
 
-						<div class="flex items-center justify-between gap-3 pt-3 border-t border-[#383838]">
-							<div class="flex items-center gap-4 text-xs text-gray-400">
-								<span class="flex items-center gap-1">
-									<UsersIcon size={13} />
-									{tournament.participantCount} players
-								</span>
-								{#if tournament.mappoolCount > 0}
-									<span class="flex items-center gap-1">
-										<LayersIcon size={13} />
-										{tournament.mappoolCount} maps
-									</span>
-								{/if}
-							</div>
+							<div class="flex items-center justify-between gap-3 pt-3 border-t border-[#383838]">
+								<div class="flex flex-wrap items-center gap-2 text-[11px] text-gray-400">
+									{#if tournament.hasBracket}
+										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-sky-300">Bracket</span>
+									{/if}
+									{#if tournament.hasQualifiers}
+										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-purple-300">Qualifiers</span>
+									{/if}
+									{#if tournament.staffCount > 0}
+										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-gray-300">
+											{tournament.staffCount} staff
+										</span>
+									{/if}
+								</div>
 
-							<div class="flex items-center gap-2">
-								{#if tournament.links.sheet}
-									<ExternalLink
-										href={tournament.links.sheet}
-										class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1F1F1F] hover:bg-[#333333] text-gray-300 border border-[#3C3C3C] flex items-center gap-1 transition-colors"
+								<div class="flex items-center gap-2">
+									{#if tournament.links.sheet}
+										<ExternalLink
+											href={tournament.links.sheet}
+											class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1F1F1F] hover:bg-[#333333] text-gray-300 border border-[#3C3C3C] flex items-center gap-1 transition-colors"
+										>
+											Sheet
+											<ExternalLinkIcon size={11} />
+										</ExternalLink>
+									{/if}
+									<a
+										href={resolve(`tournaments/${tournament.slug}`)}
+										class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white transition-colors"
 									>
-										Sheet
-										<ExternalLinkIcon size={11} />
-									</ExternalLink>
-								{/if}
-								<a
-									href={resolve(`tournaments/${tournament.slug}`)}
-									class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white transition-colors"
-								>
-									View Details
-								</a>
+										View Details
+									</a>
+								</div>
 							</div>
 						</div>
 					</div>

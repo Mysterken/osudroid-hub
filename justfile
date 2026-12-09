@@ -103,6 +103,11 @@ import-tournaments:
     pnpm run import:tournaments
 
 [group('dev')]
+[doc('Import tournaments and backfill missing player UIDs/countries via osu!droid API')]
+import-tournaments-enrich:
+    pnpm run import:tournaments -- --enrich-players
+
+[group('dev')]
 [doc('Activate local git hooks from .githooks/')]
 install-hooks:
     git config --local core.hooksPath .githooks
