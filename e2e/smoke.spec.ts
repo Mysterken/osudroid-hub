@@ -610,4 +610,177 @@ test.describe('osudroid-hub smoke suite', () => {
 		await page.getByRole('button', { name: /Staff \(1\)/ }).click();
 		await expect(page.getByRole('link', { name: 'SiXiG' })).toBeVisible();
 	});
+
+	test('tournaments archive and detail views have no horizontal overflow on mobile (390x844)', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await mockExternalMedia(page);
+
+		const mobileTournament = {
+			slug: 'oddt-18',
+			name: 'osu!droid 18th Discord Tournament',
+			shortName: 'ODDT 18',
+			edition: 18,
+			year: 2026,
+			startDate: '2026-05-15',
+			endDate: '2026-06-28',
+			format: '2v2',
+			status: 'completed',
+			standings: [
+				{
+					placement: '1st',
+					placementRank: 1,
+					teamName: 'Pão de queijo is my waifu 2',
+					countryCode: 'BR',
+					players: [
+						{ uid: 1001, username: 'WilsonPaiDeSanto', countryCode: 'BR' },
+						{ uid: 1002, username: 'MG_Hypervisk', countryCode: 'BR' }
+					]
+				}
+			],
+			matches: [
+				{
+					id: 'GF-1',
+					round: 'Grand Finals',
+					bracket: 'grand_finals',
+					teamA: 'Pão de queijo is my waifu 2',
+					teamB: 'Never Give Up',
+					playersA: [
+						{ uid: 1001, username: 'WilsonPaiDeSanto' },
+						{ uid: 1002, username: 'MG_Hypervisk' }
+					],
+					playersB: [
+						{ uid: 1003, username: 'AugustoDroid' },
+						{ uid: 1004, username: 'akbar22' }
+					],
+					scoreA: 8,
+					scoreB: 7,
+					maps: [
+						{
+							slot: 'TB',
+							pickedBy: 'TB',
+							scoreA: 1500000,
+							scoreB: 1450000,
+							winner: 'A',
+							playerScoresA: [
+								{ username: 'WilsonPaiDeSanto', score: 780000 },
+								{ username: 'MG_Hypervisk', score: 720000 }
+							],
+							playerScoresB: [
+								{ username: 'AugustoDroid', score: 730000 },
+								{ username: 'akbar22', score: 720000 }
+							]
+						}
+					]
+				}
+			],
+			mappools: [
+				{
+					round: 'Grand Finals',
+					maps: [
+						{
+							slot: 'TB',
+							title: 'Example Long Tournament Tiebreaker Title [Extra]',
+							beatmapsetId: 100,
+							beatmapId: 200,
+							sr: 7.5
+						}
+					]
+				}
+			],
+			qualifiers: [
+				{
+					rank: 1,
+					username: 'WilsonPaiDeSanto',
+					countryCode: 'BR',
+					totalScore: 9500000,
+					mapScores: { NM1: { rank: 1, score: 950000 } }
+				}
+			],
+			teamQualifiers: [
+				{
+					rank: 1,
+					username: 'Pão de queijo is my waifu 2',
+					countryCode: 'BR',
+					totalScore: 18500000,
+					mapScores: { NM1: { rank: 1, score: 1850000 } }
+				}
+			]
+		};
+
+		await page.route('**/api/tournaments', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					tournaments: [
+						{
+							slug: mobileTournament.slug,
+							name: mobileTournament.name,
+							shortName: mobileTournament.shortName,
+							edition: mobileTournament.edition,
+							year: mobileTournament.year,
+							startDate: mobileTournament.startDate,
+							endDate: mobileTournament.endDate,
+							format: mobileTournament.format,
+							status: mobileTournament.status,
+							links: {},
+							participantCount: 1,
+							mappoolCount: 1,
+							matchCount: 1,
+							staffCount: 0,
+							hasQualifiers: true,
+							hasBracket: true,
+							podium: mobileTournament.standings
+						}
+					],
+					hallOfFame: [],
+					years: [2026],
+					formats: ['2v2']
+				})
+			})
+		);
+
+		await page.route('**/api/tournaments/oddt-18', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(mobileTournament)
+			})
+		);
+
+		const assertNoPageOverflow = async () => {
+			const hasOverflow = await page.evaluate(
+				() => document.documentElement.scrollWidth > document.documentElement.clientWidth
+			);
+			expect(hasOverflow).toBe(false);
+		};
+
+		await page.goto('/tournaments');
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
+		).toBeVisible();
+		await assertNoPageOverflow();
+
+		await page.getByRole('link', { name: 'View Details' }).click();
+		await expect(page).toHaveURL(/\/tournaments\/oddt-18$/);
+		await expect(page.getByText('1st Place Champion')).toBeVisible();
+		await assertNoPageOverflow();
+
+		await page.getByRole('button', { name: /Bracket & Matches \(1\)/ }).click();
+		await assertNoPageOverflow();
+		await page.locator('button', { hasText: 'GF-1' }).first().click();
+		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
+		await page.getByRole('button', { name: 'Players' }).click();
+		await expect(page.getByRole('dialog')).toContainText('AugustoDroid');
+		await page.getByRole('button', { name: 'Close match details' }).click();
+
+		await page.getByRole('button', { name: /Mappools \(1\)/ }).click();
+		await assertNoPageOverflow();
+
+		await page.getByRole('button', { name: /Qualifiers \(1\)/ }).click();
+		await expect(page.getByRole('button', { name: /Team \(1\)/ })).toBeVisible();
+		await assertNoPageOverflow();
+	});
 });

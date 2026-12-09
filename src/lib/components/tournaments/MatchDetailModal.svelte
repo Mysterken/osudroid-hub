@@ -101,7 +101,7 @@
 <dialog
 	bind:this={dialog}
 	onclick={handleBackdropClick}
-	class="backdrop:bg-black/75 backdrop:backdrop-blur-xs bg-transparent p-4 m-auto max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+	class="backdrop:bg-black/75 backdrop:backdrop-blur-xs bg-transparent p-2.5 phone-lg:p-4 m-auto max-w-2xl w-full max-h-[90vh] overflow-y-auto"
 >
 	{#if match}
 		<div
@@ -158,9 +158,9 @@
 				</button>
 			</header>
 
-			<div class="p-5 flex flex-col gap-5">
+			<div class="p-3.5 phone-lg:p-5 flex flex-col gap-4 phone-lg:gap-5">
 				<div
-					class="grid grid-cols-[1fr_auto_1fr] items-center gap-4 bg-[#1B1B20] border border-[#32323A] rounded-xl p-4"
+					class="grid grid-cols-1 phone-lg:grid-cols-[1fr_auto_1fr] items-center gap-3 phone-lg:gap-4 bg-[#1B1B20] border border-[#32323A] rounded-xl p-3.5 phone-lg:p-4"
 				>
 					<div class="flex flex-col items-center text-center gap-2 min-w-0">
 						<TeamAvatar players={sideAPlayers} teamName={match.teamA} size="lg" highlight={aWon} />
@@ -205,7 +205,9 @@
 						{/if}
 					</div>
 
-					<div class="flex items-center gap-3 text-3xl font-black px-2">
+					<div
+						class="flex items-center justify-center gap-3 text-2xl phone-lg:text-3xl font-black px-2"
+					>
 						<span class={aWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreA}</span>
 						<span class="text-gray-600 text-xl">-</span>
 						<span class={bWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreB}</span>
@@ -362,11 +364,15 @@
 							<table class="w-full text-xs">
 								<thead class="text-[11px] text-gray-400 border-b border-[#2A2A32]">
 									<tr>
-										<th class="py-2 px-3 text-left font-medium">Map</th>
-										<th class="py-2 px-3 text-right font-medium truncate max-w-36">
+										<th class="py-2 px-2.5 phone-lg:px-3 text-left font-medium">Map</th>
+										<th
+											class="py-2 px-2.5 phone-lg:px-3 text-right font-medium truncate max-w-20 phone-lg:max-w-36"
+										>
 											{match.teamA}
 										</th>
-										<th class="py-2 px-3 text-right font-medium truncate max-w-36">
+										<th
+											class="py-2 px-2.5 phone-lg:px-3 text-right font-medium truncate max-w-20 phone-lg:max-w-36"
+										>
 											{match.teamB}
 										</th>
 									</tr>
@@ -378,7 +384,7 @@
 											(m.playerScoresA?.length ?? 0) > 0 || (m.playerScoresB?.length ?? 0) > 0}
 										{@const isExpanded = expandedMapIndices.has(idx)}
 										<tr>
-											<td class="py-2 px-3 align-top">
+											<td class="py-2 px-2.5 phone-lg:px-3 align-top">
 												<div class="flex flex-wrap items-center gap-1.5">
 													<span class="font-bold text-pink-300">
 														{m.slot ?? `Map ${idx + 1}`}
@@ -421,7 +427,9 @@
 													{/if}
 												</div>
 												{#if poolMap}
-													<div class="mt-0.5 text-[11px] text-gray-400 truncate max-w-[230px]">
+													<div
+														class="mt-0.5 text-[11px] text-gray-400 truncate max-w-[140px] phone-lg:max-w-[230px]"
+													>
 														{#if poolMap.url}
 															<ExternalLink
 																href={poolMap.url}
@@ -436,14 +444,16 @@
 												{/if}
 											</td>
 											<td
-												class="py-2 px-3 text-right tabular-nums align-top {m.winner === 'A'
+												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top {m.winner ===
+												'A'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"
 											>
 												{m.scoreA !== undefined ? m.scoreA.toLocaleString() : '—'}
 											</td>
 											<td
-												class="py-2 px-3 text-right tabular-nums align-top {m.winner === 'B'
+												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top {m.winner ===
+												'B'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"
 											>

@@ -545,7 +545,7 @@
 							<table class="w-full text-sm">
 								<thead class="bg-[#1A1A1A] text-gray-400 border-b border-gray-700">
 									<tr>
-										<th class="px-5 py-3 text-left font-semibold">
+										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold">
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('placement')}
@@ -563,7 +563,7 @@
 												{/if}
 											</button>
 										</th>
-										<th class="px-5 py-3 text-left font-semibold">
+										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold">
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('name')}
@@ -581,7 +581,7 @@
 												{/if}
 											</button>
 										</th>
-										<th class="px-5 py-3 text-left font-semibold">
+										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-left font-semibold">
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('country')}
@@ -599,7 +599,7 @@
 												{/if}
 											</button>
 										</th>
-										<th class="px-5 py-3 text-right font-semibold">
+										<th class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-right font-semibold">
 											<button
 												type="button"
 												onclick={() => toggleStandingsSort('seed')}
@@ -623,7 +623,7 @@
 									{#each filteredStandings as entry, i (`standing-${i}-${entry.placement}`)}
 										{@const code = entry.countryCode ?? entry.players[0]?.countryCode}
 										<tr class="border-b border-gray-800 hover:bg-[#333333] transition-colors">
-											<td class="px-5 py-3 whitespace-nowrap">
+											<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 whitespace-nowrap">
 												<span
 													class="px-2.5 py-0.5 rounded-md text-xs font-bold border {standingBadgeClass(
 														entry
@@ -632,7 +632,7 @@
 													{entry.placement}
 												</span>
 											</td>
-											<td class="px-5 py-3">
+											<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3">
 												<div class="flex items-center gap-3">
 													{#if entry.players.length > 1}
 														<TeamAvatar
@@ -667,7 +667,9 @@
 													</div>
 												</div>
 											</td>
-											<td class="px-5 py-3 text-gray-300 whitespace-nowrap">
+											<td
+												class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-gray-300 whitespace-nowrap"
+											>
 												{#if code}
 													<span class="inline-flex items-center gap-2">
 														<span class="fi fi-{code.toLowerCase()} rounded-xs"></span>
@@ -677,7 +679,9 @@
 													<span>{entry.country ?? entry.players[0]?.country ?? '—'}</span>
 												{/if}
 											</td>
-											<td class="px-5 py-3 text-right text-gray-400 whitespace-nowrap">
+											<td
+												class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-right text-gray-400 whitespace-nowrap"
+											>
 												{#if entry.seed}
 													<span>{entry.seed}</span>
 												{/if}
