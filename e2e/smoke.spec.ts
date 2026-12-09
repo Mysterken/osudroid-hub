@@ -1,0 +1,329 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Tiny 1x1 transparent PNG so avatar/banner <img> elements load deterministically offline
+const TINY_PNG = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+	'base64'
+);
+
+async function mockExternalMedia(page: Page): Promise<void> {
+	await page.route(
+		/^https:\/\/(new\.osudroid\.moe\/api2\/frontend\/(avatar|banner)|(?:assets|b)\.ppy\.sh)\//,
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'image/png',
+				body: TINY_PNG
+			})
+	);
+}
+
+test.describe('osudroid-hub smoke suite', () => {
+	test('health endpoint returns ok and home page renders hero and navigation', async ({
+		page,
+		request
+	}) => {
+		const healthRes = await request.get('/api/health');
+		expect(healthRes.status()).toBe(200);
+		const healthBody = await healthRes.json();
+		expect(healthBody).toEqual({ status: 'ok' });
+
+		await page.goto('/');
+
+		await expect(page).toHaveTitle('osu!droid Hub');
+		await expect(page.getByRole('heading', { level: 1, name: 'osu!droid Hub' })).toBeVisible();
+
+		const leaderboardLink = page.getByRole('link', { name: 'Global Leaderboard' });
+		await expect(leaderboardLink).toBeVisible();
+		await expect(leaderboardLink).toHaveAttribute('href', '/leaderboard');
+
+		await expect(page.getByRole('contentinfo')).toBeVisible();
+	});
+
+	test('global leaderboard renders mocked players and updates filters via URL', async ({
+		page
+	}) => {
+		await page.route('**/api/leaderboard?*', async (route) => {
+			const url = new URL(route.request().url());
+			const type = url.searchParams.get('type') ?? 'pp';
+			const country = url.searchParams.get('country') ?? 'all';
+
+			const players =
+				type === 'score' && country === 'FR'
+					? [
+							{
+								userId: 77,
+								username: 'FrenchScoreAce',
+								country: 'FR',
+								pp: 900,
+								score: 999_000_000,
+								accuracy: 0.9912,
+								playcount: 420
+							}
+						]
+					: [
+							{
+								userId: 11,
+								username: 'MockTopPlayer',
+								country: 'US',
+								pp: 2500.4,
+								score: 500_000_000,
+								accuracy: 0.985,
+								playcount: 310
+							}
+						];
+
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ players, totalPages: 3 })
+			});
+		});
+
+		await page.goto('/leaderboard');
+
+		await expect(page.getByRole('heading', { level: 1, name: 'Leaderboard' })).toBeVisible();
+		await expect(page.locator('table tbody')).toContainText('MockTopPlayer');
+
+		await page.locator('#ranking-type').selectOption('score');
+		await page.locator('#country-filter').selectOption('FR');
+
+		await expect(page).toHaveURL(/type=score/);
+		await expect(page).toHaveURL(/country=FR/);
+		await expect(page.locator('table tbody')).toContainText('FrenchScoreAce');
+	});
+
+	test('player profile renders mocked user data and runs deterministic quick analytics scan', async ({
+		page
+	}) => {
+		await mockExternalMedia(page);
+
+		const samplePlay = {
+			Filename: 'Test Artist - Test Song (Mapper) [Insane].osu',
+			Mods: ['HD', 'DT'],
+			MapScore: 2_345_678,
+			MapCombo: 450,
+			MapRank: 'S',
+			MapMiss: 0,
+			MapAccuracy: 0.9876,
+			MapPP: 312.5,
+			PlayedDate: '2026-01-15T12:00:00.000Z',
+			Hash: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+			ScoreId: 501,
+			MapGeki: 100,
+			MapPerfect: 300,
+			MapKatu: 10,
+			MapGood: 5,
+			MapBad: 0,
+			SliderHeadHit: null,
+			SliderTickHit: null,
+			SliderRepeatHit: null,
+			SliderEndHit: null
+		};
+
+		await page.route('**/api/users/42', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					Source: 'merged',
+					UserId: 42,
+					Username: 'TestDroidPlayer',
+					Region: 'FR',
+					BannerHash: null,
+					OverallPP: 1234.5,
+					OverallScore: 987_654_321,
+					OverallAccuracy: 0.9876,
+					OverallPlaycount: 250,
+					GlobalRank: 15,
+					CountryRank: 2,
+					ScoreRank: 30,
+					PPRank: 15,
+					Registered: '2022-01-01T00:00:00.000Z',
+					LastLogin: '2026-01-15T12:00:00.000Z',
+					Top50Plays: [samplePlay],
+					Last50Scores: [samplePlay]
+				})
+			})
+		);
+
+		await page.route('**/api/beatmaps', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([])
+			})
+		);
+
+		await page.route('**/api/users/42/analytics', async (route) => {
+			if (route.request().method() === 'POST') {
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({ ok: true })
+				});
+				return;
+			}
+			await route.fulfill({
+				status: 404,
+				contentType: 'application/json',
+				body: JSON.stringify({ error: 'Not found' })
+			});
+		});
+
+		await page.route('https://new.osudroid.moe/api2/frontend/score-search*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([
+					{
+						id: 501,
+						uid: 42,
+						username: 'TestDroidPlayer',
+						filename: samplePlay.Filename,
+						score: 2_345_678,
+						combo: 450,
+						mark: 'S',
+						mode: 'osu',
+						mods: [{ acronym: 'HD' }, { acronym: 'DT' }],
+						accuracy: 0.9876,
+						perfect: 300,
+						geki: 100,
+						good: 5,
+						katu: 10,
+						bad: 0,
+						miss: 0,
+						sliderHeadHit: 0,
+						sliderTickHit: 0,
+						sliderRepeatHit: 0,
+						sliderEndHit: 0,
+						date: 1768478400,
+						hash: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+						pp: 312.5,
+						ppMultiplier: 1
+					}
+				])
+			})
+		);
+
+		await page.goto('/users/42');
+
+		await expect(page).toHaveTitle(/TestDroidPlayer - osu!droid Profile/);
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'TestDroidPlayer' }).first()
+		).toBeVisible();
+
+		const avatarImg = page.locator('img[alt="User Avatar"]:visible').first();
+		await expect(avatarImg).toHaveAttribute('src', /\/api2\/frontend\/avatar\/userid\/42/);
+
+		const quickScanButton = page.locator('button:visible', { hasText: 'Quick Scan' }).first();
+		await quickScanButton.click();
+
+		await expect(page.getByText('Quick scan complete').first()).toBeVisible();
+	});
+
+	test('beatmap leaderboard renders mocked beatmap metadata and switches sort order', async ({
+		page
+	}) => {
+		await mockExternalMedia(page);
+
+		const checksum = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+		await page.route('**/api/beatmapset/100', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					id: 100,
+					title: 'Test Song',
+					artist: 'Test Artist',
+					creator: 'Test Mapper',
+					status: 'ranked',
+					covers: {},
+					preview_url: '',
+					beatmaps: [
+						{
+							id: 200,
+							beatmapset_id: 100,
+							version: 'Insane',
+							mode: 'osu',
+							difficulty_rating: 5.5,
+							checksum,
+							max_combo: 500,
+							total_length: 120,
+							bpm: 180,
+							ar: 9,
+							cs: 4,
+							accuracy: 8,
+							drain: 6
+						}
+					]
+				})
+			})
+		);
+
+		await page.route(`**/api/leaderboard/beatmaps/${checksum}*`, async (route) => {
+			const url = new URL(route.request().url());
+			const order = url.searchParams.get('order') ?? 'score';
+
+			const scores = [
+				{
+					id: order === 'pp' ? 2 : 1,
+					uid: order === 'pp' ? 88 : 44,
+					username: order === 'pp' ? 'PpLeaderboardHero' : 'ScoreLeaderboardHero',
+					filename: 'Test Artist - Test Song (Test Mapper) [Insane].osu',
+					score: 1_500_000,
+					combo: 500,
+					mark: 'SS',
+					mode: 'osu',
+					mods: [{ acronym: 'HD' }],
+					accuracy: 1,
+					perfect: 400,
+					geki: 120,
+					good: 0,
+					katu: 0,
+					bad: 0,
+					miss: 0,
+					sliderHeadHit: 0,
+					sliderTickHit: 0,
+					sliderRepeatHit: 0,
+					sliderEndHit: 0,
+					date: 1768478400,
+					hash: checksum,
+					pp: 420,
+					ppMultiplier: 1
+				}
+			];
+
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(scores)
+			});
+		});
+
+		await page.goto('/leaderboard/beatmapsets/100/200');
+
+		await expect(page.getByText('Test Song').first()).toBeVisible();
+		await expect(page.locator('table tbody')).toContainText('ScoreLeaderboardHero');
+
+		await page.locator('#score-order').selectOption('pp');
+
+		await expect(page).toHaveURL(/order=pp/);
+		await expect(page.locator('table tbody')).toContainText('PpLeaderboardHero');
+	});
+
+	test('changelog page renders MDsveX markdown content', async ({ page }) => {
+		await page.goto('/changelog');
+
+		await expect(page.getByRole('heading', { level: 1, name: 'Changelog' }).first()).toBeVisible();
+		await expect(page.locator('article.changelog-prose')).toBeVisible();
+	});
+
+	test('user not found page renders helpful fallback', async ({ page }) => {
+		await page.goto('/users/not-found');
+
+		await expect(page.getByRole('heading', { level: 2, name: 'User Not Found' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
+	});
+});

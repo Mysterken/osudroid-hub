@@ -54,6 +54,11 @@ test:
     pnpm run test
 
 [group('check')]
+[doc('Run Playwright E2E smoke tests')]
+test-e2e:
+    pnpm run test:e2e
+
+[group('check')]
 [doc('Check dependencies for moderate+ security advisories')]
 audit:
     pnpm audit --audit-level=moderate

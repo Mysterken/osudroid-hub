@@ -17,6 +17,8 @@ project.inlang/cache/
 build/
 .svelte-kit/
 coverage/
+test-results/
+playwright-report/
 
 # Local Notes
 data-analysis.md

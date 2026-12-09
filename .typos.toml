@@ -14,6 +14,8 @@ extend-exclude = [
     ".agents/",
     ".codex/",
     "messages/",
+    "test-results/",
+    "playwright-report/",
     "data-analysis.md",
 ]
 

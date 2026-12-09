@@ -8,6 +8,10 @@ node_modules
 /.svelte-kit
 /build
 /coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
 data/hashToIdCache.json
 data/analytics.db*
 
