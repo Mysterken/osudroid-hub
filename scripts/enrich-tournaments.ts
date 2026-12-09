@@ -424,7 +424,7 @@ async function enrichPlayersPass(
 		if (profile?.uid || profile?.countryCode) {
 			const targetKey = existingRec?.key ?? normKey;
 			const merged: PlayerEntityOverride = {
-				...(existingEntry ?? {}),
+				...existingEntry,
 				uid: existingEntry?.uid ?? profile.uid,
 				username: existingEntry?.username ?? profile.username ?? candidate.username,
 				...((existingEntry?.countryCode ?? profile.countryCode)
@@ -1014,7 +1014,7 @@ async function enrichMatchesPass(
 
 		const editionPath = path.join(dataDir, 'overrides', `${t.slug}.json`);
 		const editionOverride = loadEditionOverrideFile(editionPath);
-		const matchPatches = { ...(editionOverride.matchPatches ?? {}) };
+		const matchPatches = { ...editionOverride.matchPatches };
 
 		let fetched = 0;
 		let populated = 0;
@@ -1050,7 +1050,7 @@ async function enrichMatchesPass(
 			if (maps.length === 0) continue;
 
 			matchPatches[key] = {
-				...(existingPatch ?? {}),
+				...existingPatch,
 				maps
 			};
 			populated++;
