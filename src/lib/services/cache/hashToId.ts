@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import logger from '$lib/utils/logger';
+import logger from '#lib/utils/logger.ts';
 
 const CACHE_PATH = path.resolve('data/hashToIdCache.json');
 const WRITE_DEBOUNCE_MS = 5000; // 5 seconds

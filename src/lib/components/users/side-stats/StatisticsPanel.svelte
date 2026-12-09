@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { tooltip } from '$lib/actions/tooltip';
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { ChartPieIcon } from '@lucide/svelte';
 
 	let {

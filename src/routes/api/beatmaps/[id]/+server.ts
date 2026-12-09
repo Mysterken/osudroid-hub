@@ -1,7 +1,7 @@
-import { json, type RequestHandler } from '@sveltejs/kit';
-import { getBeatmaps, lookupBeatmap, refreshTokenIfNeeded } from '$lib/services/osuApi';
-import { NotFoundError } from '$lib/services/errors/osuApiError';
-import logger from '$lib/utils/logger';
+import type { RequestHandler } from '@sveltejs/kit';
+import { getBeatmaps, lookupBeatmap, refreshTokenIfNeeded } from '#lib/services/osuApi.ts';
+import { NotFoundError } from '#lib/services/errors/osuApiError.ts';
+import logger from '#lib/utils/logger.ts';
 
 const MD5_REGEX = /^[a-fA-F0-9]{32}$/i;
 
@@ -24,14 +24,14 @@ export const GET: RequestHandler = async ({ params }) => {
 	const raw = String(params.id ?? '').trim();
 
 	if (!raw) {
-		return json({ error: 'Missing beatmap identifier' }, { status: 400 });
+		return Response.json({ error: 'Missing beatmap identifier' }, { status: 400 });
 	}
 
 	const isHash = MD5_REGEX.test(raw);
 	const isNumericId = /^\d+$/.test(raw);
 
 	if (!isHash && !isNumericId) {
-		return json(
+		return Response.json(
 			{ error: 'Invalid beatmap identifier. Must be a numeric beatmap ID or 32-char MD5 hash.' },
 			{ status: 400 }
 		);
@@ -47,14 +47,14 @@ export const GET: RequestHandler = async ({ params }) => {
 
 			try {
 				const beatmap = await lookupBeatmap(undefined, hash);
-				return json(beatmap || createFallbackBeatmap(hash));
+				return Response.json(beatmap || createFallbackBeatmap(hash));
 			} catch (error) {
 				if (error instanceof NotFoundError) {
-					return json(createFallbackBeatmap(hash));
+					return Response.json(createFallbackBeatmap(hash));
 				}
 
 				logger.error({ error }, '❌ Failed to fetch beatmap');
-				return json({ error: 'Failed to fetch beatmap' }, { status: 500 });
+				return Response.json({ error: 'Failed to fetch beatmap' }, { status: 500 });
 			}
 		}
 
@@ -65,16 +65,16 @@ export const GET: RequestHandler = async ({ params }) => {
 		const beatmaps = await getBeatmaps([id]);
 
 		if (!beatmaps || beatmaps.length === 0) {
-			return json({ error: 'Beatmap not found' }, { status: 404 });
+			return Response.json({ error: 'Beatmap not found' }, { status: 404 });
 		}
 
-		return json(beatmaps[0]);
+		return Response.json(beatmaps[0]);
 	} catch (error) {
 		if (error instanceof NotFoundError) {
-			return json({ error: 'Beatmap not found' }, { status: 404 });
+			return Response.json({ error: 'Beatmap not found' }, { status: 404 });
 		}
 
 		logger.error({ error }, '❌ Failed to fetch beatmap');
-		return json({ error: 'Failed to fetch beatmap' }, { status: 500 });
+		return Response.json({ error: 'Failed to fetch beatmap' }, { status: 500 });
 	}
 };

@@ -1,9 +1,8 @@
 import type { RequestHandler } from './$types';
-import { json } from '@sveltejs/kit';
-import { fetchBeatmapScoresFromApi } from '$lib/services/osudroidApi';
-import { NotFoundError, ApiError } from '$lib/services/errors/userErrors';
-import { wrapCache } from '$lib/services/cache';
-import logger from '$lib/utils/logger';
+import { fetchBeatmapScoresFromApi } from '#lib/services/osudroidApi.ts';
+import { NotFoundError, ApiError } from '#lib/services/errors/userErrors.ts';
+import { wrapCache } from '#lib/services/cache.ts';
+import logger from '#lib/utils/logger.ts';
 
 export const GET: RequestHandler = async ({ params, url }) => {
 	const rawHash = String(params.hash ?? '').trim();
@@ -13,7 +12,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	// Validate MD5-style hex
 	const md5hex = /^[a-fA-F0-9]{32}$/;
 	if (!md5hex.test(rawHash)) {
-		return json(
+		return Response.json(
 			{ error: 'Invalid beatmap hash. Must be a 32-character hexadecimal MD5 string.' },
 			{ status: 400 }
 		);
@@ -30,16 +29,16 @@ export const GET: RequestHandler = async ({ params, url }) => {
 			return await fetchBeatmapScoresFromApi(hash, order, page);
 		});
 
-		return json(scores);
+		return Response.json(scores);
 	} catch (error) {
 		if (error instanceof NotFoundError) {
-			return json([], { status: 200 });
+			return Response.json([], { status: 200 });
 		}
 		if (error instanceof ApiError) {
 			logger.error({ error }, '❌ osu!droid API error fetching beatmap scores');
-			return json({ error: 'Failed to fetch beatmap scores' }, { status: 502 });
+			return Response.json({ error: 'Failed to fetch beatmap scores' }, { status: 502 });
 		}
 		logger.error({ error }, '❌ Unexpected error fetching beatmap scores');
-		return json({ error: 'Internal server error' }, { status: 500 });
+		return Response.json({ error: 'Internal server error' }, { status: 500 });
 	}
 };

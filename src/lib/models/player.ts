@@ -7,7 +7,7 @@ import {
 	type Play,
 	type ScraperPlay,
 	type ScraperPlayData
-} from '$lib/models/play';
+} from '#lib/models/play.ts';
 
 export interface BasePlayer {
 	UserId: number;

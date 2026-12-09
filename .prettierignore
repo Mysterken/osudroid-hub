@@ -10,6 +10,7 @@ yarn.lock
 
 # Generated & Build Outputs
 src/lib/paraglide/
+project.inlang/cache/
 build/
 .svelte-kit/
 

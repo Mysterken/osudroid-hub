@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Toast } from '@skeletonlabs/skeleton-svelte';
-	import { toaster } from '$lib/utils/toaster';
+	import { toaster } from '#lib/utils/toaster.ts';
 	let { children } = $props();
 	import '../app.css';
 </script>

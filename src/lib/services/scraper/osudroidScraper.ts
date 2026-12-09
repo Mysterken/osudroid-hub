@@ -1,8 +1,8 @@
-import { httpGetText } from '$lib/utils/httpClient';
+import { httpGetText } from '#lib/utils/httpClient.ts';
 import * as cheerio from 'cheerio';
-import { parsePlayerFromScraper } from '$lib/models/player';
-import { NotFoundError, ScraperError } from '$lib/services/errors/userErrors';
-import logger from '$lib/utils/logger';
+import { parsePlayerFromScraper } from '#lib/models/player.ts';
+import { NotFoundError, ScraperError } from '#lib/services/errors/userErrors.ts';
+import logger from '#lib/utils/logger.ts';
 
 const OSUDROID_PROFILE_URL = 'https://osudroid.moe/profile.php';
 

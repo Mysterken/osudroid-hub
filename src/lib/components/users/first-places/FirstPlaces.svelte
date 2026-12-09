@@ -1,14 +1,14 @@
 <script lang="ts">
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { SearchIcon, SquareIcon, LoaderCircleIcon, CrownIcon } from '@lucide/svelte';
 	import { Switch } from '@skeletonlabs/skeleton-svelte';
-	import LetterRank from '$lib/components/ui/LetterRank.svelte';
-	import { tooltip } from '$lib/actions/tooltip';
-	import type { PlayerAnalyticsScanner } from '$lib/stores/analyticsScanner.svelte';
-	import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
+	import LetterRank from '#lib/components/ui/LetterRank.svelte';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import type { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte';
+	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import { SvelteMap } from 'svelte/reactivity';
-	import type { ApiPlay } from '$lib/models/play';
-	import { playUtils } from '$lib/utils/playUtils';
+	import type { ApiPlay } from '#lib/models/play.ts';
+	import { playUtils } from '#lib/utils/playUtils.ts';
 
 	let {
 		scanner,
@@ -139,9 +139,9 @@
 				<LoaderCircleIcon size={18} class="text-pink-500 animate-spin" />
 				<span class="text-sm text-gray-300 font-medium">
 					{#if scanner.hashesTotal > 0}
-						Verifying map leaderboards: <span class="text-white font-bold"
-							>{scanner.hashesChecked}</span
-						>
+						Verifying map leaderboards: <span class="text-white font-bold">
+							{scanner.hashesChecked}
+						</span>
 						/ {scanner.hashesTotal}
 					{:else}
 						Fetching profile history...
@@ -166,9 +166,9 @@
 				>
 					No #1 scores match your current filters.
 					{#if !showUnranked}
-						<br /><span class="text-xs text-gray-600 mt-1 block"
-							>Try toggling "Include Unranked" to see Loved/Graveyard scores.</span
-						>
+						<br /><span class="text-xs text-gray-600 mt-1 block">
+							Try toggling "Include Unranked" to see Loved/Graveyard scores.
+						</span>
 					{/if}
 				</div>
 			{:else}
@@ -193,9 +193,9 @@
 										class="text-scroll-content text-sm phone-sm:text-base font-bold text-white group-hover:text-pink-400 transition-colors"
 									>
 										{meta.songTitle}
-										<span class="text-yellow-400 text-xs font-semibold ml-1"
-											>[{meta.difficulty}]</span
-										>
+										<span class="text-yellow-400 text-xs font-semibold ml-1">
+											[{meta.difficulty}]
+										</span>
 									</p>
 								</div>
 								<div class="text-scroll-container mt-0.5">

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-	import type { Play } from '$lib/models/play';
+	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
+	import type { Play } from '#lib/models/play.ts';
 	import {
 		ExternalLinkIcon,
 		PlayIcon,
@@ -10,7 +10,7 @@
 		MapIcon
 	} from '@lucide/svelte';
 	import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
-	import { convertTitleToBeatmapMetadata, playUtils } from '$lib/utils/playUtils';
+	import { convertTitleToBeatmapMetadata, playUtils } from '#lib/utils/playUtils.ts';
 
 	let {
 		dialog = $bindable(),
@@ -139,13 +139,14 @@
 		{#if beatmap && beatmap.id !== 0}
 			<div class="flex gap-4 mt-2 text-xs">
 				<p>
-					Stars: <span class="text-white font-semibold">{beatmap.difficulty_rating.toFixed(2)}</span
-					>
+					Stars: <span class="text-white font-semibold">
+						{beatmap.difficulty_rating.toFixed(2)}
+					</span>
 				</p>
 				<p>
-					Length: <span class="text-white font-semibold"
-						>{playUtils.formatLength(beatmap.total_length)}</span
-					>
+					Length: <span class="text-white font-semibold">
+						{playUtils.formatLength(beatmap.total_length)}
+					</span>
 				</p>
 			</div>
 		{:else}

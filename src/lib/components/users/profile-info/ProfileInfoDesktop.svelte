@@ -1,7 +1,7 @@
 <script lang="ts">
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
-	import { getCountryName } from '$lib/utils/countries';
-	import { getPlayerAvatarUrl } from '$lib/utils/user';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
+	import { getCountryName } from '#lib/utils/countries.ts';
+	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 
 	let {
 		id,

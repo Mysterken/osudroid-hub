@@ -1,11 +1,11 @@
 <script lang="ts">
-	import blackCubePattern from '$lib/assets/backgrounds/black_cube_pattern.webp';
-	import { tooltip } from '$lib/actions/tooltip';
-	import { playUtils } from '$lib/utils/playUtils';
-	import ModIcon from '$lib/components/ui/ModIcon.svelte';
-	import LetterRank from '$lib/components/ui/LetterRank.svelte';
-	import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-	import type { Play } from '$lib/models/play';
+	import blackCubePattern from '#lib/assets/backgrounds/black_cube_pattern.webp';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import { playUtils } from '#lib/utils/playUtils.ts';
+	import ModIcon from '#lib/components/ui/ModIcon.svelte';
+	import LetterRank from '#lib/components/ui/LetterRank.svelte';
+	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
+	import type { Play } from '#lib/models/play.ts';
 
 	let {
 		index,

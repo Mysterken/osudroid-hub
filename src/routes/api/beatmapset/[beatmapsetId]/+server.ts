@@ -1,7 +1,7 @@
-import { json, type RequestHandler } from '@sveltejs/kit';
-import { getBeatmapset } from '$lib/services/osuApi';
-import { NotFoundError } from '$lib/services/errors/osuApiError';
-import logger from '$lib/utils/logger';
+import type { RequestHandler } from '@sveltejs/kit';
+import { getBeatmapset } from '#lib/services/osuApi.ts';
+import { NotFoundError } from '#lib/services/errors/osuApiError.ts';
+import logger from '#lib/utils/logger.ts';
 
 const createFallbackBeatmapset = () => ({
 	id: 0,
@@ -18,13 +18,13 @@ export const GET: RequestHandler = async ({ params }) => {
 	const beatmapsetId = parseInt(rawId, 10);
 
 	if (isNaN(beatmapsetId)) {
-		return json({ error: 'Invalid beatmapset ID' }, { status: 400 });
+		return Response.json({ error: 'Invalid beatmapset ID' }, { status: 400 });
 	}
 
 	// Handle Fallback Mode (beatmapsetId = 0)
 	if (beatmapsetId === 0) {
 		logger.info('📦 Returning fallback mock beatmapset for ID 0');
-		return json(createFallbackBeatmapset());
+		return Response.json(createFallbackBeatmapset());
 	}
 
 	try {
@@ -32,16 +32,16 @@ export const GET: RequestHandler = async ({ params }) => {
 		const beatmapset = await getBeatmapset(beatmapsetId);
 
 		if (!beatmapset) {
-			return json({ error: 'Beatmapset not found' }, { status: 404 });
+			return Response.json({ error: 'Beatmapset not found' }, { status: 404 });
 		}
 
-		return json(beatmapset);
+		return Response.json(beatmapset);
 	} catch (error) {
 		if (error instanceof NotFoundError) {
-			return json({ error: 'Beatmapset not found' }, { status: 404 });
+			return Response.json({ error: 'Beatmapset not found' }, { status: 404 });
 		}
 
 		logger.error({ error }, '❌ Failed to fetch beatmapset');
-		return json({ error: 'Failed to fetch beatmapset' }, { status: 500 });
+		return Response.json({ error: 'Failed to fetch beatmapset' }, { status: 500 });
 	}
 };

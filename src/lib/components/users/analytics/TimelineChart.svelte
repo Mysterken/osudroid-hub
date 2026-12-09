@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
-	import type { AnalyticsStats } from '$lib/stores/analyticsScanner.svelte';
+	import type { AnalyticsStats } from '#lib/stores/analyticsScanner.svelte';
 
 	// 🌟 FIX 1: Import ApexOptions AND the default ApexCharts class specifically as types!
 	import type { ApexOptions } from 'apexcharts';

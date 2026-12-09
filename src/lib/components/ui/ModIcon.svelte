@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { tooltip } from '$lib/actions/tooltip';
-	import { playUtils } from '$lib/utils/playUtils';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import { playUtils } from '#lib/utils/playUtils.ts';
 
 	let {
 		mod,
@@ -10,7 +10,7 @@
 
 	let normalizedMod = $derived(typeof mod === 'object' ? mod.acronym : String(mod));
 
-	const modIcons = import.meta.glob('$lib/assets/modicons/*.webp', {
+	const modIcons = import.meta.glob('#lib/assets/modicons/*.webp', {
 		eager: true,
 		import: 'default'
 	});

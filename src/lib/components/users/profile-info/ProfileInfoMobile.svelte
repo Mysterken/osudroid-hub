@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { tooltip } from '$lib/actions/tooltip';
-	import ContentCard from '$lib/components/layouts/ContentCard.svelte';
-	import { timeAgo } from '$lib/utils/time';
-	import { getCountryName } from '$lib/utils/countries';
-	import { getPlayerAvatarUrl } from '$lib/utils/user';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
+	import { timeAgo } from '#lib/utils/time.ts';
+	import { getCountryName } from '#lib/utils/countries.ts';
+	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 
 	let {
 		id,

@@ -1,9 +1,9 @@
-import { OSU_CLIENT_ID, OSU_CLIENT_SECRET } from '$env/static/private';
-import { ApiError, MissingError, NotFoundError } from '$lib/services/errors/osuApiError';
-import { httpGetJson, httpPostForm, isHttpError } from '$lib/utils/httpClient';
-import type { BeatmapExtended } from '$lib/models/osuApi/beatmap';
-import logger from '$lib/utils/logger';
-import { wrapCache } from '$lib/services/cache';
+import { OSU_CLIENT_ID, OSU_CLIENT_SECRET } from '$app/env/private';
+import { ApiError, MissingError, NotFoundError } from '#lib/services/errors/osuApiError.ts';
+import { httpGetJson, httpPostForm, isHttpError } from '#lib/utils/httpClient.ts';
+import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
+import logger from '#lib/utils/logger.ts';
+import { wrapCache } from '#lib/services/cache.ts';
 
 const API_BASE_URL = 'https://osu.ppy.sh/api/v2';
 const TOKEN_URL = 'https://osu.ppy.sh/oauth/token';
@@ -121,7 +121,9 @@ export async function getBeatmaps(ids: number[]): Promise<BeatmapExtended[]> {
 	const query = ids.map((id) => `ids[]=${id}`).join('&');
 
 	try {
-		const data = await callApi<{ beatmaps: BeatmapExtended[] }>(`${API_BASE_URL}/beatmaps?${query}`);
+		const data = await callApi<{ beatmaps: BeatmapExtended[] }>(
+			`${API_BASE_URL}/beatmaps?${query}`
+		);
 		return data.beatmaps;
 	} catch (error: unknown) {
 		if (isHttpError(error)) {

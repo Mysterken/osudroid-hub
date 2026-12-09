@@ -1,10 +1,10 @@
 <script module lang="ts">
 	import { untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-	import { convertTitleToBeatmapMetadata } from '$lib/utils/playUtils';
-	import type { BeatmapScore } from '$lib/models/beatmapScore';
-	import { playUtils } from '$lib/utils/playUtils';
-	import type { ApiPlay, Play } from '$lib/models/play';
+	import { convertTitleToBeatmapMetadata } from '#lib/utils/playUtils.ts';
+	import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
+	import { playUtils } from '#lib/utils/playUtils.ts';
+	import type { ApiPlay, Play } from '#lib/models/play.ts';
 
 	const API_BASE_URL = 'https://new.osudroid.moe/api2/frontend';
 	const DB_NAME = 'osudroid_hub_analytics';

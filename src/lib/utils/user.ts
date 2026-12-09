@@ -1,4 +1,4 @@
-import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '$lib/models/player';
+import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '#lib/models/player.ts';
 
 type User = ApiPlayer | ScraperPlayer | MergedPlayer;
 

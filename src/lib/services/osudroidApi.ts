@@ -1,9 +1,9 @@
-import { httpGetJson, isHttpError } from '$lib/utils/httpClient';
-import { parsePlayerFromApi } from '$lib/models/player';
-import { ApiError, NotFoundError } from '$lib/services/errors/userErrors';
-import logger from '$lib/utils/logger';
-import type { BeatmapScore } from '$lib/models/beatmapScore';
-import { wrapCache } from '$lib/services/cache';
+import { httpGetJson, isHttpError } from '#lib/utils/httpClient.ts';
+import { parsePlayerFromApi } from '#lib/models/player.ts';
+import { ApiError, NotFoundError } from '#lib/services/errors/userErrors.ts';
+import logger from '#lib/utils/logger.ts';
+import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
+import { wrapCache } from '#lib/services/cache.ts';
 
 const API_BASE_URL = 'https://new.osudroid.moe/api2/frontend';
 

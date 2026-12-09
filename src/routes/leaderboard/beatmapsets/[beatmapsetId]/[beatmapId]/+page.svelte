@@ -1,27 +1,27 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { tooltip } from '$lib/actions/tooltip';
-	import SearchBar from '$lib/components/ui/SearchBar.svelte';
-	import ContentLayout from '$lib/components/layouts/ContentLayout.svelte';
-	import Footer from '$lib/components/layouts/Footer.svelte';
-	import LetterRank from '$lib/components/ui/LetterRank.svelte';
-	import ModIcon from '$lib/components/ui/ModIcon.svelte';
-	import LeaderboardTable from '$lib/components/leaderboard/LeaderboardTable.svelte';
-	import LeaderboardFilters from '$lib/components/leaderboard/LeaderboardFilters.svelte';
-	import type { FilterDef } from '$lib/components/leaderboard/LeaderboardFilters.svelte';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import SearchBar from '#lib/components/ui/SearchBar.svelte';
+	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
+	import Footer from '#lib/components/layouts/Footer.svelte';
+	import LetterRank from '#lib/components/ui/LetterRank.svelte';
+	import ModIcon from '#lib/components/ui/ModIcon.svelte';
+	import LeaderboardTable from '#lib/components/leaderboard/LeaderboardTable.svelte';
+	import LeaderboardFilters from '#lib/components/leaderboard/LeaderboardFilters.svelte';
+	import type { FilterDef } from '#lib/components/leaderboard/LeaderboardFilters.svelte';
 	import { CircleAlertIcon } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import type { BeatmapExtended, Beatmapset } from '$lib/models/osuApi/beatmap';
-	import type { BeatmapScore } from '$lib/models/beatmapScore';
-	import { formatNumber, getRankColor, getRankIcon } from '$lib/utils/leaderboard';
-	import { playUtils, convertTitleToBeatmapMetadata } from '$lib/utils/playUtils';
+	import type { BeatmapExtended, Beatmapset } from '#lib/models/osuApi/beatmap.ts';
+	import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
+	import { formatNumber, getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
+	import { playUtils, convertTitleToBeatmapMetadata } from '#lib/utils/playUtils.ts';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
-	import { fetchWithLocalCache } from '$lib/utils/fetchWithLocalCache';
-	import { formatExactTime, formatRelativeTime } from '$lib/utils/time';
-	import BeatmapHeader from '$lib/components/leaderboard/BeatmapHeader.svelte';
-	import { getPlayerAvatarUrl } from '$lib/utils/user';
+	import { fetchWithLocalCache } from '#lib/utils/fetchWithLocalCache.ts';
+	import { formatExactTime, formatRelativeTime } from '#lib/utils/time.ts';
+	import BeatmapHeader from '#lib/components/leaderboard/BeatmapHeader.svelte';
+	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 
 	const CACHE_TTL_1H = 60 * 60 * 1000;
 	const SCORES_PER_PAGE = 100;
@@ -37,6 +37,7 @@
 
 	// Filter State
 	let currentPage = $state(parseInt(page.url.searchParams.get('page') ?? '0', 10));
+
 	let order = $state<'score' | 'pp'>(
 		(page.url.searchParams.get('order') as 'score' | 'pp') ?? 'score'
 	);
@@ -155,14 +156,11 @@
 				undefined,
 				{ ttlMs: CACHE_TTL_1H }
 			)) as Beatmapset;
-
 			beatmapsetError = null;
 
 			untrack(() => {
 				goto(
-					resolve(
-						`/leaderboard/beatmapsets/${fallbackBeatmap.beatmapset_id}/${fallbackBeatmap.id}`
-					),
+					resolve(`leaderboard/beatmapsets/${fallbackBeatmap.beatmapset_id}/${fallbackBeatmap.id}`),
 					{ replaceState: true }
 				);
 			});
@@ -206,6 +204,7 @@
 	function handleFetchError(err: unknown): void {
 		beatmap = null;
 		beatmapset = null;
+
 		beatmapsetError =
 			err instanceof Error && /404/.test(err.message)
 				? 'Beatmapset not found.'
@@ -275,12 +274,10 @@
 		if (order !== 'score') params.set('order', order);
 		if (currentPage !== 0) params.set('page', String(currentPage));
 		const qs = params.toString();
+		const baseUrl = resolve(`leaderboard/beatmapsets/${beatmapsetId}/${beatmapParam}`);
+		const targetUrl = qs ? `${baseUrl}?${qs}` : baseUrl;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		goto(qs ? `?${qs}` : resolve(`/leaderboard/beatmapsets/${beatmapsetId}/${beatmapParam}`), {
-			keepFocus: true,
-			noScroll: true,
-			replaceState: true
-		});
+		goto(targetUrl, { reset: false, replaceState: true });
 	}
 
 	function handleOrderChange(newOrder: 'score' | 'pp'): void {
@@ -300,8 +297,8 @@
 	function handleDifficultyChange(newBeatmapId: number): void {
 		if (newBeatmapId === numericBeatmapId) return;
 		headerRef?.stopPreview();
-		goto(resolve(`/leaderboard/beatmapsets/${beatmapsetId}/${newBeatmapId}`), {
-			invalidateAll: true
+		goto(resolve(`leaderboard/beatmapsets/${beatmapsetId}/${newBeatmapId}`), {
+			refreshAll: true
 		});
 	}
 
@@ -335,6 +332,7 @@
 					beatmap =
 						(beatmapset.beatmaps.find((b) => b.id === currentNumericMapId) as BeatmapExtended) ??
 						null;
+
 					if (beatmap) {
 						beatmapsetError = null;
 						fetchScores();
@@ -437,7 +435,7 @@
 
 					<td class="px-3 py-3">
 						<a
-							href={resolve(`/users/${score.uid}`)}
+							href={resolve(`users/${score.uid}`)}
 							class="flex items-center gap-2 hover:opacity-80 transition-opacity"
 						>
 							<div class="relative size-6 shrink-0 rounded-full overflow-hidden bg-gray-800">
@@ -519,7 +517,7 @@
 							sx="flex size-8 min-w-8 text-white font-bold text-sm bg-[#1A1A1A] border border-[#3C3C3C] rounded items-center justify-center"
 						/>
 						<a
-							href={resolve(`/users/${score.uid}`)}
+							href={resolve(`users/${score.uid}`)}
 							class="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity"
 						>
 							<div class="relative size-8 shrink-0 rounded-full overflow-hidden bg-gray-800">

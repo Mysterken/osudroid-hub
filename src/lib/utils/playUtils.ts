@@ -1,5 +1,5 @@
-import type { Play } from '$lib/models/play';
-import type { BeatmapScore } from '$lib/models/beatmapScore';
+import type { Play } from '#lib/models/play.ts';
+import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
 
 /**
  * Function to calculate raw PP

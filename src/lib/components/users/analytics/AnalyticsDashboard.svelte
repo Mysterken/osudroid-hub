@@ -9,13 +9,13 @@
 		TargetIcon,
 		ZapIcon
 	} from '@lucide/svelte';
-	import { PlayerAnalyticsScanner } from '$lib/stores/analyticsScanner.svelte';
+	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte';
 	import { Collapsible } from '@skeletonlabs/skeleton-svelte';
-	import { formatRelativeTime } from '$lib/utils/time';
-	import { tooltip } from '$lib/actions/tooltip';
-	import TimelineChart from '$lib/components/users/analytics/TimelineChart.svelte';
-	import type { Play } from '$lib/models/play';
-	import { getColorFromRank } from '$lib/utils/colors';
+	import { formatRelativeTime } from '#lib/utils/time.ts';
+	import { tooltip } from '#lib/actions/tooltip.ts';
+	import TimelineChart from '#lib/components/users/analytics/TimelineChart.svelte';
+	import type { Play } from '#lib/models/play.ts';
+	import { getColorFromRank } from '#lib/utils/colors.ts';
 
 	let {
 		scanner,
@@ -273,9 +273,9 @@
 						Processed {scanner.stats.playCount.toLocaleString()} plays • Scanned {scanner.hashesChecked.toLocaleString()}
 						leaderboards
 						{#if scanner.lastUpdated}
-							<span class="ml-2 hidden phone-sm:inline"
-								>• Last updated {formatRelativeTime(scanner.lastUpdated)}</span
-							>
+							<span class="ml-2 hidden phone-sm:inline">
+								• Last updated {formatRelativeTime(scanner.lastUpdated)}
+							</span>
 						{/if}
 					</p>
 				</div>
@@ -301,31 +301,31 @@
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
 								<div class="flex flex-col justify-end">
 									<span class="text-xs text-gray-400 leading-tight">Total #1 Scores</span>
-									<span class="text-[10px] text-gray-500 mt-1 leading-tight"
-										><span class="text-gray-300 font-semibold">{rankedFirstsCount}</span> Ranked
+									<span class="text-[10px] text-gray-500 mt-1 leading-tight">
+										<span class="text-gray-300 font-semibold">{rankedFirstsCount}</span> Ranked
 										<span class="mx-0.5 opacity-50">•</span>
-										<span class="text-gray-300 font-semibold">{unrankedFirstsCount}</span> Unranked</span
-									>
+										<span class="text-gray-300 font-semibold">{unrankedFirstsCount}</span> Unranked
+									</span>
 								</div>
-								<span class="text-lg font-bold text-yellow-400"
-									>{scanner.stats.firstPlaces.length}</span
-								>
+								<span class="text-lg font-bold text-yellow-400">
+									{scanner.stats.firstPlaces.length}
+								</span>
 							</div>
 
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
 								<span class="text-xs text-gray-400">Highest Score</span>
-								<span class="text-lg font-bold text-white"
-									>{scanner.stats.highestScore
+								<span class="text-lg font-bold text-white">
+									{scanner.stats.highestScore
 										? scanner.stats.highestScore.score.toLocaleString()
-										: '—'}</span
-								>
+										: '—'}
+								</span>
 							</div>
 
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
 								<span class="text-xs text-gray-400">Highest Combo</span>
-								<span class="text-lg font-bold text-green-400"
-									>{scanner.stats.maxCombo.toLocaleString()}x</span
-								>
+								<span class="text-lg font-bold text-green-400">
+									{scanner.stats.maxCombo.toLocaleString()}x
+								</span>
 							</div>
 
 							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
@@ -368,18 +368,18 @@
 									<div style="width: {(hitsMiss / totalHits) * 100}%" class="bg-red-500"></div>
 								</div>
 								<div class="flex justify-between text-[11px] font-medium">
-									<span class="text-blue-400 cursor-help" use:tooltip={{ text: `${hits300}` }}
-										>300: {((hits300 / totalHits) * 100).toFixed(1)}%</span
-									>
-									<span class="text-green-400 cursor-help" use:tooltip={{ text: `${hits100}` }}
-										>100: {((hits100 / totalHits) * 100).toFixed(1)}%</span
-									>
-									<span class="text-yellow-500 cursor-help" use:tooltip={{ text: `${hits50}` }}
-										>50: {((hits50 / totalHits) * 100).toFixed(1)}%</span
-									>
-									<span class="text-red-400 cursor-help" use:tooltip={{ text: `${hitsMiss}` }}
-										>Miss: {((hitsMiss / totalHits) * 100).toFixed(1)}%</span
-									>
+									<span class="text-blue-400 cursor-help" use:tooltip={{ text: `${hits300}` }}>
+										300: {((hits300 / totalHits) * 100).toFixed(1)}%
+									</span>
+									<span class="text-green-400 cursor-help" use:tooltip={{ text: `${hits100}` }}>
+										100: {((hits100 / totalHits) * 100).toFixed(1)}%
+									</span>
+									<span class="text-yellow-500 cursor-help" use:tooltip={{ text: `${hits50}` }}>
+										50: {((hits50 / totalHits) * 100).toFixed(1)}%
+									</span>
+									<span class="text-red-400 cursor-help" use:tooltip={{ text: `${hitsMiss}` }}>
+										Miss: {((hitsMiss / totalHits) * 100).toFixed(1)}%
+									</span>
 								</div>
 							</div>
 						{/if}
@@ -394,14 +394,14 @@
 						<ul class="space-y-2">
 							{#each topMods as [modName, stats] (modName)}
 								<li class="flex justify-between items-center text-xs">
-									<span class="font-bold bg-[#1E1E1E] px-2 py-0.5 rounded border border-[#3C3C3C]"
-										>{modName}</span
-									>
+									<span class="font-bold bg-[#1E1E1E] px-2 py-0.5 rounded border border-[#3C3C3C]">
+										{modName}
+									</span>
 									<div class="text-right">
 										<span class="text-gray-400">{stats.count} plays</span>
-										<span class="text-pink-400 font-semibold ml-2"
-											>{stats.avgPp > 0 ? `${Math.round(stats.avgPp)} pp avg` : 'Unranked'}</span
-										>
+										<span class="text-pink-400 font-semibold ml-2">
+											{stats.avgPp > 0 ? `${Math.round(stats.avgPp)} pp avg` : 'Unranked'}
+										</span>
 									</div>
 								</li>
 							{/each}

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import SearchBar from '$lib/components/ui/SearchBar.svelte';
-	import Footer from '$lib/components/layouts/Footer.svelte';
+	import SearchBar from '#lib/components/ui/SearchBar.svelte';
+	import Footer from '#lib/components/layouts/Footer.svelte';
 	import { resolve } from '$app/paths';
 </script>
 
@@ -26,13 +26,14 @@
 			statistics, leaderboards,
 			<span
 				class="bg-linear-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent font-semibold"
-				>and more</span
-			>.
+			>
+				and more
+			</span>.
 		</p>
 
 		<div class="mt-8 flex flex-wrap justify-center gap-4">
 			<a
-				href={resolve('/leaderboard')}
+				href={resolve('leaderboard')}
 				class="px-6 py-3 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-xl transition-colors shadow-lg"
 			>
 				Global Leaderboard

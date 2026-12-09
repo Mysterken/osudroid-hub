@@ -2,7 +2,7 @@
 	import { LoaderCircle, Search, TrophyIcon } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { toaster } from '$lib/utils/toaster';
+	import { toaster } from '#lib/utils/toaster.ts';
 
 	let searchQuery = $state('');
 	let searchMode = $state<'user' | 'beatmap'>('user');
@@ -117,17 +117,17 @@
 					const response = await fetch(`/api/users/search/${username}`);
 
 					if (!response.ok) {
-						await goto(resolve('/users/not-found'));
+						await goto(resolve('users/not-found'));
 						return;
 					}
 
 					const userData = await response.json();
 					sessionStorage.setItem(`user_${userData.UserId}`, JSON.stringify(userData));
-					await goto(resolve(`/users/${userData.UserId}`));
+					await goto(resolve(`users/${userData.UserId}`));
 				} else if (searchMode === 'beatmap') {
 					// Handle the robust beatmap resolution
 					const { setId, mapId } = await resolveBeatmapUrl(query);
-					await goto(resolve(`/leaderboard/beatmapsets/${setId}/${mapId}`));
+					await goto(resolve(`leaderboard/beatmapsets/${setId}/${mapId}`));
 				}
 			} catch (error) {
 				console.error('Search error:', error);
@@ -206,7 +206,7 @@
 		</div>
 
 		<a
-			href={resolve('/leaderboard')}
+			href={resolve('leaderboard')}
 			class="flex items-center justify-center tablet-sm:px-4 size-10 tablet-sm:size-auto tablet-sm:py-2 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-[10px] transition-colors whitespace-nowrap shrink-0"
 			aria-label="Leaderboard"
 		>

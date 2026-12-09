@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatNumber, getRankColor, getRankIcon } from '$lib/utils/leaderboard';
+	import { formatNumber, getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
 	import type { Snippet } from 'svelte';
-	import { getPlayerAvatarUrl } from '$lib/utils/user';
+	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 
 	interface Props {
 		userId: number;
@@ -39,7 +39,7 @@
 </script>
 
 <a
-	href={resolve(`/users/${userId}`)}
+	href={resolve(`users/${userId}`)}
 	class="block border-b border-gray-800 p-4 hover:bg-[#333333] transition-colors"
 >
 	<div class="flex items-center gap-3">

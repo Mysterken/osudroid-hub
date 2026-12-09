@@ -1,13 +1,13 @@
 <script>
-	import StatisticsPanelSkeleton from '$lib/components/skeletons/StatisticsPanelSkeleton.svelte';
-	import TopPlaysSkeleton from '$lib/components/skeletons/TopPlaysSkeleton.svelte';
-	import RecentPlaysSkeleton from '$lib/components/skeletons/RecentPlaysSkeleton.svelte';
-	import RankingPanelSkeleton from '$lib/components/skeletons/RankingPanelSkeleton.svelte';
-	import UserInfoPanelSkeleton from '$lib/components/skeletons/UserInfoPanelSkeleton.svelte';
-	import ProfileInfoDesktopSkeleton from '$lib/components/skeletons/ProfileInfoDesktopSkeleton.svelte';
-	import ProfileInfoMobileSkeleton from '$lib/components/skeletons/ProfileInfoMobileSkeleton.svelte';
-	import AnalyticsDashboardSkeleton from '$lib/components/skeletons/AnalyticsDashboardSkeleton.svelte';
-	import FirstPlacesSkeleton from '$lib/components/skeletons/FirstPlacesSkeleton.svelte';
+	import StatisticsPanelSkeleton from '#lib/components/skeletons/StatisticsPanelSkeleton.svelte';
+	import TopPlaysSkeleton from '#lib/components/skeletons/TopPlaysSkeleton.svelte';
+	import RecentPlaysSkeleton from '#lib/components/skeletons/RecentPlaysSkeleton.svelte';
+	import RankingPanelSkeleton from '#lib/components/skeletons/RankingPanelSkeleton.svelte';
+	import UserInfoPanelSkeleton from '#lib/components/skeletons/UserInfoPanelSkeleton.svelte';
+	import ProfileInfoDesktopSkeleton from '#lib/components/skeletons/ProfileInfoDesktopSkeleton.svelte';
+	import ProfileInfoMobileSkeleton from '#lib/components/skeletons/ProfileInfoMobileSkeleton.svelte';
+	import AnalyticsDashboardSkeleton from '#lib/components/skeletons/AnalyticsDashboardSkeleton.svelte';
+	import FirstPlacesSkeleton from '#lib/components/skeletons/FirstPlacesSkeleton.svelte';
 </script>
 
 <div class="hidden desktop-sm:grid grid-cols-[1fr_3fr] gap-8">
