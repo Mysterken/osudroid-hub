@@ -200,10 +200,7 @@
 			user = loadedUser;
 
 			if (user?.Top50Plays) {
-				simulatedPP = playUtils.getSimulatedPerformancePoints(
-					user.Top50Plays,
-					user.OverallPlaycount
-				);
+				simulatedPP = playUtils.getSimulatedPerformancePoints(user.Top50Plays);
 
 				beatmaps.clear();
 				await fetchBeatmapsInRange(user.Top50Plays, 0, 5);

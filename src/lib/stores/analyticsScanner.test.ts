@@ -109,10 +109,7 @@ describe('PlayerAnalyticsScanner', () => {
 		expect(fetchMock.mock.calls.some(([u]) => String(u).includes('order=date&page=0'))).toBe(true);
 		expect(fetchMock.mock.calls.some(([u]) => String(u).includes('order=sid'))).toBe(false);
 		// Final timeline entry must not double-count top50Play already seen in delta
-		expect(scanner.stats.ppTimeline.at(-1)?.cumulativePp).toBeCloseTo(
-			400 + 300 * 0.95 + 416.6667 * (1 - Math.pow(0.9994, 2)),
-			2
-		);
+		expect(scanner.stats.ppTimeline.at(-1)?.cumulativePp).toBeCloseTo(400 + 300 * 0.95, 2);
 	});
 
 	it('prunes known higher #1s and verifies remaining maps via /api2/game/leaderboard/', async () => {

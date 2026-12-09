@@ -34,9 +34,16 @@ describe('playUtils', () => {
 		expect(playUtils.calculateRawPP(400, 1)).toBe(400);
 		expect(playUtils.calculateRawPP(400, 2)).toBeCloseTo(380);
 
-		const total = playUtils.calculateTotalPP([400, 500], 10);
-		const expectedBonus = 416.6667 * (1 - Math.pow(0.9994, 10));
-		expect(total).toBeCloseTo(500 + 400 * 0.95 + expectedBonus, 3);
+		const total = playUtils.calculateTotalPP([400, 500]);
+		expect(total).toBeCloseTo(500 + 400 * 0.95, 3);
+
+		// osu!droid caps weighted PP at the top 100 unique beatmaps with no Bonus PP
+		const hundredPlusOne = [...Array.from({ length: 100 }, () => 100), 50];
+		const expectedTop100 = Array.from({ length: 100 }, (_, i) => 100 * Math.pow(0.95, i)).reduce(
+			(a, b) => a + b,
+			0
+		);
+		expect(playUtils.calculateTotalPP(hundredPlusOne)).toBeCloseTo(expectedTop100, 3);
 	});
 
 	it('maps long mod names and aliases bidirectionally', () => {

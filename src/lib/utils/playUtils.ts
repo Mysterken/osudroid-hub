@@ -172,37 +172,28 @@ function formatLength(length?: number): string {
 }
 
 /**
- * Calculates the official osu! total PP from an array of unique PP values.
- * Applies the weight formula and adds Bonus PP.
+ * Calculates the official osu!droid total PP from an array of unique PP values.
+ * Applies the osu!droid weight formula (`sum_{i=0..99} pp_i * 0.95^i`) with no Bonus PP.
  * @param uniquePPs An array containing the highest PP value per beatmap.
- * @param totalScoreCount Optional: The player's total ranked score count. Defaults to the array length.
  */
-function calculateTotalPP(uniquePPs: number[], totalScoreCount?: number): number {
+function calculateTotalPP(uniquePPs: number[]): number {
 	if (!uniquePPs || uniquePPs.length === 0) return 0;
 
-	// Sort Strictly Descending
-	const sortedPP = [...uniquePPs].sort((a, b) => b - a);
+	// Sort Strictly Descending and cap at top 100 unique beatmap plays
+	const top100 = [...uniquePPs].sort((a, b) => b - a).slice(0, 100);
 
 	// Calculate Weighted Sum (p * 0.95^(n-1))
-	const weightedPP = sortedPP.reduce((total, pp, index) => {
+	return top100.reduce((total, pp, index) => {
 		return total + calculateRawPP(pp, index + 1);
 	}, 0);
-
-	// Calculate Bonus PP
-	const N = totalScoreCount || sortedPP.length;
-	const clampedN = Math.min(N, 1000);
-	const bonusPP = 416.6667 * (1 - Math.pow(0.9994, clampedN));
-
-	return weightedPP + bonusPP;
 }
 
 /**
  * Calculates the simulated performance points (PP) of a set of plays.
- * Matches the official osu! mathematical algorithm.
+ * Matches the osu!droid top-100 weighted PP formula.
  * @param plays The array of Play models.
- * @param totalScoreCount Optional: The player's total ranked score count.
  */
-function getSimulatedPerformancePoints(plays: Play[], totalScoreCount?: number): number {
+function getSimulatedPerformancePoints(plays: Play[]): number {
 	if (!plays || plays.length === 0) return 0;
 
 	const uniquePlaysMap = new Map<string, number>();
@@ -218,7 +209,7 @@ function getSimulatedPerformancePoints(plays: Play[], totalScoreCount?: number):
 		}
 	}
 
-	return calculateTotalPP(Array.from(uniquePlaysMap.values()), totalScoreCount);
+	return calculateTotalPP(Array.from(uniquePlaysMap.values()));
 }
 
 /**

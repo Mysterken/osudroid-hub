@@ -116,6 +116,7 @@ export class PlayerAnalyticsScanner {
 	private abortController: AbortController | null = null;
 	private previousWorkingStatus: 'scraping_profile' | 'scanning_firsts' | null = null;
 	private lastTop50Plays: Play[] = [];
+	private topPpPlays: RawPpPlay[] = [];
 	private rateLimiters: Record<RateLimitBucket, { nextRequestTime: number; remaining: number }> = {
 		'score-search': { nextRequestTime: 0, remaining: 20 },
 		'game-leaderboard': { nextRequestTime: 0, remaining: 20 }
@@ -239,6 +240,7 @@ export class PlayerAnalyticsScanner {
 		};
 		this.checkedHashes.clear();
 		this.rawPpPlays = [];
+		this.topPpPlays = [];
 		this.bestScores.clear();
 		this.bestPlayByHash.clear();
 		this.error = null;
@@ -365,10 +367,35 @@ export class PlayerAnalyticsScanner {
 
 	private async scrapeProfile(signal: AbortSignal): Promise<void> {
 		this.status = 'scraping_profile';
+		await this.fetchTopPpPlays(signal);
+		if (signal.aborted) return;
+
 		if (this.lastScoreId > 0) {
 			await this.scrapeDelta(signal);
 		} else {
 			await this.scrapeFullHistory(signal);
+		}
+	}
+
+	private async fetchTopPpPlays(signal: AbortSignal): Promise<void> {
+		try {
+			const res = await this.fetchWithRateLimit(
+				`${API_BASE_URL}/score-search?uid=${this.uid}&order=pp&page=0`,
+				'score-search',
+				signal
+			);
+			const data: BeatmapScore[] = await res.json();
+			if (!Array.isArray(data)) return;
+
+			this.topPpPlays = data
+				.filter((p) => Boolean(p.hash && p.date && p.pp && p.pp > 0))
+				.map((p) => ({
+					hash: String(p.hash).toLowerCase().trim(),
+					date: p.date,
+					pp: p.pp
+				}));
+		} catch (err: unknown) {
+			if (err instanceof Error && err.name === 'AbortError') throw err;
 		}
 	}
 
@@ -478,6 +505,14 @@ export class PlayerAnalyticsScanner {
 			}
 		}
 
+		for (const ppEntry of this.topPpPlays) {
+			const h = ppEntry.hash.toLowerCase().trim();
+			if (ppEntry.pp > (bestRecordedPp.get(h) ?? 0)) {
+				mergedPlays.push(ppEntry);
+				bestRecordedPp.set(h, ppEntry.pp);
+			}
+		}
+
 		for (const topPlay of top50Plays) {
 			if (topPlay.MapPP && topPlay.PlayedDate && topPlay.Hash) {
 				const h = String(topPlay.Hash).toLowerCase().trim();
@@ -499,18 +534,16 @@ export class PlayerAnalyticsScanner {
 
 		const bestPlays = new SvelteMap<string, number>();
 		let currentMonthStr = '';
-		let runningPlayCount = 0;
 
 		for (const play of mergedPlays) {
 			const dateObj = new SvelteDate(play.date * 1000);
 			const playMonth = dateObj.toISOString().slice(0, 7);
 
 			if (currentMonthStr !== '' && currentMonthStr !== playMonth) {
-				this.pushTimelineMonth(currentMonthStr, bestPlays, runningPlayCount);
+				this.pushTimelineMonth(currentMonthStr, bestPlays);
 			}
 
 			currentMonthStr = playMonth;
-			runningPlayCount++;
 
 			const normalizedHash = String(play.hash).toLowerCase().trim();
 			const currentBest = bestPlays.get(normalizedHash) || 0;
@@ -520,19 +553,15 @@ export class PlayerAnalyticsScanner {
 		}
 
 		if (currentMonthStr !== '') {
-			this.pushTimelineMonth(currentMonthStr, bestPlays, runningPlayCount);
+			this.pushTimelineMonth(currentMonthStr, bestPlays);
 		}
 	}
 
-	private pushTimelineMonth(
-		monthStr: string,
-		bestPlays: SvelteMap<string, number>,
-		playCount: number
-	): void {
+	private pushTimelineMonth(monthStr: string, bestPlays: SvelteMap<string, number>): void {
 		const monthUnix = Date.parse(`${monthStr}-01T00:00:00Z`) / 1000;
 		this.stats.ppTimeline.push({
 			date: monthUnix,
-			cumulativePp: playUtils.calculateTotalPP(Array.from(bestPlays.values()), playCount)
+			cumulativePp: playUtils.calculateTotalPP(Array.from(bestPlays.values()))
 		});
 	}
 
