@@ -30,6 +30,7 @@
 		TrophyIcon
 	} from '@lucide/svelte';
 
+	type TabId = 'standings' | 'matches' | 'mappools' | 'qualifiers' | 'staff';
 	type StandingSortCol = 'placement' | 'name' | 'country' | 'seed';
 
 	let { data }: { data: PageData } = $props();
@@ -46,9 +47,7 @@
 				? data.tournament
 				: null
 	);
-	let activeTab = $state<'standings' | 'matches' | 'mappools' | 'qualifiers' | 'staff'>(
-		'standings'
-	);
+	let activeTab = $state<TabId>('standings');
 	let standingsSearch = $state('');
 	let standingsSortCol = $state<StandingSortCol>('placement');
 	let standingsSortDir = $state<'asc' | 'desc'>('asc');
@@ -274,6 +273,54 @@
 		return Boolean(highlightedTarget && username.toLowerCase() === highlightedTarget);
 	}
 
+	const HASH_TAB_MAP: Record<string, TabId> = {
+		staff: 'staff',
+		standings: 'standings',
+		player: 'standings',
+		matches: 'matches',
+		mappools: 'mappools',
+		qualifiers: 'qualifiers'
+	};
+
+	function parseHashFragment(rawHash: string): { key: string; val: string } {
+		const eqIdx = rawHash.indexOf('=');
+		if (eqIdx === -1) return { key: rawHash.toLowerCase(), val: '' };
+		return {
+			key: rawHash.slice(0, eqIdx).toLowerCase(),
+			val: decodeURIComponent(rawHash.slice(eqIdx + 1)).trim()
+		};
+	}
+
+	function scrollToHighlighted(): void {
+		tick().then(() => {
+			const el = document.querySelector('[data-highlight="true"]');
+			if (el instanceof HTMLElement) {
+				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			}
+		});
+	}
+
+	function applyHashNavigation(key: string, val: string): void {
+		if (key === 'match' && val) {
+			activeTab = 'matches';
+			highlightedTarget = null;
+			const found = (tournament?.matches ?? []).find(
+				(m) => m.id?.toLowerCase() === val.toLowerCase()
+			);
+			if (found) tick().then(() => openMatchModal(found));
+			return;
+		}
+
+		const mappedTab = HASH_TAB_MAP[key];
+		if (mappedTab) {
+			activeTab = mappedTab;
+			const supportsHighlight = key === 'staff' || key === 'standings' || key === 'player';
+			highlightedTarget = supportsHighlight && val ? val.toLowerCase() : null;
+		}
+
+		if (val) scrollToHighlighted();
+	}
+
 	$effect(() => {
 		if (typeof document === 'undefined' || !tournament) return;
 		const rawHash = page.url.hash.replace(/^#/, '');
@@ -281,45 +328,8 @@
 			highlightedTarget = null;
 			return;
 		}
-
-		const eqIdx = rawHash.indexOf('=');
-		const key = (eqIdx === -1 ? rawHash : rawHash.slice(0, eqIdx)).toLowerCase();
-		const val = eqIdx === -1 ? '' : decodeURIComponent(rawHash.slice(eqIdx + 1)).trim();
-
-		if (key === 'staff') {
-			activeTab = 'staff';
-			highlightedTarget = val ? val.toLowerCase() : null;
-		} else if (key === 'standings' || key === 'player') {
-			activeTab = 'standings';
-			highlightedTarget = val ? val.toLowerCase() : null;
-		} else if (key === 'matches') {
-			activeTab = 'matches';
-			highlightedTarget = null;
-		} else if (key === 'mappools') {
-			activeTab = 'mappools';
-			highlightedTarget = null;
-		} else if (key === 'qualifiers') {
-			activeTab = 'qualifiers';
-			highlightedTarget = null;
-		} else if (key === 'match' && val) {
-			activeTab = 'matches';
-			highlightedTarget = null;
-			const found = (tournament.matches ?? []).find(
-				(m) => m.id?.toLowerCase() === val.toLowerCase()
-			);
-			if (found) {
-				tick().then(() => openMatchModal(found));
-			}
-		}
-
-		if (val && key !== 'match') {
-			tick().then(() => {
-				const el = document.querySelector('[data-highlight="true"]');
-				if (el instanceof HTMLElement) {
-					el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-				}
-			});
-		}
+		const { key, val } = parseHashFragment(rawHash);
+		applyHashNavigation(key, val);
 	});
 
 	function podiumStyle(rank: number): { border: string; badge: string; label: string } {

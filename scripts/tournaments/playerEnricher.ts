@@ -112,33 +112,58 @@ export class PlayerEnricher {
 		}
 	}
 
-	async enrichTournament(tournament: Tournament, fetchMissing: boolean): Promise<void> {
-		// 1. Seed cache from any complete entries already in standings/qualifiers
+	private seedKnownPlayers(tournament: Tournament): void {
 		for (const standing of tournament.standings) {
 			for (const p of standing.players) {
 				this.recordKnownPlayer(p.uid, p.username, p.countryCode);
 			}
 		}
+	}
 
-		// 2. Apply cached UID / countryCode or fetch missing profiles when --enrich-players is active
-		const applyToPlayer = async (p: { uid?: number; username: string; countryCode?: string }) => {
-			if (p.uid && p.countryCode) return;
-			const found = fetchMissing
-				? await this.fetchProfile(p.uid, p.username)
-				: this.lookupCached(p.uid, p.username);
+	private async resolvePlayerRecord(
+		uid: number | undefined,
+		username: string,
+		fetchMissing: boolean
+	): Promise<{ uid: number; countryCode?: string } | null> {
+		return fetchMissing ? this.fetchProfile(uid, username) : this.lookupCached(uid, username);
+	}
 
-			if (!found) return;
-			if (!p.uid && found.uid) p.uid = found.uid;
-			if (!p.countryCode && found.countryCode) p.countryCode = found.countryCode;
+	private async applyToPlayer(
+		p: { uid?: number; username: string; countryCode?: string },
+		fetchMissing: boolean
+	): Promise<void> {
+		if (p.uid && p.countryCode) return;
+		const found = await this.resolvePlayerRecord(p.uid, p.username, fetchMissing);
+		if (!found) return;
+		if (!p.uid && found.uid) p.uid = found.uid;
+		if (!p.countryCode && found.countryCode) p.countryCode = found.countryCode;
+		if (fetchMissing) {
+			await new Promise((r) => setTimeout(r, 150));
+		}
+	}
 
-			if (fetchMissing) {
-				await new Promise((r) => setTimeout(r, 150));
-			}
-		};
+	private async enrichMatchSide(
+		match: NonNullable<Tournament['matches']>[number],
+		side: 'A' | 'B',
+		fetchMissing: boolean
+	): Promise<void> {
+		const uidKey = side === 'A' ? 'uidA' : 'uidB';
+		const countryKey = side === 'A' ? 'countryA' : 'countryB';
+		const teamName = side === 'A' ? match.teamA : match.teamB;
+		if (match[uidKey] && match[countryKey]) return;
+
+		const found = await this.resolvePlayerRecord(match[uidKey], teamName, fetchMissing);
+		if (!found) return;
+		if (!match[uidKey]) match[uidKey] = found.uid;
+		if (!match[countryKey] && found.countryCode) match[countryKey] = found.countryCode;
+	}
+
+	async enrichTournament(tournament: Tournament, fetchMissing: boolean): Promise<void> {
+		this.seedKnownPlayers(tournament);
 
 		for (const standing of tournament.standings) {
 			for (const p of standing.players) {
-				await applyToPlayer(p);
+				await this.applyToPlayer(p, fetchMissing);
 			}
 			if (!standing.countryCode && standing.players[0]?.countryCode) {
 				standing.countryCode = standing.players[0].countryCode;
@@ -147,37 +172,17 @@ export class PlayerEnricher {
 
 		for (const group of tournament.staff ?? []) {
 			for (const p of group.players) {
-				await applyToPlayer(p);
+				await this.applyToPlayer(p, fetchMissing);
 			}
 		}
 
-		for (const q of tournament.qualifiers ?? []) {
-			await applyToPlayer(q);
-		}
-
-		for (const q of tournament.teamQualifiers ?? []) {
-			await applyToPlayer(q);
+		for (const q of [...(tournament.qualifiers ?? []), ...(tournament.teamQualifiers ?? [])]) {
+			await this.applyToPlayer(q, fetchMissing);
 		}
 
 		for (const match of tournament.matches ?? []) {
-			if (!match.uidA || !match.countryA) {
-				const foundA = fetchMissing
-					? await this.fetchProfile(match.uidA, match.teamA)
-					: this.lookupCached(match.uidA, match.teamA);
-				if (foundA) {
-					if (!match.uidA) match.uidA = foundA.uid;
-					if (!match.countryA && foundA.countryCode) match.countryA = foundA.countryCode;
-				}
-			}
-			if (!match.uidB || !match.countryB) {
-				const foundB = fetchMissing
-					? await this.fetchProfile(match.uidB, match.teamB)
-					: this.lookupCached(match.uidB, match.teamB);
-				if (foundB) {
-					if (!match.uidB) match.uidB = foundB.uid;
-					if (!match.countryB && foundB.countryCode) match.countryB = foundB.countryCode;
-				}
-			}
+			await this.enrichMatchSide(match, 'A', fetchMissing);
+			await this.enrichMatchSide(match, 'B', fetchMissing);
 		}
 
 		this.save();

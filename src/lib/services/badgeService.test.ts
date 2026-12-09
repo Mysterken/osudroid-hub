@@ -61,7 +61,10 @@ describe('badgeService', () => {
 					},
 					{
 						role: 'Commentator',
-						players: [{ uid: 45, username: 'Dynoblade' }],
+						players: [
+							{ uid: 45, username: 'Dynoblade' },
+							{ uid: 43, username: 'SiXiG' }
+						],
 						grantsBadge: true
 					}
 				]
@@ -106,7 +109,10 @@ describe('badgeService', () => {
 			shortLabel: 'DH • ODDT 17'
 		});
 
-		expect(getPlayerBadges(43)[0].shortLabel).toBe('REF • ODDT 17');
+		const siXiGBadges = getPlayerBadges(43);
+		expect(siXiGBadges).toHaveLength(1);
+		expect(siXiGBadges[0].shortLabel).toBe('STAFF • ODDT 17');
+		expect(siXiGBadges[0].description).toContain('Referee, Commentator');
 		expect(getPlayerBadges(44)[0].shortLabel).toBe('STREAM • ODDT 17');
 		expect(getPlayerBadges(45)[0].shortLabel).toBe('COMM • ODDT 17');
 	});
@@ -118,7 +124,7 @@ describe('badgeService', () => {
 		});
 
 		expect(badges.map((b) => b.id)).toEqual([
-			'tournament-oddt-17-staff-host',
+			'tournament-oddt-17-staff',
 			'role-core-developer',
 			'role-supporter',
 			'hub-founder'

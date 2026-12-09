@@ -1,23 +1,32 @@
 <script lang="ts">
 	import type { ProfileBadge } from '#lib/models/badge.ts';
+	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { resolve } from '$app/paths';
-	import {
-		AwardIcon,
-		ChevronDownIcon,
-		CodeIcon,
-		HeartIcon,
-		MedalIcon,
-		ShieldIcon,
-		SparklesIcon,
-		TrophyIcon
-	} from '@lucide/svelte';
+	import { ChevronDownIcon } from '@lucide/svelte';
 
 	let { badges = [] }: { badges: ProfileBadge[] } = $props();
 	let showAll = $state(false);
+	let gridEl = $state<HTMLDivElement | undefined>();
+	let cols = $state(4);
 
-	const DEFAULT_VISIBLE = 8;
-	const visibleBadges = $derived(showAll ? badges : badges.slice(0, DEFAULT_VISIBLE));
+	$effect(() => {
+		if (!gridEl || typeof ResizeObserver === 'undefined') return;
+		const updateCols = () => {
+			if (!gridEl) return;
+			const width = gridEl.clientWidth;
+			if (width > 0) {
+				cols = Math.max(2, Math.floor((width + 8) / (152 + 8)));
+			}
+		};
+		updateCols();
+		const observer = new ResizeObserver(updateCols);
+		observer.observe(gridEl);
+		return () => observer.disconnect();
+	});
+
+	const defaultVisible = $derived(cols * 2);
+	const visibleBadges = $derived(showAll ? badges : badges.slice(0, defaultVisible));
 
 	function isExternal(href: string): boolean {
 		return href.startsWith('http://') || href.startsWith('https://');
@@ -41,9 +50,9 @@
 		: `${badge.title} — ${badge.description}`}
 	<div
 		use:tooltip={{ text: tooltipText }}
-		class="group relative h-[40px] min-w-[126px] max-w-[196px] rounded-lg overflow-hidden border border-white/15 shadow-sm transition-transform duration-150 hover:scale-[1.03] hover:border-white/40 select-none shrink-0"
+		class="group relative h-[40px] w-full rounded-lg overflow-hidden border border-white/15 shadow-sm transition-transform duration-150 hover:scale-[1.03] hover:border-white/40 select-none"
 		style={!badge.imageUrl
-			? `background: linear-gradient(120deg, ${badge.accentColor}38 0%, #202028 55%, #16161c 100%); border-color: ${badge.accentColor}66;`
+			? `background: linear-gradient(120deg, ${badge.accentColor}2e 0%, #202028 55%, #16161c 100%); border-color: ${badge.accentColor}88; box-shadow: inset 0 0 14px ${badge.accentColor}26;`
 			: undefined}
 	>
 		{#if badge.imageUrl}
@@ -59,53 +68,34 @@
 					src={badge.backgroundImageUrl}
 					alt=""
 					aria-hidden="true"
-					class="absolute inset-0 w-full h-full object-cover object-center opacity-40 group-hover:opacity-55 transition-opacity duration-200"
+					class="absolute inset-0 w-full h-full object-cover object-center opacity-75 group-hover:opacity-90 transition-opacity duration-200"
 					loading="lazy"
 				/>
 				<div
 					class="absolute inset-0"
-					style="background: linear-gradient(105deg, #14141beb 0%, #14141bbd 58%, {badge.accentColor}44 100%);"
+					style="background: linear-gradient(95deg, rgba(16, 16, 22, 0.76) 0%, rgba(16, 16, 22, 0.42) 60%, rgba(16, 16, 22, 0.2) 100%);"
 				></div>
 			{/if}
-			<div
-				class="absolute inset-y-0 left-0 w-1"
-				style="background-color: {badge.accentColor};"
-			></div>
-			<div
-				class="absolute inset-x-0 top-0 h-[1px] opacity-65"
-				style="background: linear-gradient(90deg, {badge.accentColor}, transparent 80%);"
-			></div>
-			<div class="relative z-10 h-full pl-3 pr-2.5 py-1 flex items-center gap-2 text-left">
-				<span
-					class="flex items-center justify-center size-6 rounded-md shrink-0 border border-white/10"
-					style="background-color: {badge.accentColor}28; color: {badge.accentColor};"
-				>
-					{#if badge.icon === 'trophy'}
-						<TrophyIcon size={13} />
-					{:else if badge.icon === 'medal'}
-						<MedalIcon size={13} />
-					{:else if badge.icon === 'shield'}
-						<ShieldIcon size={13} />
-					{:else if badge.icon === 'code'}
-						<CodeIcon size={13} />
-					{:else if badge.icon === 'heart'}
-						<HeartIcon size={13} />
-					{:else if badge.icon === 'sparkles'}
-						<SparklesIcon size={13} />
-					{:else}
-						<AwardIcon size={13} />
-					{/if}
-				</span>
-				<div class="min-w-0 leading-tight">
-					<p class="text-[11px] font-extrabold tracking-tight text-white whitespace-nowrap">
+			<div class="relative z-10 h-full px-3 py-1 flex items-center text-left">
+				<div class="min-w-0 flex-1 leading-tight">
+					<p
+						class="text-[11px] font-extrabold tracking-tight text-white truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+					>
 						{badge.shortLabel}
 					</p>
 					<p
-						class="text-[9px] font-semibold uppercase tracking-wider text-gray-300/80 whitespace-nowrap"
+						class="text-[9px] font-bold uppercase tracking-wider truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] flex items-center gap-1"
+						style="color: {badge.accentColor};"
 					>
-						{badge.awardedAt
-							? `${badge.category} · ${badge.awardedAt.slice(0, 4)}`
-							: badge.category}
+						<span
+							class="inline-block size-1.5 rounded-full shrink-0"
+							style="background-color: {badge.accentColor};"
+						></span>
+						<span class="truncate">
+							{badge.awardedAt
+								? `${badge.category} · ${badge.awardedAt.slice(0, 4)}`
+								: badge.category}
+						</span>
 					</p>
 				</div>
 			</div>
@@ -114,40 +104,59 @@
 {/snippet}
 
 {#if badges.length > 0}
-	<div class="flex flex-wrap items-center gap-2" aria-label="Profile Badges">
-		{#each visibleBadges as badge (badge.id)}
-			{#if badge.href && isExternal(badge.href)}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href={badge.href} target="_blank" rel="noopener noreferrer" aria-label={badge.title}>
-					{@render badgeVisual(badge)}
-				</a>
-			{:else if badge.href && badge.href.startsWith('/tournaments/')}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href={resolveTournamentHref(badge.href)} aria-label={badge.title}>
-					{@render badgeVisual(badge)}
-				</a>
-			{:else if badge.href}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href={badge.href} aria-label={badge.title}>
-					{@render badgeVisual(badge)}
-				</a>
-			{:else}
-				{@render badgeVisual(badge)}
-			{/if}
-		{/each}
-		{#if badges.length > DEFAULT_VISIBLE}
-			<button
-				type="button"
-				onclick={() => (showAll = !showAll)}
-				aria-expanded={showAll}
-				class="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-white/[0.06] hover:bg-pink-500/15 border border-white/15 hover:border-pink-400/40 text-[11px] font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
-			>
-				<span>{showAll ? 'Show less' : `Show ${badges.length - DEFAULT_VISIBLE} more`}</span>
-				<ChevronDownIcon
-					size={13}
-					class="text-pink-400 transition-transform duration-200 {showAll ? 'rotate-180' : ''}"
-				/>
-			</button>
+	<ContentCard sx="py-3! px-4! rounded-t-none!">
+		<div
+			bind:this={gridEl}
+			class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2"
+			aria-label="Profile Badges"
+		>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			{#each visibleBadges as badge (badge.id)}
+				{#if badge.href && isExternal(badge.href)}
+					<a
+						href={badge.href}
+						target="_blank"
+						rel="noopener noreferrer"
+						aria-label={badge.title}
+						class="block min-w-0"
+					>
+						{@render badgeVisual(badge)}
+					</a>
+				{:else if badge.href && badge.href.startsWith('/tournaments/')}
+					<a
+						href={resolveTournamentHref(badge.href)}
+						aria-label={badge.title}
+						class="block min-w-0"
+					>
+						{@render badgeVisual(badge)}
+					</a>
+				{:else if badge.href}
+					<a href={badge.href} aria-label={badge.title} class="block min-w-0">
+						{@render badgeVisual(badge)}
+					</a>
+				{:else}
+					<div class="min-w-0">
+						{@render badgeVisual(badge)}
+					</div>
+				{/if}
+			{/each}
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</div>
+		{#if badges.length > defaultVisible}
+			<div class="mt-2.5 flex justify-center">
+				<button
+					type="button"
+					onclick={() => (showAll = !showAll)}
+					aria-expanded={showAll}
+					class="inline-flex items-center gap-1.5 h-[28px] px-3 rounded-full bg-white/[0.06] hover:bg-pink-500/15 border border-white/15 hover:border-pink-400/40 text-[11px] font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
+				>
+					<span>{showAll ? 'Show less' : `Show ${badges.length - defaultVisible} more`}</span>
+					<ChevronDownIcon
+						size={13}
+						class="text-pink-400 transition-transform duration-200 {showAll ? 'rotate-180' : ''}"
+					/>
+				</button>
+			</div>
 		{/if}
-	</div>
+	</ContentCard>
 {/if}

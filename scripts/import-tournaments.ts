@@ -40,16 +40,20 @@ function collectWarnings(t: Tournament): string[] {
 	return warnings;
 }
 
-async function importSingleEdition(
-	importer: EditionImporter,
-	outDir: string,
-	enricher: PlayerEnricher,
-	fetchMissingPlayers: boolean
-): Promise<void> {
-	const spec = importer.meta;
-	const parsed = await importer.parse();
+function loadOptionalOverride<TSchema extends v.GenericSchema>(
+	filePath: string,
+	schema: TSchema
+): v.InferOutput<TSchema> | undefined {
+	if (!fs.existsSync(filePath)) return undefined;
+	const parsedJson = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+	return v.parse(schema, parsedJson);
+}
 
-	const rawTournament: Tournament = {
+function buildRawTournament(
+	spec: EditionImporter['meta'],
+	parsed: Awaited<ReturnType<EditionImporter['parse']>>
+): Tournament {
+	return {
 		slug: spec.slug,
 		name: spec.name,
 		shortName: spec.shortName,
@@ -70,23 +74,41 @@ async function importSingleEdition(
 		mappools: parsed.mappools ?? [],
 		matches: parsed.matches ?? [],
 		qualifiers: parsed.qualifiers ?? [],
-		...(parsed.teamQualifiers && parsed.teamQualifiers.length > 0
-			? { teamQualifiers: parsed.teamQualifiers }
-			: {})
+		...(parsed.teamQualifiers?.length ? { teamQualifiers: parsed.teamQualifiers } : {})
 	};
+}
+
+function logEditionImportSummary(spec: EditionImporter['meta'], validated: Tournament): void {
+	const mapCount = (validated.mappools ?? []).reduce((n, r) => n + r.maps.length, 0);
+	const packCount = (validated.mappools ?? []).filter((r) => Boolean(r.packUrl)).length;
+	const staffCount = (validated.staff ?? []).reduce((n, g) => n + g.players.length, 0);
+	const warnings = collectWarnings(validated);
+	const tbPart = validated.tiebreakerSetId ? ` | TB ${validated.tiebreakerSetId}` : '';
+	const warnPart = warnings.length > 0 ? ` | ⚠ ${warnings.join(', ')}` : '';
+
+	console.log(
+		`✓ ${spec.shortName.padEnd(7)} (${validated.format.padEnd(7)}, ${validated.status.padEnd(9)}) | ` +
+			`${String(validated.standings.length).padStart(3)} st | ` +
+			`${String(validated.matches?.length ?? 0).padStart(2)} mt | ` +
+			`${String(mapCount).padStart(3)} mp (${packCount} pk) | ` +
+			`${String(validated.qualifiers?.length ?? 0).padStart(3)} ql | ` +
+			`${String(staffCount).padStart(2)} sf${tbPart}${warnPart}`
+	);
+}
+
+async function importSingleEdition(
+	importer: EditionImporter,
+	outDir: string,
+	enricher: PlayerEnricher,
+	fetchMissingPlayers: boolean
+): Promise<void> {
+	const spec = importer.meta;
+	const parsed = await importer.parse();
+	const rawTournament = buildRawTournament(spec, parsed);
 
 	await enricher.enrichTournament(rawTournament, fetchMissingPlayers);
 
 	const overridesDir = path.join(outDir, 'overrides');
-	const loadOptionalOverride = <TSchema extends v.GenericSchema>(
-		filePath: string,
-		schema: TSchema
-	): v.InferOutput<TSchema> | undefined => {
-		if (!fs.existsSync(filePath)) return undefined;
-		const parsedJson = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-		return v.parse(schema, parsedJson);
-	};
-
 	const entitiesOverride = loadOptionalOverride(
 		path.join(overridesDir, 'entities.json'),
 		TournamentEntitiesOverrideSchema
@@ -107,21 +129,7 @@ async function importSingleEdition(
 	fs.writeFileSync(tmpPath, `${JSON.stringify(validated, null, '\t')}\n`, 'utf-8');
 	fs.renameSync(tmpPath, outPath);
 
-	const mapCount = (validated.mappools ?? []).reduce((n, r) => n + r.maps.length, 0);
-	const packCount = (validated.mappools ?? []).filter((r) => Boolean(r.packUrl)).length;
-	const staffCount = (validated.staff ?? []).reduce((n, g) => n + g.players.length, 0);
-	const warnings = collectWarnings(validated);
-
-	console.log(
-		`✓ ${spec.shortName.padEnd(7)} (${validated.format.padEnd(7)}, ${validated.status.padEnd(9)}) | ` +
-			`${String(validated.standings.length).padStart(3)} st | ` +
-			`${String(validated.matches?.length ?? 0).padStart(2)} mt | ` +
-			`${String(mapCount).padStart(3)} mp (${packCount} pk) | ` +
-			`${String(validated.qualifiers?.length ?? 0).padStart(3)} ql | ` +
-			`${String(staffCount).padStart(2)} sf` +
-			(validated.tiebreakerSetId ? ` | TB ${validated.tiebreakerSetId}` : '') +
-			(warnings.length > 0 ? ` | ⚠ ${warnings.join(', ')}` : '')
-	);
+	logEditionImportSummary(spec, validated);
 }
 
 async function main() {

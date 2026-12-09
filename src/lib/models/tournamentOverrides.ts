@@ -194,32 +194,213 @@ function buildTeamRosterLookup(
 	return lookup;
 }
 
+function buildBeatmapLookup(
+	entities?: TournamentEntitiesOverride
+): Map<string, BeatmapEntityOverride> {
+	const lookup = new Map<string, BeatmapEntityOverride>();
+	if (!entities?.beatmaps) return lookup;
+	for (const [k, val] of Object.entries(entities.beatmaps)) {
+		lookup.set(k.startsWith('b:') ? k : normalizeBeatmapKey(k), val);
+	}
+	return lookup;
+}
+
+function indexLocalPlayers(
+	standings: Tournament['standings'],
+	target: Map<string, TournamentPlayer>
+): void {
+	for (const s of standings) {
+		for (const p of s.players) {
+			if (p.uid || p.countryCode) {
+				target.set(normalizeEntityKey(p.username), p);
+			}
+		}
+	}
+}
+
+function resolveBeatmapUrl(
+	m: TournamentMappoolMap,
+	ov: BeatmapEntityOverride,
+	beatmapId?: number,
+	beatmapsetId?: number
+): string | undefined {
+	if (m.url ?? ov.url) return m.url ?? ov.url;
+	if (beatmapsetId && beatmapId) {
+		return `https://osu.ppy.sh/beatmapsets/${beatmapsetId}#osu/${beatmapId}`;
+	}
+	return beatmapsetId ? `https://osu.ppy.sh/beatmapsets/${beatmapsetId}` : undefined;
+}
+
+const BEATMAP_OPTIONAL_FIELDS = ['sr', 'ar', 'od', 'cs', 'hp', 'bpm', 'length', 'mapper'] as const;
+
+function enrichMappoolMap(
+	m: TournamentMappoolMap,
+	beatmapLookup: Map<string, BeatmapEntityOverride>
+): TournamentMappoolMap {
+	const ov =
+		beatmapLookup.get(normalizeBeatmapKey(m.title)) ??
+		(m.beatmapId ? beatmapLookup.get(`b:${m.beatmapId}`) : undefined);
+	if (!ov) return m;
+
+	const beatmapId = m.beatmapId ?? ov.beatmapId;
+	const beatmapsetId = m.beatmapsetId ?? ov.beatmapsetId;
+	const coverUrl =
+		m.coverUrl ??
+		ov.coverUrl ??
+		(beatmapsetId ? `https://assets.ppy.sh/beatmaps/${beatmapsetId}/covers/cover.jpg` : undefined);
+	const url = resolveBeatmapUrl(m, ov, beatmapId, beatmapsetId);
+
+	const merged: TournamentMappoolMap = {
+		...m,
+		...(beatmapId ? { beatmapId } : {}),
+		...(beatmapsetId ? { beatmapsetId } : {}),
+		...(url ? { url } : {}),
+		...(coverUrl ? { coverUrl } : {})
+	};
+
+	const target = merged as Record<string, unknown>;
+	const source = ov as Record<string, unknown>;
+	for (const field of BEATMAP_OPTIONAL_FIELDS) {
+		if (target[field] === undefined && source[field] !== undefined) {
+			target[field] = source[field];
+		}
+	}
+	return merged;
+}
+
+type MatchRecord = NonNullable<Tournament['matches']>[number];
+type MatchMapPlayerScores = NonNullable<NonNullable<MatchRecord['maps']>[number]['playerScoresA']>;
+
+function enrichMatchSide(
+	teamName: string,
+	rawUid: number | undefined,
+	rawCountry: string | undefined,
+	rawPlayers: TournamentPlayer[] | undefined,
+	roster: { players: TournamentPlayer[]; countryCode?: string } | undefined,
+	enrichSidePlayer: (p: TournamentPlayer) => TournamentPlayer
+): { uid?: number; country?: string; players?: TournamentPlayer[] } {
+	const players = (rawPlayers ?? roster?.players)?.map(enrichSidePlayer);
+	const ent = enrichSidePlayer({ username: teamName, uid: rawUid, countryCode: rawCountry });
+	const uid = rawUid ?? (players?.length === 1 ? players[0].uid : undefined) ?? ent.uid;
+	const country = rawCountry ?? roster?.countryCode ?? players?.[0]?.countryCode ?? ent.countryCode;
+	return { uid, country, players };
+}
+
+function enrichPlayerScoresList(
+	scores: MatchMapPlayerScores | undefined,
+	enrichSidePlayer: (p: TournamentPlayer) => TournamentPlayer
+): MatchMapPlayerScores | undefined {
+	if (!scores) return undefined;
+	return scores.map((ps) => {
+		const enriched = enrichSidePlayer({ username: ps.username, uid: ps.uid });
+		return { ...ps, ...(enriched.uid ? { uid: enriched.uid } : {}) };
+	});
+}
+
+const MATCH_PATCH_FIELDS = [
+	'scoreA',
+	'scoreB',
+	'vodUrl',
+	'mpLink',
+	'referee',
+	'streamer',
+	'commentator',
+	'resultType',
+	'note'
+] as const;
+
+type MatchPatch = NonNullable<TournamentEditionOverride['matchPatches']>[string];
+
+function applyMatchPatchFields(match: MatchRecord, patch?: MatchPatch): MatchRecord {
+	if (!patch) return { ...match };
+	const result: Record<string, unknown> = { ...match };
+	const src = patch as Record<string, unknown>;
+	for (const field of MATCH_PATCH_FIELDS) {
+		if (src[field] !== undefined && src[field] !== '') {
+			result[field] = src[field];
+		}
+	}
+	return result as MatchRecord;
+}
+
+function enrichMatchRecord(
+	match: MatchRecord,
+	edition: TournamentEditionOverride | undefined,
+	rosterLookup: ReturnType<typeof buildTeamRosterLookup>,
+	enrichSidePlayer: (p: TournamentPlayer) => TournamentPlayer
+): MatchRecord {
+	const idKey = match.id ?? '';
+	const compositeKey = `${match.round}::${match.teamA}::${match.teamB}`;
+	const patch = edition?.matchPatches?.[idKey] ?? edition?.matchPatches?.[compositeKey];
+
+	const sideA = enrichMatchSide(
+		match.teamA,
+		match.uidA,
+		match.countryA,
+		match.playersA,
+		rosterLookup.get(normalizeEntityKey(match.teamA)),
+		enrichSidePlayer
+	);
+	const sideB = enrichMatchSide(
+		match.teamB,
+		match.uidB,
+		match.countryB,
+		match.playersB,
+		rosterLookup.get(normalizeEntityKey(match.teamB)),
+		enrichSidePlayer
+	);
+
+	const updatedMaps = (patch?.maps ?? match.maps)?.map((mp) => {
+		const playerScoresA = enrichPlayerScoresList(mp.playerScoresA, enrichSidePlayer);
+		const playerScoresB = enrichPlayerScoresList(mp.playerScoresB, enrichSidePlayer);
+		return {
+			...mp,
+			...(playerScoresA ? { playerScoresA } : {}),
+			...(playerScoresB ? { playerScoresB } : {})
+		};
+	});
+
+	return {
+		...applyMatchPatchFields(match, patch),
+		...(sideA.uid ? { uidA: sideA.uid } : {}),
+		...(sideB.uid ? { uidB: sideB.uid } : {}),
+		...(sideA.players?.length ? { playersA: sideA.players } : {}),
+		...(sideB.players?.length ? { playersB: sideB.players } : {}),
+		...(sideA.country ? { countryA: sideA.country } : {}),
+		...(sideB.country ? { countryB: sideB.country } : {}),
+		...(updatedMaps ? { maps: updatedMaps } : {})
+	};
+}
+
+function mergeEditionMeta(
+	tournament: Tournament,
+	edition: TournamentEditionOverride | undefined,
+	tiebreakerSetId: number | undefined
+): Partial<Tournament> {
+	return {
+		...(edition?.description ? { description: edition.description } : {}),
+		...(edition?.bannerUrl ? { bannerUrl: edition.bannerUrl } : {}),
+		...(edition?.accentColor ? { accentColor: edition.accentColor } : {}),
+		...(tiebreakerSetId ? { tiebreakerSetId } : {}),
+		...(edition?.links ? { links: { ...tournament.links, ...edition.links } } : {}),
+		...(edition?.rules ? { rules: { ...tournament.rules, ...edition.rules } } : {})
+	};
+}
+
 export function applyTournamentOverrides(
 	tournament: Tournament,
 	entities?: TournamentEntitiesOverride,
 	edition?: TournamentEditionOverride
 ): Tournament {
 	const playerLookup = buildPlayerLookup(entities);
-	const beatmapLookup = new Map<string, BeatmapEntityOverride>();
-	if (entities?.beatmaps) {
-		for (const [k, val] of Object.entries(entities.beatmaps)) {
-			beatmapLookup.set(k.startsWith('b:') ? k : normalizeBeatmapKey(k), val);
-		}
-	}
-
-	// Build a per-tournament player fallback map from populated standings
+	const beatmapLookup = buildBeatmapLookup(entities);
 	const localPlayers = new Map<string, TournamentPlayer>();
-	for (const s of tournament.standings) {
-		for (const p of s.players) {
-			const k = normalizeEntityKey(p.username);
-			if (p.uid || p.countryCode) {
-				localPlayers.set(k, p);
-			}
-		}
-	}
+	indexLocalPlayers(tournament.standings, localPlayers);
+
+	const enrichSidePlayer = (p: TournamentPlayer) => enrichPlayer(p, playerLookup, localPlayers);
 
 	const standings = tournament.standings.map((s) => {
-		const players = s.players.map((p) => enrichPlayer(p, playerLookup, localPlayers));
+		const players = s.players.map(enrichSidePlayer);
 		const countryCode = s.countryCode ?? players[0]?.countryCode;
 		const country = s.country ?? players[0]?.country;
 		return {
@@ -230,27 +411,20 @@ export function applyTournamentOverrides(
 		};
 	});
 
-	// Refresh local players after entity pass so staff/qualifiers/matches inherit entity updates too
-	for (const s of standings) {
-		for (const p of s.players) {
-			if (p.uid || p.countryCode) {
-				localPlayers.set(normalizeEntityKey(p.username), p);
-			}
-		}
-	}
+	indexLocalPlayers(standings, localPlayers);
 
 	const staff = (tournament.staff ?? []).map((group) => ({
 		...group,
-		players: group.players.map((p) => enrichPlayer(p, playerLookup, localPlayers))
+		players: group.players.map(enrichSidePlayer)
 	}));
 
 	const enrichQualList = (list: Tournament['qualifiers']) =>
 		(list ?? []).map((q) => {
-			const matched = enrichPlayer(
-				{ username: q.username, uid: q.uid, countryCode: q.countryCode },
-				playerLookup,
-				localPlayers
-			);
+			const matched = enrichSidePlayer({
+				username: q.username,
+				uid: q.uid,
+				countryCode: q.countryCode
+			});
 			return {
 				...q,
 				...(matched.uid ? { uid: matched.uid } : {}),
@@ -258,149 +432,31 @@ export function applyTournamentOverrides(
 			};
 		});
 
-	const qualifiers = enrichQualList(tournament.qualifiers);
-	const teamQualifiers = enrichQualList(tournament.teamQualifiers);
-
 	const mappools = (tournament.mappools ?? []).map((round) => {
 		const roundPatch = edition?.mappoolPatches?.[round.round];
-		const maps: TournamentMappoolMap[] = round.maps.map((m) => {
-			const byTitle = beatmapLookup.get(normalizeBeatmapKey(m.title));
-			const byId = m.beatmapId ? beatmapLookup.get(`b:${m.beatmapId}`) : undefined;
-			const ov = byTitle ?? byId;
-			if (!ov) return m;
-
-			const beatmapId = m.beatmapId ?? ov.beatmapId;
-			const beatmapsetId = m.beatmapsetId ?? ov.beatmapsetId;
-			const coverUrl =
-				m.coverUrl ??
-				ov.coverUrl ??
-				(beatmapsetId
-					? `https://assets.ppy.sh/beatmaps/${beatmapsetId}/covers/cover.jpg`
-					: undefined);
-			const url =
-				m.url ??
-				ov.url ??
-				(beatmapsetId && beatmapId
-					? `https://osu.ppy.sh/beatmapsets/${beatmapsetId}#osu/${beatmapId}`
-					: beatmapsetId
-						? `https://osu.ppy.sh/beatmapsets/${beatmapsetId}`
-						: undefined);
-
-			return {
-				...m,
-				...(beatmapId ? { beatmapId } : {}),
-				...(beatmapsetId ? { beatmapsetId } : {}),
-				...(url ? { url } : {}),
-				...(coverUrl ? { coverUrl } : {}),
-				...(m.sr === undefined && ov.sr !== undefined ? { sr: ov.sr } : {}),
-				...(m.ar === undefined && ov.ar !== undefined ? { ar: ov.ar } : {}),
-				...(m.od === undefined && ov.od !== undefined ? { od: ov.od } : {}),
-				...(m.cs === undefined && ov.cs !== undefined ? { cs: ov.cs } : {}),
-				...(m.hp === undefined && ov.hp !== undefined ? { hp: ov.hp } : {}),
-				...(m.bpm === undefined && ov.bpm !== undefined ? { bpm: ov.bpm } : {}),
-				...(m.length === undefined && ov.length !== undefined ? { length: ov.length } : {}),
-				...(m.mapper === undefined && ov.mapper !== undefined ? { mapper: ov.mapper } : {})
-			};
-		});
-
 		return {
 			...round,
 			...(roundPatch?.packUrl ? { packUrl: roundPatch.packUrl } : {}),
-			maps
+			maps: round.maps.map((m) => enrichMappoolMap(m, beatmapLookup))
 		};
 	});
 
 	const rosterLookup = buildTeamRosterLookup(standings);
-	const enrichSidePlayer = (p: TournamentPlayer) => enrichPlayer(p, playerLookup, localPlayers);
+	const matches = (tournament.matches ?? []).map((match) =>
+		enrichMatchRecord(match, edition, rosterLookup, enrichSidePlayer)
+	);
 
-	const matches = (tournament.matches ?? []).map((match) => {
-		const idKey = match.id ?? '';
-		const compositeKey = `${match.round}::${match.teamA}::${match.teamB}`;
-		const patch = edition?.matchPatches?.[idKey] ?? edition?.matchPatches?.[compositeKey];
-
-		const rosterA = rosterLookup.get(normalizeEntityKey(match.teamA));
-		const rosterB = rosterLookup.get(normalizeEntityKey(match.teamB));
-
-		const rawPlayersA = match.playersA ?? rosterA?.players;
-		const rawPlayersB = match.playersB ?? rosterB?.players;
-		const playersA = rawPlayersA?.map(enrichSidePlayer);
-		const playersB = rawPlayersB?.map(enrichSidePlayer);
-
-		const entA = enrichSidePlayer({
-			username: match.teamA,
-			uid: match.uidA,
-			countryCode: match.countryA
-		});
-		const entB = enrichSidePlayer({
-			username: match.teamB,
-			uid: match.uidB,
-			countryCode: match.countryB
-		});
-
-		const uidA = match.uidA ?? (playersA?.length === 1 ? playersA[0].uid : undefined) ?? entA.uid;
-		const uidB = match.uidB ?? (playersB?.length === 1 ? playersB[0].uid : undefined) ?? entB.uid;
-		const countryA =
-			match.countryA ?? rosterA?.countryCode ?? playersA?.[0]?.countryCode ?? entA.countryCode;
-		const countryB =
-			match.countryB ?? rosterB?.countryCode ?? playersB?.[0]?.countryCode ?? entB.countryCode;
-
-		const updatedMaps = (patch?.maps ?? match.maps)?.map((mp) => ({
-			...mp,
-			...(mp.playerScoresA
-				? {
-						playerScoresA: mp.playerScoresA.map((ps) => {
-							const enriched = enrichSidePlayer({ username: ps.username, uid: ps.uid });
-							return { ...ps, ...(enriched.uid ? { uid: enriched.uid } : {}) };
-						})
-					}
-				: {}),
-			...(mp.playerScoresB
-				? {
-						playerScoresB: mp.playerScoresB.map((ps) => {
-							const enriched = enrichSidePlayer({ username: ps.username, uid: ps.uid });
-							return { ...ps, ...(enriched.uid ? { uid: enriched.uid } : {}) };
-						})
-					}
-				: {})
-		}));
-
-		return {
-			...match,
-			...(patch?.scoreA !== undefined ? { scoreA: patch.scoreA } : {}),
-			...(patch?.scoreB !== undefined ? { scoreB: patch.scoreB } : {}),
-			...(patch?.vodUrl ? { vodUrl: patch.vodUrl } : {}),
-			...(patch?.mpLink ? { mpLink: patch.mpLink } : {}),
-			...(patch?.referee ? { referee: patch.referee } : {}),
-			...(patch?.streamer ? { streamer: patch.streamer } : {}),
-			...(patch?.commentator ? { commentator: patch.commentator } : {}),
-			...(patch?.resultType ? { resultType: patch.resultType } : {}),
-			...(patch?.note ? { note: patch.note } : {}),
-			...(uidA ? { uidA } : {}),
-			...(uidB ? { uidB } : {}),
-			...(playersA?.length ? { playersA } : {}),
-			...(playersB?.length ? { playersB } : {}),
-			...(countryA ? { countryA } : {}),
-			...(countryB ? { countryB } : {}),
-			...(updatedMaps ? { maps: updatedMaps } : {})
-		};
-	});
-
-	const derivedTb = resolveTiebreakerSetId(mappools);
-	const tiebreakerSetId = edition?.tiebreakerSetId ?? tournament.tiebreakerSetId ?? derivedTb;
+	const tiebreakerSetId =
+		edition?.tiebreakerSetId ?? tournament.tiebreakerSetId ?? resolveTiebreakerSetId(mappools);
 
 	return {
 		...tournament,
-		...(edition?.description ? { description: edition.description } : {}),
-		...(edition?.bannerUrl ? { bannerUrl: edition.bannerUrl } : {}),
-		...(edition?.accentColor ? { accentColor: edition.accentColor } : {}),
-		...(tiebreakerSetId ? { tiebreakerSetId } : {}),
-		...(edition?.links ? { links: { ...tournament.links, ...edition.links } } : {}),
-		...(edition?.rules ? { rules: { ...tournament.rules, ...edition.rules } } : {}),
+		...mergeEditionMeta(tournament, edition, tiebreakerSetId),
 		standings,
 		staff,
 		mappools,
 		matches,
-		qualifiers,
-		teamQualifiers
+		qualifiers: enrichQualList(tournament.qualifiers),
+		teamQualifiers: enrichQualList(tournament.teamQualifiers)
 	};
 }

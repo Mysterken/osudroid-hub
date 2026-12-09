@@ -186,31 +186,38 @@ export class PlayerAnalyticsScanner {
 		this.lastScoreId = saved.lastScoreId || 0;
 		this.source = source;
 
+		this.hydrateCheckedHashes(saved.checkedHashes);
+		this.rawPpPlays = Array.isArray(saved.rawPpPlays) ? [...saved.rawPpPlays] : [];
+		this.hydrateBestScores(saved.bestScores);
+		this.status = this.normalizeSavedStatus(saved.status);
+
+		if (this.stats.ppTimeline.length === 0 && this.rawPpPlays.length > 0) {
+			this.buildPPTimeline([]);
+		}
+	}
+
+	private hydrateCheckedHashes(savedHashes?: string[]): void {
 		this.checkedHashes.clear();
-		for (const hash of saved.checkedHashes ?? []) {
+		for (const hash of savedHashes ?? []) {
 			this.checkedHashes.add(hash.toLowerCase());
 		}
 		for (const fp of this.stats.firstPlaces) {
 			if (fp.Hash) this.checkedHashes.add(fp.Hash.toLowerCase());
 		}
+	}
 
-		this.rawPpPlays = Array.isArray(saved.rawPpPlays) ? [...saved.rawPpPlays] : [];
-
+	private hydrateBestScores(savedBestScores?: Record<string, BestScoreSummary>): void {
 		this.bestScores.clear();
-		if (saved.bestScores) {
-			for (const [hash, summary] of Object.entries(saved.bestScores)) {
-				this.bestScores.set(hash.toLowerCase(), summary);
-			}
+		if (!savedBestScores) return;
+		for (const [hash, summary] of Object.entries(savedBestScores)) {
+			this.bestScores.set(hash.toLowerCase(), summary);
 		}
+	}
 
-		const savedStatus = saved.status ?? 'idle';
-		this.status = ['scraping_profile', 'scanning_firsts', 'rate_limited'].includes(savedStatus)
-			? 'idle'
-			: savedStatus;
-
-		if (this.stats.ppTimeline.length === 0 && this.rawPpPlays.length > 0) {
-			this.buildPPTimeline([]);
-		}
+	private normalizeSavedStatus(savedStatus?: ScannerStatus): ScannerStatus {
+		const status = savedStatus ?? 'idle';
+		const transient: ScannerStatus[] = ['scraping_profile', 'scanning_firsts', 'rate_limited'];
+		return transient.includes(status) ? 'idle' : status;
 	}
 
 	private async fetchSharedSnapshot(): Promise<Partial<SavedAnalyticsState> | null> {
@@ -494,7 +501,7 @@ export class PlayerAnalyticsScanner {
 		}
 	}
 
-	private buildPPTimeline(top50Plays: Play[]): void {
+	private collectMergedTimelinePlays(top50Plays: Play[]): RawPpPlay[] {
 		const mergedPlays: RawPpPlay[] = [...this.rawPpPlays];
 		const bestRecordedPp = new SvelteMap<string, number>();
 
@@ -505,28 +512,32 @@ export class PlayerAnalyticsScanner {
 			}
 		}
 
-		for (const ppEntry of this.topPpPlays) {
-			const h = ppEntry.hash.toLowerCase().trim();
-			if (ppEntry.pp > (bestRecordedPp.get(h) ?? 0)) {
-				mergedPlays.push(ppEntry);
-				bestRecordedPp.set(h, ppEntry.pp);
+		const addIfHigher = (entry: RawPpPlay) => {
+			const h = entry.hash.toLowerCase().trim();
+			if (entry.pp > (bestRecordedPp.get(h) ?? 0)) {
+				mergedPlays.push(entry);
+				bestRecordedPp.set(h, entry.pp);
 			}
+		};
+
+		for (const ppEntry of this.topPpPlays) {
+			addIfHigher(ppEntry);
 		}
 
 		for (const topPlay of top50Plays) {
-			if (topPlay.MapPP && topPlay.PlayedDate && topPlay.Hash) {
-				const h = String(topPlay.Hash).toLowerCase().trim();
-				if (topPlay.MapPP > (bestRecordedPp.get(h) ?? 0)) {
-					mergedPlays.push({
-						hash: h,
-						date: Math.floor(Date.parse(topPlay.PlayedDate) / 1000),
-						pp: topPlay.MapPP
-					});
-					bestRecordedPp.set(h, topPlay.MapPP);
-				}
-			}
+			if (!topPlay.MapPP || !topPlay.PlayedDate || !topPlay.Hash) continue;
+			addIfHigher({
+				hash: String(topPlay.Hash).toLowerCase().trim(),
+				date: Math.floor(Date.parse(topPlay.PlayedDate) / 1000),
+				pp: topPlay.MapPP
+			});
 		}
 
+		return mergedPlays;
+	}
+
+	private buildPPTimeline(top50Plays: Play[]): void {
+		const mergedPlays = this.collectMergedTimelinePlays(top50Plays);
 		if (mergedPlays.length === 0) return;
 
 		mergedPlays.sort((a, b) => a.date - b.date);
@@ -536,18 +547,14 @@ export class PlayerAnalyticsScanner {
 		let currentMonthStr = '';
 
 		for (const play of mergedPlays) {
-			const dateObj = new SvelteDate(play.date * 1000);
-			const playMonth = dateObj.toISOString().slice(0, 7);
-
+			const playMonth = new SvelteDate(play.date * 1000).toISOString().slice(0, 7);
 			if (currentMonthStr !== '' && currentMonthStr !== playMonth) {
 				this.pushTimelineMonth(currentMonthStr, bestPlays);
 			}
-
 			currentMonthStr = playMonth;
 
 			const normalizedHash = String(play.hash).toLowerCase().trim();
-			const currentBest = bestPlays.get(normalizedHash) || 0;
-			if (play.pp > currentBest) {
+			if (play.pp > (bestPlays.get(normalizedHash) || 0)) {
 				bestPlays.set(normalizedHash, play.pp);
 			}
 		}

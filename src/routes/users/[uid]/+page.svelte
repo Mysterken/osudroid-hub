@@ -24,6 +24,7 @@
 	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import FirstPlaces from '#lib/components/users/first-places/FirstPlaces.svelte';
 	import TournamentHistory from '#lib/components/users/tournaments/TournamentHistory.svelte';
+	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 	import { buildRoleBadges, type ProfileBadge } from '#lib/models/badge.ts';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
 
@@ -315,13 +316,16 @@
 
 			<!-- Main Content -->
 			<div class="flex flex-col gap-8">
-				<ProfileInfoDesktop
-					id={user.UserId}
-					username={user.Username}
-					country={user.Region}
-					{bannerHash}
-					badges={allBadges}
-				/>
+				<div class="flex flex-col">
+					<ProfileInfoDesktop
+						id={user.UserId}
+						username={user.Username}
+						country={user.Region}
+						{bannerHash}
+						hasBadges={allBadges.length > 0}
+					/>
+					<ProfileBadges badges={allBadges} />
+				</div>
 				{#if scanner}
 					<AnalyticsDashboard
 						{scanner}
@@ -357,25 +361,28 @@
 				tablet-sm:gap-5 tablet-sm:p-5
 				tablet-lg:gap-6 tablet-lg:p-6"
 		>
-			<ProfileInfoMobile
-				id={user.UserId}
-				source={user.Source}
-				username={user.Username}
-				country={user.Region}
-				{bannerHash}
-				badges={allBadges}
-				globalRanking={globalRank}
-				countryRanking={countryRank}
-				scoreRanking={scoreRank}
-				ppRanking={ppRank}
-				performancePoints={user.OverallPP}
-				simulatedPerformancePoints={simulatedPP}
-				score={user.OverallScore}
-				accuracy={user.OverallAccuracy}
-				playcount={user.OverallPlaycount}
-				{registered}
-				{lastLogin}
-			/>
+			<div class="flex flex-col">
+				<ProfileInfoMobile
+					id={user.UserId}
+					source={user.Source}
+					username={user.Username}
+					country={user.Region}
+					{bannerHash}
+					hasBadges={allBadges.length > 0}
+					globalRanking={globalRank}
+					countryRanking={countryRank}
+					scoreRanking={scoreRank}
+					ppRanking={ppRank}
+					performancePoints={user.OverallPP}
+					simulatedPerformancePoints={simulatedPP}
+					score={user.OverallScore}
+					accuracy={user.OverallAccuracy}
+					playcount={user.OverallPlaycount}
+					{registered}
+					{lastLogin}
+				/>
+				<ProfileBadges badges={allBadges} />
+			</div>
 			{#if scanner}
 				<AnalyticsDashboard
 					{scanner}

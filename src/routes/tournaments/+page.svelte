@@ -128,54 +128,64 @@
 		};
 	});
 
-	function getSearchHits(
-		t: TournamentSummary,
-		query: string
-	): Array<{ kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; hash: string }> {
-		const q = query.trim().toLowerCase();
-		if (!q) return [];
-		const hits: Array<{ kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; hash: string }> =
-			[];
-		const idx = t.searchIndex;
+	type SearchHit = { kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; hash: string };
 
-		const matchedPlayers = new SvelteSet<string>();
-		for (const p of idx?.players ?? []) {
-			if (p.toLowerCase().includes(q)) matchedPlayers.add(p);
+	function collectMatchingPlayers(t: TournamentSummary, q: string): SvelteSet<string> {
+		const matched = new SvelteSet<string>();
+		for (const p of t.searchIndex?.players ?? []) {
+			if (p.toLowerCase().includes(q)) matched.add(p);
 		}
 		for (const s of t.podium) {
 			for (const p of s.players) {
-				if (p.username.toLowerCase().includes(q)) matchedPlayers.add(p.username);
+				if (p.username.toLowerCase().includes(q)) matched.add(p.username);
 			}
 		}
-		for (const p of matchedPlayers) {
-			if (hits.length >= 3) break;
-			hits.push({ kind: 'Player', label: p, hash: `#standings=${encodeURIComponent(p)}` });
-		}
+		return matched;
+	}
 
-		for (const team of idx?.teams ?? []) {
+	function appendCategoryHits(
+		hits: SearchHit[],
+		items: Iterable<string>,
+		q: string,
+		kind: SearchHit['kind'],
+		toHash: (item: string) => string
+	): void {
+		for (const item of items) {
 			if (hits.length >= 3) break;
-			if (team.toLowerCase().includes(q)) {
-				hits.push({ kind: 'Team', label: team, hash: `#standings=${encodeURIComponent(team)}` });
+			if (item.toLowerCase().includes(q)) {
+				hits.push({ kind, label: item, hash: toHash(item) });
 			}
 		}
+	}
 
-		for (const staffName of idx?.staff ?? []) {
-			if (hits.length >= 3) break;
-			if (staffName.toLowerCase().includes(q)) {
-				hits.push({
-					kind: 'Staff',
-					label: staffName,
-					hash: `#staff=${encodeURIComponent(staffName)}`
-				});
-			}
-		}
+	function getSearchHits(t: TournamentSummary, query: string): SearchHit[] {
+		const q = query.trim().toLowerCase();
+		if (!q) return [];
+		const hits: SearchHit[] = [];
+		const idx = t.searchIndex;
 
-		for (const mapName of idx?.maps ?? []) {
-			if (hits.length >= 3) break;
-			if (mapName.toLowerCase().includes(q)) {
-				hits.push({ kind: 'Map', label: mapName, hash: '#mappools' });
-			}
-		}
+		appendCategoryHits(
+			hits,
+			collectMatchingPlayers(t, q),
+			q,
+			'Player',
+			(p) => `#standings=${encodeURIComponent(p)}`
+		);
+		appendCategoryHits(
+			hits,
+			idx?.teams ?? [],
+			q,
+			'Team',
+			(team) => `#standings=${encodeURIComponent(team)}`
+		);
+		appendCategoryHits(
+			hits,
+			idx?.staff ?? [],
+			q,
+			'Staff',
+			(staffName) => `#staff=${encodeURIComponent(staffName)}`
+		);
+		appendCategoryHits(hits, idx?.maps ?? [], q, 'Map', () => '#mappools');
 
 		return hits;
 	}

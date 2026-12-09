@@ -15,28 +15,71 @@ const meta: ArchiveManifestEntry = {
 	format: '1v1'
 };
 
-function enrichMatchesFromResultSheet(matches: TournamentMatch[], grid: Grid): TournamentMatch[] {
-	const pairMap = new Map<
-		string,
-		{
-			bansA: string[];
-			bansB: string[];
-			picksA: string[];
-			picksB: string[];
-			maps: NonNullable<TournamentMatch['maps']>;
+type Oddt11MatchDetail = {
+	bansA: string[];
+	bansB: string[];
+	picksA: string[];
+	picksB: string[];
+	maps: NonNullable<TournamentMatch['maps']>;
+};
+
+function normOddt11Player(name: string): string {
+	return name
+		.trim()
+		.toLowerCase()
+		.replace(/^roselia_aizawa$/, 'rosalie_aizawa');
+}
+
+function parseOddt11ScoreCell(s?: string): number | undefined {
+	const raw = (s ?? '').replace(/\([^)]*\)/g, '').replace(/[^\d]/g, '');
+	return raw ? Number(raw) : undefined;
+}
+
+function parseSlotBan(raw?: string): string[] {
+	const value = (raw ?? '').trim().toUpperCase();
+	return SLOT_REGEX.test(value) ? [value] : [];
+}
+
+function parseOddt11MapColumn(
+	grid: Grid,
+	r: number,
+	c: number,
+	picksA: string[],
+	picksB: string[]
+): NonNullable<TournamentMatch['maps']>[number] | null {
+	const sA = parseOddt11ScoreCell(grid[r][c]?.text);
+	const sB = parseOddt11ScoreCell(grid[r + 4][c]?.text);
+	if (sA === undefined && sB === undefined) return null;
+
+	const pickDir = (grid[r + 2]?.[c]?.text ?? '').trim().toUpperCase();
+	const rawSlotCand = (grid[r + 2]?.[c + 1]?.text ?? '').trim().toUpperCase();
+	const slotCand = SLOT_REGEX.test(rawSlotCand) ? rawSlotCand : pickDir === 'TB' ? 'TB' : '';
+	const hasValidSlot = SLOT_REGEX.test(slotCand);
+	if (!hasValidSlot && Math.max(sA ?? 0, sB ?? 0) < 100) return null;
+
+	let pickedBy: 'A' | 'B' | 'TB' | undefined;
+	if (hasValidSlot) {
+		if (slotCand === 'TB') pickedBy = 'TB';
+		else if (pickDir === '▲') {
+			picksA.push(slotCand);
+			pickedBy = 'A';
+		} else if (pickDir === '▼') {
+			picksB.push(slotCand);
+			pickedBy = 'B';
 		}
-	>();
+	}
 
-	const normPlayer = (name: string) =>
-		name
-			.trim()
-			.toLowerCase()
-			.replace(/^roselia_aizawa$/, 'rosalie_aizawa');
-
-	const parseScoreCell = (s?: string): number | undefined => {
-		const raw = (s ?? '').replace(/\([^)]*\)/g, '').replace(/[^\d]/g, '');
-		return raw ? Number(raw) : undefined;
+	return {
+		...(hasValidSlot ? { slot: slotCand } : {}),
+		...(pickedBy ? { pickedBy } : {}),
+		scoreA: sA ?? 0,
+		scoreB: sB ?? 0,
+		...(sA !== sB ? { winner: (sA ?? 0) > (sB ?? 0) ? 'A' : 'B' } : {})
 	};
+}
+
+function buildOddt11PairMap(grid: Grid): Map<string, Oddt11MatchDetail> {
+	const pairMap = new Map<string, Oddt11MatchDetail>();
 
 	for (let r = 0; r < grid.length - 4; r++) {
 		const c1 = (grid[r][1]?.text ?? '').trim();
@@ -48,90 +91,66 @@ function enrichMatchesFromResultSheet(matches: TournamentMatch[], grid: Grid): T
 		const playerB = (rowB?.[3]?.text ?? '').trim();
 		if (!playerA || !playerB) continue;
 
-		const banA = SLOT_REGEX.test((rowA[5]?.text ?? '').trim().toUpperCase())
-			? [rowA[5].text.trim().toUpperCase()]
-			: [];
-		const banB = SLOT_REGEX.test((rowB[5]?.text ?? '').trim().toUpperCase())
-			? [rowB[5].text.trim().toUpperCase()]
-			: [];
 		const picksA: string[] = [];
 		const picksB: string[] = [];
 		const maps: NonNullable<TournamentMatch['maps']> = [];
 
 		for (let c = 7; c < Math.min(rowA.length, 25); c += 2) {
-			const sA = parseScoreCell(rowA[c]?.text);
-			const sB = parseScoreCell(rowB[c]?.text);
-			if (sA === undefined && sB === undefined) continue;
-
-			const pickDir = (grid[r + 2]?.[c]?.text ?? '').trim().toUpperCase();
-			const rawSlotCand = (grid[r + 2]?.[c + 1]?.text ?? '').trim().toUpperCase();
-			const slotCand = SLOT_REGEX.test(rawSlotCand) ? rawSlotCand : pickDir === 'TB' ? 'TB' : '';
-			if (!SLOT_REGEX.test(slotCand) && Math.max(sA ?? 0, sB ?? 0) < 100) continue;
-			let pickedBy: 'A' | 'B' | 'TB' | undefined;
-			if (SLOT_REGEX.test(slotCand)) {
-				if (slotCand === 'TB') pickedBy = 'TB';
-				else if (pickDir === '▲') {
-					picksA.push(slotCand);
-					pickedBy = 'A';
-				} else if (pickDir === '▼') {
-					picksB.push(slotCand);
-					pickedBy = 'B';
-				}
-			}
-
-			maps.push({
-				...(SLOT_REGEX.test(slotCand) ? { slot: slotCand } : {}),
-				...(pickedBy ? { pickedBy } : {}),
-				scoreA: sA ?? 0,
-				scoreB: sB ?? 0,
-				...(sA !== sB ? { winner: (sA ?? 0) > (sB ?? 0) ? 'A' : 'B' } : {})
-			});
+			const map = parseOddt11MapColumn(grid, r, c, picksA, picksB);
+			if (map) maps.push(map);
 		}
 
-		const key = `${normPlayer(playerA)}::${normPlayer(playerB)}`;
-		pairMap.set(key, { bansA: banA, bansB: banB, picksA, picksB, maps });
+		const key = `${normOddt11Player(playerA)}::${normOddt11Player(playerB)}`;
+		pairMap.set(key, {
+			bansA: parseSlotBan(rowA[5]?.text),
+			bansB: parseSlotBan(rowB[5]?.text),
+			picksA,
+			picksB,
+			maps
+		});
 	}
 
+	return pairMap;
+}
+
+function flipOddt11Detail(detail: Oddt11MatchDetail): Oddt11MatchDetail {
+	return {
+		bansA: detail.bansB,
+		bansB: detail.bansA,
+		picksA: detail.picksB,
+		picksB: detail.picksA,
+		maps: detail.maps.map((mp) => ({
+			...(mp.slot ? { slot: mp.slot } : {}),
+			...(mp.pickedBy
+				? { pickedBy: mp.pickedBy === 'A' ? 'B' : mp.pickedBy === 'B' ? 'A' : mp.pickedBy }
+				: {}),
+			scoreA: mp.scoreB,
+			scoreB: mp.scoreA,
+			...(mp.winner ? { winner: mp.winner === 'A' ? 'B' : 'A' } : {})
+		}))
+	};
+}
+
+function applyOddt11Detail(m: TournamentMatch, detail: Oddt11MatchDetail): TournamentMatch {
+	return {
+		...m,
+		...(detail.bansA.length > 0 ? { bansA: detail.bansA } : {}),
+		...(detail.bansB.length > 0 ? { bansB: detail.bansB } : {}),
+		...(detail.picksA.length > 0 ? { picksA: detail.picksA } : {}),
+		...(detail.picksB.length > 0 ? { picksB: detail.picksB } : {}),
+		...(detail.maps.length > 0 ? { maps: detail.maps } : {})
+	};
+}
+
+function enrichMatchesFromResultSheet(matches: TournamentMatch[], grid: Grid): TournamentMatch[] {
+	const pairMap = buildOddt11PairMap(grid);
+
 	return matches.map((m) => {
-		const kDirect = `${normPlayer(m.teamA)}::${normPlayer(m.teamB)}`;
-		const direct = pairMap.get(kDirect);
-		if (direct) {
-			return {
-				...m,
-				...(direct.bansA.length > 0 ? { bansA: direct.bansA } : {}),
-				...(direct.bansB.length > 0 ? { bansB: direct.bansB } : {}),
-				...(direct.picksA.length > 0 ? { picksA: direct.picksA } : {}),
-				...(direct.picksB.length > 0 ? { picksB: direct.picksB } : {}),
-				...(direct.maps.length > 0 ? { maps: direct.maps } : {})
-			};
-		}
-		const kReversed = `${normPlayer(m.teamB)}::${normPlayer(m.teamA)}`;
-		const reversed = pairMap.get(kReversed);
-		if (reversed) {
-			return {
-				...m,
-				...(reversed.bansB.length > 0 ? { bansA: reversed.bansB } : {}),
-				...(reversed.bansA.length > 0 ? { bansB: reversed.bansA } : {}),
-				...(reversed.picksB.length > 0 ? { picksA: reversed.picksB } : {}),
-				...(reversed.picksA.length > 0 ? { picksB: reversed.picksA } : {}),
-				...(reversed.maps.length > 0
-					? {
-							maps: reversed.maps.map((mp) => ({
-								...(mp.slot ? { slot: mp.slot } : {}),
-								...(mp.pickedBy
-									? {
-											pickedBy: mp.pickedBy === 'A' ? 'B' : mp.pickedBy === 'B' ? 'A' : mp.pickedBy
-										}
-									: {}),
-								scoreA: mp.scoreB,
-								scoreB: mp.scoreA,
-								...(mp.winner ? { winner: mp.winner === 'A' ? 'B' : 'A' } : {})
-							}))
-						}
-					: {})
-			};
-		}
-		return m;
+		const direct = pairMap.get(`${normOddt11Player(m.teamA)}::${normOddt11Player(m.teamB)}`);
+		if (direct) return applyOddt11Detail(m, direct);
+
+		const reversed = pairMap.get(`${normOddt11Player(m.teamB)}::${normOddt11Player(m.teamA)}`);
+		return reversed ? applyOddt11Detail(m, flipOddt11Detail(reversed)) : m;
 	});
 }
 

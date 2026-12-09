@@ -4,8 +4,6 @@
 	import { timeAgo } from '#lib/utils/time.ts';
 	import { getCountryName } from '#lib/utils/countries.ts';
 	import { getPlayerAvatarUrl, getPlayerBannerUrl } from '#lib/utils/user.ts';
-	import type { ProfileBadge } from '#lib/models/badge.ts';
-	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 
 	let {
 		id,
@@ -13,7 +11,7 @@
 		username,
 		country,
 		bannerHash = undefined,
-		badges = [],
+		hasBadges = false,
 		globalRanking,
 		countryRanking,
 		scoreRanking,
@@ -31,7 +29,7 @@
 		username: string;
 		country: string;
 		bannerHash?: string | null;
-		badges?: ProfileBadge[];
+		hasBadges?: boolean;
 		globalRanking?: number;
 		countryRanking?: number;
 		scoreRanking?: number;
@@ -171,7 +169,7 @@
 	</div>
 {/snippet}
 
-<ContentCard sx="relative overflow-hidden">
+<ContentCard sx="relative overflow-hidden {hasBadges ? 'rounded-b-none! border-b-0!' : ''}">
 	{#if bannerLink && !isBannerError}
 		<div
 			class="absolute top-0 inset-x-0 h-[45%] tablet-sm:inset-0 tablet-sm:h-full z-0 pointer-events-none transition-opacity duration-500 ease-out {isBannerLoaded
@@ -201,11 +199,6 @@
 	>
 		<div class="flex flex-col gap-2.5">
 			{@render userIdentity()}
-			{#if badges.length > 0}
-				<div class="px-1">
-					<ProfileBadges {badges} />
-				</div>
-			{/if}
 			{@render userRankings()}
 		</div>
 

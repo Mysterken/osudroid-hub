@@ -23,39 +23,160 @@ const meta: ArchiveManifestEntry = {
 	format: '2v2'
 };
 
+function parseOddt6Score(s?: string): number | undefined {
+	const raw = (s ?? '').replace(/,/g, '').trim();
+	if (!raw) return undefined;
+	if (/^failed$/i.test(raw)) return 0;
+	return /^\d+$/.test(raw) ? Number(raw) : undefined;
+}
+
+function detectOddt6SectionHeading(row: Grid[number]): string | null {
+	if (row[4]?.text.trim()) return null;
+	const joined = row
+		.map((c) => c.text.trim())
+		.join(' ')
+		.toUpperCase();
+	const heading = /\b3RD\s*PLACE\b/.test(joined)
+		? '3RD PLACE'
+		: ROUND_HEADINGS.find((h) => joined.includes(h));
+	if (!heading) return null;
+	return row.find((c) => c.text.trim())?.text.trim() ?? heading;
+}
+
+function findBlockInt(rows: Grid, col: number): number {
+	for (const sr of rows) {
+		const v = (sr[col]?.text ?? '').trim();
+		if (/^\d{1,2}$/.test(v)) return Number(v);
+	}
+	return Number.NaN;
+}
+
+function findOddt6ResultScores(
+	blockA: Grid,
+	blockB: Grid
+): { resCol: number; scoreA: number; scoreB: number } | null {
+	for (const colCand of [32, 28, 24, 20]) {
+		const scoreA = findBlockInt(blockA, colCand);
+		const scoreB = findBlockInt(blockB, colCand);
+		if (Number.isFinite(scoreA) && Number.isFinite(scoreB)) {
+			return { resCol: colCand, scoreA, scoreB };
+		}
+	}
+	return null;
+}
+
+function collectSidePlayerScores(
+	p1: string,
+	s1: number | undefined,
+	p2: string,
+	s2: number | undefined
+): Array<{ username: string; score: number }> {
+	return [
+		{ username: p1, score: s1 },
+		{ username: p2, score: s2 }
+	].filter(
+		(e): e is { username: string; score: number } => Boolean(e.username) && e.score !== undefined
+	);
+}
+
+function resolveOddt6Picker(
+	slot: string,
+	pickA: string,
+	pickB: string
+): 'A' | 'B' | 'TB' | undefined {
+	if (slot === 'TB') return 'TB';
+	if (SLOT_REGEX.test(pickA)) return 'A';
+	return SLOT_REGEX.test(pickB) ? 'B' : undefined;
+}
+
+function parseOddt6Maps(
+	blockA: Grid,
+	blockB: Grid,
+	banCol: number,
+	pA1: string,
+	pB1: string
+): NonNullable<TournamentMatch['maps']> {
+	const pA2 = (blockA[1][4]?.text ?? '').trim();
+	const pB2 = (blockB[1][4]?.text ?? '').trim();
+	const maps: NonNullable<TournamentMatch['maps']> = [];
+
+	for (let c = 5; c < banCol; c += 2) {
+		const pickA = (blockA[0][c]?.text ?? '').trim().toUpperCase();
+		const pickB = (blockB[0][c]?.text ?? '').trim().toUpperCase();
+		const slot = pickA || pickB;
+		const sA1 = parseOddt6Score(blockA[0][c + 1]?.text);
+		const sB1 = parseOddt6Score(blockB[0][c + 1]?.text);
+		if (!SLOT_REGEX.test(slot) || (sA1 === undefined && sB1 === undefined)) continue;
+
+		const sA2 = parseOddt6Score(blockA[1][c + 1]?.text);
+		const sB2 = parseOddt6Score(blockB[1][c + 1]?.text);
+		const totA = (sA1 ?? 0) + (sA2 ?? 0);
+		const totB = (sB1 ?? 0) + (sB2 ?? 0);
+		const pickedBy = resolveOddt6Picker(slot, pickA, pickB);
+		const playerScoresA = collectSidePlayerScores(pA1, sA1, pA2, sA2);
+		const playerScoresB = collectSidePlayerScores(pB1, sB1, pB2, sB2);
+
+		maps.push({
+			slot,
+			...(pickedBy ? { pickedBy } : {}),
+			scoreA: totA,
+			scoreB: totB,
+			...(totA !== totB ? { winner: totA > totB ? 'A' : 'B' } : {}),
+			...(playerScoresA.length > 0 ? { playerScoresA } : {}),
+			...(playerScoresB.length > 0 ? { playerScoresB } : {})
+		});
+	}
+
+	return maps;
+}
+
+function classifyOddt6Round(
+	currentSection: string,
+	sectionMatchIndex: number,
+	r: number
+): { round: string; bracket: TournamentMatch['bracket'] } {
+	if (/^3rd\s*place$/i.test(currentSection)) {
+		return { round: 'Losers Finals', bracket: 'lower' };
+	}
+	if (/^round of 16$/i.test(currentSection) && sectionMatchIndex >= 8) {
+		return { round: 'Losers Round 1', bracket: 'lower' };
+	}
+	if (/^quarter\s*final$/i.test(currentSection) && sectionMatchIndex >= 4) {
+		return { round: 'Losers Quarterfinals', bracket: 'lower' };
+	}
+	if (/^semi\s*final$/i.test(currentSection) && sectionMatchIndex >= 4) {
+		return { round: 'Losers Round 4', bracket: 'lower' };
+	}
+	if (/^semi\s*final$/i.test(currentSection) && sectionMatchIndex >= 2) {
+		return { round: 'Losers Round 3', bracket: 'lower' };
+	}
+	if (/^final$/i.test(currentSection) && (r >= 199 || sectionMatchIndex >= 1)) {
+		return { round: 'Losers Semifinals', bracket: 'lower' };
+	}
+	return inferBracketAndRound(undefined, currentSection);
+}
+
+function parseOddt6Ban(row: Grid[number], col: number): string[] {
+	const value = (row[col]?.text ?? '').trim().toUpperCase();
+	return SLOT_REGEX.test(value) ? [value] : [];
+}
+
 function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 	const matches: TournamentMatch[] = [];
 	let currentSection = 'Qualifiers';
 	let sectionMatchIndex = 0;
 
-	const toScore = (s?: string): number | undefined => {
-		const raw = (s ?? '').replace(/,/g, '').trim();
-		if (!raw) return undefined;
-		if (/^failed$/i.test(raw)) return 0;
-		return /^\d+$/.test(raw) ? Number(raw) : undefined;
-	};
-
 	for (let r = 0; r < grid.length - 3; r++) {
-		const joined = grid[r]
-			.map((c) => c.text.trim())
-			.join(' ')
-			.toUpperCase();
-		const isThirdPlace = /\b3RD\s*PLACE\b/.test(joined) && !grid[r][4]?.text.trim();
-		const heading = isThirdPlace
-			? '3RD PLACE'
-			: ROUND_HEADINGS.find((h) => joined.includes(h) && !grid[r][4]?.text.trim());
+		const heading = detectOddt6SectionHeading(grid[r]);
 		if (heading) {
-			currentSection = grid[r].find((c) => c.text.trim())?.text.trim() ?? heading;
+			currentSection = heading;
 			sectionMatchIndex = 0;
 			continue;
 		}
-
-		// Header row: Time | Local | Team | Player | Pick ...
 		if (/^team$/i.test(grid[r][3]?.text ?? '') && /^player$/i.test(grid[r][4]?.text ?? '')) {
 			continue;
 		}
 
-		// 4-row team match block: row r col 3 = Team A, row r+2 col 3 = Team B
 		const teamA = (grid[r][3]?.text ?? '').trim();
 		const pA1 = (grid[r][4]?.text ?? '').trim();
 		const teamB = (grid[r + 2][3]?.text ?? '').trim();
@@ -64,108 +185,17 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 
 		const blockA = [grid[r], grid[r + 1]];
 		const blockB = [grid[r + 2], grid[r + 3]];
+		const result = findOddt6ResultScores(blockA, blockB);
+		if (!result) continue;
 
-		const findInBlock = (rows: Grid, col: number) => {
-			for (const sr of rows) {
-				const v = (sr[col]?.text ?? '').trim();
-				if (/^\d{1,2}$/.test(v)) return Number(v);
-			}
-			return Number.NaN;
-		};
-
-		let resCol = -1;
-		let scoreA = Number.NaN;
-		let scoreB = Number.NaN;
-		for (const colCand of [32, 28, 24, 20]) {
-			const a = findInBlock(blockA, colCand);
-			const b = findInBlock(blockB, colCand);
-			if (Number.isFinite(a) && Number.isFinite(b)) {
-				resCol = colCand;
-				scoreA = a;
-				scoreB = b;
-				break;
-			}
-		}
-		if (resCol === -1 || !Number.isFinite(scoreA) || !Number.isFinite(scoreB)) continue;
-
-		const banCol = resCol - 1;
-		const pA2 = (blockA[1][4]?.text ?? '').trim();
-		const pB2 = (blockB[1][4]?.text ?? '').trim();
-		const maps: NonNullable<TournamentMatch['maps']> = [];
-		for (let c = 5; c < banCol; c += 2) {
-			const pickA = (blockA[0][c]?.text ?? '').trim().toUpperCase();
-			const pickB = (blockB[0][c]?.text ?? '').trim().toUpperCase();
-			const slot = pickA || pickB;
-			const sA1 = toScore(blockA[0][c + 1]?.text);
-			const sA2 = toScore(blockA[1][c + 1]?.text);
-			const sB1 = toScore(blockB[0][c + 1]?.text);
-			const sB2 = toScore(blockB[1][c + 1]?.text);
-			if (SLOT_REGEX.test(slot) && (sA1 !== undefined || sB1 !== undefined)) {
-				const totA = (sA1 ?? 0) + (sA2 ?? 0);
-				const totB = (sB1 ?? 0) + (sB2 ?? 0);
-				const pickedBy =
-					slot === 'TB'
-						? ('TB' as const)
-						: SLOT_REGEX.test(pickA)
-							? ('A' as const)
-							: SLOT_REGEX.test(pickB)
-								? ('B' as const)
-								: undefined;
-				const playerScoresA = [
-					{ username: pA1, score: sA1 },
-					{ username: pA2, score: sA2 }
-				].filter(
-					(e): e is { username: string; score: number } =>
-						Boolean(e.username) && e.score !== undefined
-				);
-				const playerScoresB = [
-					{ username: pB1, score: sB1 },
-					{ username: pB2, score: sB2 }
-				].filter(
-					(e): e is { username: string; score: number } =>
-						Boolean(e.username) && e.score !== undefined
-				);
-				maps.push({
-					slot,
-					...(pickedBy ? { pickedBy } : {}),
-					scoreA: totA,
-					scoreB: totB,
-					...(totA !== totB ? { winner: totA > totB ? 'A' : 'B' } : {}),
-					...(playerScoresA.length > 0 ? { playerScoresA } : {}),
-					...(playerScoresB.length > 0 ? { playerScoresB } : {})
-				});
-			}
-		}
-
-		const banA = SLOT_REGEX.test((blockA[0][banCol]?.text ?? '').trim().toUpperCase())
-			? [blockA[0][banCol].text.trim().toUpperCase()]
-			: [];
-		const banB = SLOT_REGEX.test((blockB[0][banCol]?.text ?? '').trim().toUpperCase())
-			? [blockB[0][banCol].text.trim().toUpperCase()]
-			: [];
-		const isBronze = /^3rd\s*place$/i.test(currentSection);
-		let info: { round: string; bracket: TournamentMatch['bracket'] };
-		if (isBronze) {
-			info = { round: 'Losers Finals', bracket: 'lower' };
-		} else if (/^round of 16$/i.test(currentSection) && sectionMatchIndex >= 8) {
-			info = { round: 'Losers Round 1', bracket: 'lower' };
-		} else if (/^quarter\s*final$/i.test(currentSection) && sectionMatchIndex >= 4) {
-			info = { round: 'Losers Quarterfinals', bracket: 'lower' };
-		} else if (/^semi\s*final$/i.test(currentSection) && sectionMatchIndex >= 4) {
-			info = { round: 'Losers Round 4', bracket: 'lower' };
-		} else if (/^semi\s*final$/i.test(currentSection) && sectionMatchIndex >= 2) {
-			info = { round: 'Losers Round 3', bracket: 'lower' };
-		} else if (/^final$/i.test(currentSection) && (r >= 199 || sectionMatchIndex >= 1)) {
-			info = { round: 'Losers Semifinals', bracket: 'lower' };
-		} else {
-			info = inferBracketAndRound(undefined, currentSection);
-		}
-		sectionMatchIndex++;
-
-		const resultType =
-			maps.length === 0 && (scoreA + scoreB === 1 || (scoreA === 0 && scoreB === 0))
-				? ('wbd' as const)
-				: undefined;
+		const banCol = result.resCol - 1;
+		const maps = parseOddt6Maps(blockA, blockB, banCol, pA1, pB1);
+		const banA = parseOddt6Ban(blockA[0], banCol);
+		const banB = parseOddt6Ban(blockB[0], banCol);
+		const info = classifyOddt6Round(currentSection, sectionMatchIndex++, r);
+		const isWbd =
+			maps.length === 0 &&
+			(result.scoreA + result.scoreB === 1 || (result.scoreA === 0 && result.scoreB === 0));
 
 		matches.push({
 			id: `M-${matches.length + 1}`,
@@ -174,12 +204,12 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 			date: blockA[1][1]?.text.trim() || undefined,
 			teamA,
 			teamB,
-			scoreA,
-			scoreB,
+			scoreA: result.scoreA,
+			scoreB: result.scoreB,
 			...(banA.length > 0 ? { bansA: banA } : {}),
 			...(banB.length > 0 ? { bansB: banB } : {}),
 			...(maps.length > 0 ? { maps } : {}),
-			...(resultType ? { resultType } : {})
+			...(isWbd ? { resultType: 'wbd' as const } : {})
 		});
 
 		r += 3;

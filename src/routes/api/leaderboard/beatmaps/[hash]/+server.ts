@@ -5,6 +5,37 @@ import { upsertBeatmapLeaders } from '#lib/services/analyticsStore.ts';
 import { NotFoundError, ApiError } from '#lib/services/errors/userErrors.ts';
 import logger from '#lib/utils/logger.ts';
 import { beatmapHashSchema, beatmapScoresQuerySchema } from '#lib/validation/apiSchemas.ts';
+import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
+
+function recordTopLeaderSnapshot(hash: string, top: BeatmapScore): void {
+	try {
+		upsertBeatmapLeaders([
+			{
+				hash,
+				topUid: top.uid ?? null,
+				topUsername: top.username ?? null,
+				topScore: top.score ?? 0,
+				topPp: top.pp ?? null,
+				topScoreId: top.id ?? null,
+				checkedAt: Math.floor(Date.now() / 1000)
+			}
+		]);
+	} catch (err) {
+		logger.warn({ err }, '⚠️ Non-fatal error recording beatmap leader snapshot');
+	}
+}
+
+function handleBeatmapScoresError(error: unknown): Response {
+	if (error instanceof NotFoundError) {
+		return Response.json([], { status: 200 });
+	}
+	if (error instanceof ApiError) {
+		logger.error({ error }, '❌ osu!droid API error fetching beatmap scores');
+		return Response.json({ error: 'Failed to fetch beatmap scores' }, { status: 502 });
+	}
+	logger.error({ error }, '❌ Unexpected error fetching beatmap scores');
+	return Response.json({ error: 'Internal server error' }, { status: 500 });
+}
 
 export const GET: RequestHandler = async ({ params, url }) => {
 	const parsedHash = v.safeParse(beatmapHashSchema, params.hash);
@@ -19,7 +50,6 @@ export const GET: RequestHandler = async ({ params, url }) => {
 		order: url.searchParams.get('order') ?? undefined,
 		page: url.searchParams.get('page') ?? undefined
 	});
-
 	if (!parsedQuery.success) {
 		return Response.json(
 			{ error: parsedQuery.issues[0]?.message ?? 'Invalid query parameters' },
@@ -35,34 +65,11 @@ export const GET: RequestHandler = async ({ params, url }) => {
 		const scores = await fetchBeatmapScoresFromApi(hash, order, page);
 
 		if (order === 'score' && page === 0 && scores.length > 0) {
-			try {
-				const top = scores[0];
-				upsertBeatmapLeaders([
-					{
-						hash,
-						topUid: top.uid ?? null,
-						topUsername: top.username ?? null,
-						topScore: top.score ?? 0,
-						topPp: top.pp ?? null,
-						topScoreId: top.id ?? null,
-						checkedAt: Math.floor(Date.now() / 1000)
-					}
-				]);
-			} catch (err) {
-				logger.warn({ err }, '⚠️ Non-fatal error recording beatmap leader snapshot');
-			}
+			recordTopLeaderSnapshot(hash, scores[0]);
 		}
 
 		return Response.json(scores);
 	} catch (error) {
-		if (error instanceof NotFoundError) {
-			return Response.json([], { status: 200 });
-		}
-		if (error instanceof ApiError) {
-			logger.error({ error }, '❌ osu!droid API error fetching beatmap scores');
-			return Response.json({ error: 'Failed to fetch beatmap scores' }, { status: 502 });
-		}
-		logger.error({ error }, '❌ Unexpected error fetching beatmap scores');
-		return Response.json({ error: 'Internal server error' }, { status: 500 });
+		return handleBeatmapScoresError(error);
 	}
 };

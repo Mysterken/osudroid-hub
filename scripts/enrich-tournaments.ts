@@ -254,6 +254,31 @@ function hasCompleteBeatmapMetadata(entry?: BeatmapEntityOverride | TournamentMa
 	);
 }
 
+function computeDiffScore(
+	source: TournamentMappoolMap,
+	parsed: { artist?: string; title: string; diff?: string },
+	bm: OsuApiBeatmap
+): number {
+	if (parsed.diff) return tokenSimilarity(parsed.diff, bm.version) * 0.22;
+	if (source.sr !== undefined && source.sr > 0) {
+		const srDiff = Math.abs(bm.difficulty_rating - source.sr);
+		if (srDiff <= 0.25) return 0.22;
+		return srDiff <= 0.6 ? 0.12 : 0;
+	}
+	return bm.difficulty_rating >= 4 ? 0.08 : 0.02;
+}
+
+function computeSrAdjustment(
+	source: TournamentMappoolMap,
+	parsed: { diff?: string },
+	bm: OsuApiBeatmap
+): number {
+	if (source.sr === undefined || source.sr <= 0 || !parsed.diff) return 0;
+	const srDiff = Math.abs(bm.difficulty_rating - source.sr);
+	if (srDiff <= 0.3) return 0.06;
+	return srDiff > 1.5 ? -0.1 : 0;
+}
+
 function scoreBeatmapCandidate(
 	source: TournamentMappoolMap,
 	parsed: { artist?: string; title: string; diff?: string },
@@ -266,58 +291,30 @@ function scoreBeatmapCandidate(
 	);
 	if (titleScore < 0.5) return titleScore * 0.4;
 
-	let score = titleScore * 0.45;
-	if (parsed.artist) {
-		const artistScore = Math.max(
-			tokenSimilarity(parsed.artist, set.artist),
-			set.artist_unicode ? tokenSimilarity(parsed.artist, set.artist_unicode) : 0
-		);
-		score += artistScore * 0.25;
-	} else {
-		score += 0.12;
-	}
+	const artistScore = parsed.artist
+		? Math.max(
+				tokenSimilarity(parsed.artist, set.artist),
+				set.artist_unicode ? tokenSimilarity(parsed.artist, set.artist_unicode) : 0
+			) * 0.25
+		: 0.12;
 
-	if (parsed.diff) {
-		const diffScore = tokenSimilarity(parsed.diff, bm.version);
-		score += diffScore * 0.22;
-	} else if (source.sr !== undefined && source.sr > 0) {
-		const srDiff = Math.abs(bm.difficulty_rating - source.sr);
-		score += srDiff <= 0.25 ? 0.22 : srDiff <= 0.6 ? 0.12 : 0;
-	} else {
-		// Without diff name or SR hint, prefer harder std diffs instead of Easy/Normal
-		score += bm.difficulty_rating >= 4 ? 0.08 : 0.02;
-	}
-
-	if (source.mapper) {
-		const mapperScore = tokenSimilarity(source.mapper, set.creator);
-		score += mapperScore * 0.12;
-	}
-
-	if (source.sr !== undefined && source.sr > 0 && parsed.diff) {
-		const srDiff = Math.abs(bm.difficulty_rating - source.sr);
-		if (srDiff <= 0.3) score += 0.06;
-		else if (srDiff > 1.5) score -= 0.1;
-	}
+	const mapperScore = source.mapper ? tokenSimilarity(source.mapper, set.creator) * 0.12 : 0;
+	const score =
+		titleScore * 0.45 +
+		artistScore +
+		computeDiffScore(source, parsed, bm) +
+		mapperScore +
+		computeSrAdjustment(source, parsed, bm);
 
 	return Math.max(0, Math.min(1, Number(score.toFixed(3))));
 }
 
-async function enrichPlayersPass(
-	tournaments: Tournament[],
-	entities: TournamentEntitiesOverride,
-	enricher: PlayerEnricher,
-	force: boolean
-): Promise<{
-	totalCandidates: number;
-	resolvedCount: number;
-	apiCalls: number;
-	unresolved: string[];
-}> {
-	const existingPlayers = entities.players ?? {};
+function buildExistingPlayerLookup(
+	existingPlayers: Record<string, PlayerEntityOverride>
+): Map<string, { key: string; entry: PlayerEntityOverride }> {
 	const lookupByKey = new Map<string, { key: string; entry: PlayerEntityOverride }>();
 	for (const [k, entry] of Object.entries(existingPlayers)) {
-		const nk = normalizeEntityKey(k);
-		lookupByKey.set(nk, { key: k, entry });
+		lookupByKey.set(normalizeEntityKey(k), { key: k, entry });
 		if (entry.username) {
 			lookupByKey.set(normalizeEntityKey(entry.username), { key: k, entry });
 		}
@@ -325,8 +322,10 @@ async function enrichPlayersPass(
 			lookupByKey.set(normalizeEntityKey(alias), { key: k, entry });
 		}
 	}
+	return lookupByKey;
+}
 
-	// Seed PlayerEnricher from all already-populated tournament entries first
+function seedEnricherFromTournaments(tournaments: Tournament[], enricher: PlayerEnricher): void {
 	for (const t of tournaments) {
 		for (const s of t.standings) {
 			for (const p of s.players) {
@@ -342,9 +341,17 @@ async function enrichPlayersPass(
 			enricher.recordKnownPlayer(q.uid, q.username, q.countryCode);
 		}
 	}
+}
 
-	// Collect unique players missing uid or countryCode
-	const toResolve = new Map<string, { username: string; uid?: number; countryCode?: string }>();
+interface MissingPlayerCandidate {
+	username: string;
+	uid?: number;
+	countryCode?: string;
+}
+
+function collectMissingPlayers(tournaments: Tournament[]): Map<string, MissingPlayerCandidate> {
+	const toResolve = new Map<string, MissingPlayerCandidate>();
+
 	const recordMissing = (username: string, uid?: number, countryCode?: string) => {
 		const trimmed = username.trim();
 		if (!trimmed || /^(tbd|bye|-|n\/a|\?+)$/i.test(trimmed)) return;
@@ -352,9 +359,17 @@ async function enrichPlayersPass(
 		const existing = toResolve.get(key);
 		if (!existing) {
 			toResolve.set(key, { username: trimmed, uid, countryCode });
-		} else {
-			if (!existing.uid && uid) existing.uid = uid;
-			if (!existing.countryCode && countryCode) existing.countryCode = countryCode;
+			return;
+		}
+		if (!existing.uid && uid) existing.uid = uid;
+		if (!existing.countryCode && countryCode) existing.countryCode = countryCode;
+	};
+
+	const scanPlayers = (
+		players: Array<{ username: string; uid?: number; countryCode?: string }>
+	) => {
+		for (const p of players) {
+			if (!p.uid || !p.countryCode) recordMissing(p.username, p.uid, p.countryCode);
 		}
 	};
 
@@ -362,84 +377,123 @@ async function enrichPlayersPass(
 		const teamNames = new Set(
 			t.standings.map((s) => (s.teamName ? normalizeEntityKey(s.teamName) : '')).filter(Boolean)
 		);
-		for (const s of t.standings) {
-			for (const p of s.players) {
-				if (!p.uid || !p.countryCode) {
-					recordMissing(p.username, p.uid, p.countryCode);
-				}
-			}
-		}
-		for (const g of t.staff ?? []) {
-			for (const p of g.players) {
-				if (!p.uid || !p.countryCode) {
-					recordMissing(p.username, p.uid, p.countryCode);
-				}
-			}
-		}
+		for (const s of t.standings) scanPlayers(s.players);
+		for (const g of t.staff ?? []) scanPlayers(g.players);
 		for (const q of t.qualifiers ?? []) {
-			// Skip qualifier entries that represent whole teams rather than individual players
 			if (teamNames.has(normalizeEntityKey(q.username))) continue;
-			if (!q.uid || !q.countryCode) {
-				recordMissing(q.username, q.uid, q.countryCode);
-			}
+			if (!q.uid || !q.countryCode) recordMissing(q.username, q.uid, q.countryCode);
 		}
 	}
+
+	return toResolve;
+}
+
+async function fetchProfileWithRateLimit(
+	enricher: PlayerEnricher,
+	uid: number | undefined,
+	username: string,
+	force: boolean
+): Promise<{ profile: Awaited<ReturnType<PlayerEnricher['fetchProfile']>>; calledApi: boolean }> {
+	const cachedBefore = !force ? enricher.lookupCached(uid, username) : undefined;
+	const profile = await enricher.fetchProfile(uid, username, force);
+	if (!cachedBefore) {
+		await sleep(125);
+		return { profile, calledApi: true };
+	}
+	return { profile, calledApi: false };
+}
+
+async function resolvePlayerCandidate(
+	normKey: string,
+	candidate: MissingPlayerCandidate,
+	existingRec: { key: string; entry: PlayerEntityOverride } | undefined,
+	enricher: PlayerEnricher,
+	force: boolean
+): Promise<{
+	targetKey?: string;
+	merged?: PlayerEntityOverride;
+	apiCalls: number;
+	unresolved?: string;
+}> {
+	const existingEntry = existingRec?.entry;
+	if (!force && existingEntry?.uid && existingEntry?.countryCode) {
+		return { apiCalls: 0 };
+	}
+
+	const targetUid = candidate.uid ?? existingEntry?.uid;
+	const targetName = existingEntry?.username ?? candidate.username;
+	const initial = await fetchProfileWithRateLimit(enricher, targetUid, targetName, force);
+	let profile = initial.profile;
+	let apiCalls = initial.calledApi ? 1 : 0;
+
+	if (!profile && !targetUid && /[()[\]]/.test(targetName)) {
+		const stripped = targetName.replace(/\s*[([][^\])]*[\])]\s*/g, ' ').trim();
+		if (stripped && stripped !== targetName) {
+			const alt = await fetchProfileWithRateLimit(enricher, undefined, stripped, force);
+			profile = alt.profile;
+			if (alt.calledApi) apiCalls++;
+		}
+	}
+
+	if (!profile?.uid && !profile?.countryCode) {
+		return { apiCalls, unresolved: existingEntry?.uid ? undefined : candidate.username };
+	}
+
+	const targetKey = existingRec?.key ?? normKey;
+	const countryCode = existingEntry?.countryCode ?? profile.countryCode;
+	const aliases = existingEntry?.aliases?.length
+		? existingEntry.aliases
+		: targetKey !== normalizeEntityKey(profile.username)
+			? [candidate.username]
+			: undefined;
+
+	return {
+		targetKey,
+		apiCalls,
+		merged: {
+			...existingEntry,
+			uid: existingEntry?.uid ?? profile.uid,
+			username: existingEntry?.username ?? profile.username ?? candidate.username,
+			...(countryCode ? { countryCode } : {}),
+			...(aliases ? { aliases } : {})
+		}
+	};
+}
+
+async function enrichPlayersPass(
+	tournaments: Tournament[],
+	entities: TournamentEntitiesOverride,
+	enricher: PlayerEnricher,
+	force: boolean
+): Promise<{
+	totalCandidates: number;
+	resolvedCount: number;
+	apiCalls: number;
+	unresolved: string[];
+}> {
+	const existingPlayers = entities.players ?? {};
+	const lookupByKey = buildExistingPlayerLookup(existingPlayers);
+	seedEnricherFromTournaments(tournaments, enricher);
+	const toResolve = collectMissingPlayers(tournaments);
 
 	let resolvedCount = 0;
 	let apiCalls = 0;
 	const unresolved: string[] = [];
 
 	for (const [normKey, candidate] of toResolve) {
-		const existingRec = lookupByKey.get(normKey);
-		const existingEntry = existingRec?.entry;
-
-		// Preserve manual / already-complete entity overrides unless --force
-		if (!force && existingEntry?.uid && existingEntry?.countryCode) {
-			continue;
-		}
-
-		const targetUid = candidate.uid ?? existingEntry?.uid;
-		const targetName = existingEntry?.username ?? candidate.username;
-		const cachedBefore = !force ? enricher.lookupCached(targetUid, targetName) : undefined;
-
-		let profile = await enricher.fetchProfile(targetUid, targetName, force);
-		if (!cachedBefore) {
-			apiCalls++;
-			await sleep(125);
-		}
-
-		// If lookup by username failed and there's a different normalized name or trailing markers, try clean fallback
-		if (!profile && !targetUid && /[()[\]]/.test(targetName)) {
-			const stripped = targetName.replace(/\s*[([][^\])]*[\])]\s*/g, ' ').trim();
-			if (stripped && stripped !== targetName) {
-				const cachedAlt = !force ? enricher.lookupCached(undefined, stripped) : undefined;
-				profile = await enricher.fetchProfile(undefined, stripped, force);
-				if (!cachedAlt) {
-					apiCalls++;
-					await sleep(125);
-				}
-			}
-		}
-
-		if (profile?.uid || profile?.countryCode) {
-			const targetKey = existingRec?.key ?? normKey;
-			const merged: PlayerEntityOverride = {
-				...existingEntry,
-				uid: existingEntry?.uid ?? profile.uid,
-				username: existingEntry?.username ?? profile.username ?? candidate.username,
-				...((existingEntry?.countryCode ?? profile.countryCode)
-					? { countryCode: existingEntry?.countryCode ?? profile.countryCode }
-					: {}),
-				...(existingEntry?.aliases?.length
-					? { aliases: existingEntry.aliases }
-					: targetKey !== normalizeEntityKey(profile.username)
-						? { aliases: [candidate.username] }
-						: {})
-			};
-			existingPlayers[targetKey] = merged;
+		const result = await resolvePlayerCandidate(
+			normKey,
+			candidate,
+			lookupByKey.get(normKey),
+			enricher,
+			force
+		);
+		apiCalls += result.apiCalls;
+		if (result.targetKey && result.merged) {
+			existingPlayers[result.targetKey] = result.merged;
 			resolvedCount++;
-		} else if (!existingEntry?.uid) {
-			unresolved.push(candidate.username);
+		} else if (result.unresolved) {
+			unresolved.push(result.unresolved);
 		}
 	}
 
@@ -456,22 +510,14 @@ async function enrichPlayersPass(
 	};
 }
 
-async function enrichBeatmapsPass(
+function collectBeatmapWorklists(
 	tournaments: Tournament[],
-	entities: TournamentEntitiesOverride,
-	token: string,
+	existingBeatmaps: Record<string, BeatmapEntityOverride>,
 	force: boolean
-): Promise<{
-	idEnriched: number;
-	searchMatched: number;
-	unresolved: NonNullable<NonNullable<TournamentEntitiesOverride['review']>['unresolvedBeatmaps']>;
-}> {
-	const existingBeatmaps = entities.beatmaps ?? {};
-	const headers = {
-		Accept: 'application/json',
-		Authorization: `Bearer ${token}`
-	};
-
+): {
+	mapsById: Map<number, TournamentMappoolMap[]>;
+	linklessByTitle: Map<string, TournamentMappoolMap>;
+} {
 	const mapsById = new Map<number, TournamentMappoolMap[]>();
 	const linklessByTitle = new Map<string, TournamentMappoolMap>();
 
@@ -480,9 +526,8 @@ async function enrichBeatmapsPass(
 			for (const m of round.maps) {
 				const titleKey = normalizeBeatmapKey(m.title);
 				const byTitle = existingBeatmaps[titleKey];
-				const byId = m.beatmapId ? existingBeatmaps[`b:${m.beatmapId}`] : undefined;
-
 				if (m.beatmapId) {
+					const byId = existingBeatmaps[`b:${m.beatmapId}`];
 					const alreadyFull =
 						!force && hasCompleteBeatmapMetadata(m) && hasCompleteBeatmapMetadata(byId ?? byTitle);
 					if (!alreadyFull) {
@@ -490,20 +535,29 @@ async function enrichBeatmapsPass(
 						arr.push(m);
 						mapsById.set(m.beatmapId, arr);
 					}
-				} else if (m.title.trim()) {
-					if (!force && (byTitle?.beatmapId || byTitle?.confidence === 'manual')) {
-						continue;
-					}
-					if (!linklessByTitle.has(titleKey)) {
-						linklessByTitle.set(titleKey, m);
-					}
+				} else if (
+					m.title.trim() &&
+					(force || (!byTitle?.beatmapId && byTitle?.confidence !== 'manual')) &&
+					!linklessByTitle.has(titleKey)
+				) {
+					linklessByTitle.set(titleKey, m);
 				}
 			}
 		}
 	}
 
+	return { mapsById, linklessByTitle };
+}
+
+async function enrichBeatmapsById(
+	mapsById: Map<number, TournamentMappoolMap[]>,
+	existingBeatmaps: Record<string, BeatmapEntityOverride>,
+	headers: Record<string, string>,
+	force: boolean
+): Promise<number> {
 	let idEnriched = 0;
 	const ids = [...mapsById.keys()];
+
 	for (let i = 0; i < ids.length; i += 50) {
 		const chunk = ids.slice(i, i + 50);
 		const qs = chunk.map((id) => `ids[]=${id}`).join('&');
@@ -517,9 +571,7 @@ async function enrichBeatmapsPass(
 		}
 		const payload = (await res.json()) as { beatmaps?: OsuApiBeatmap[] };
 		for (const bm of payload.beatmaps ?? []) {
-			const setInfo = bm.beatmapset ?? { id: bm.beatmapset_id };
-			const ov = toBeatmapOverride(bm, setInfo, 'exact');
-
+			const ov = toBeatmapOverride(bm, bm.beatmapset ?? { id: bm.beatmapset_id }, 'exact');
 			const idKey = `b:${bm.id}`;
 			if (existingBeatmaps[idKey]?.confidence !== 'manual' || force) {
 				existingBeatmaps[idKey] = ov;
@@ -535,46 +587,58 @@ async function enrichBeatmapsPass(
 		if (i + 50 < ids.length) await sleep(200);
 	}
 
+	return idEnriched;
+}
+
+type UnresolvedBeatmapList = NonNullable<
+	NonNullable<TournamentEntitiesOverride['review']>['unresolvedBeatmaps']
+>;
+
+async function searchSingleBeatmap(
+	srcMap: TournamentMappoolMap,
+	headers: Record<string, string>
+): Promise<Array<{ score: number; set: OsuApiBeatmapsetSearchItem; bm: OsuApiBeatmap }> | null> {
+	const parsed = parseMapTitle(srcMap.title);
+	const queryText = parsed.artist ? `${parsed.artist} ${parsed.title}` : parsed.title;
+	const searchUrl = `https://osu.ppy.sh/api/v2/beatmapsets/search?q=${encodeURIComponent(queryText)}&s=any&m=0`;
+
+	const res = await fetch(searchUrl, { headers, signal: AbortSignal.timeout(15_000) });
+	await sleep(260);
+	if (!res.ok) return null;
+
+	const data = (await res.json()) as { beatmapsets?: OsuApiBeatmapsetSearchItem[] };
+	const candidates: Array<{ score: number; set: OsuApiBeatmapsetSearchItem; bm: OsuApiBeatmap }> =
+		[];
+
+	for (const set of (data.beatmapsets ?? []).slice(0, 10)) {
+		for (const bm of (set.beatmaps ?? []).filter((b) => b.mode === 'osu')) {
+			candidates.push({ score: scoreBeatmapCandidate(srcMap, parsed, set, bm), set, bm });
+		}
+	}
+
+	return candidates.sort((a, b) => b.score - a.score);
+}
+
+async function enrichBeatmapsBySearch(
+	linklessByTitle: Map<string, TournamentMappoolMap>,
+	existingBeatmaps: Record<string, BeatmapEntityOverride>,
+	headers: Record<string, string>,
+	force: boolean
+): Promise<{ searchMatched: number; unresolved: UnresolvedBeatmapList }> {
 	let searchMatched = 0;
-	const unresolved: NonNullable<
-		NonNullable<TournamentEntitiesOverride['review']>['unresolvedBeatmaps']
-	> = [];
+	const unresolved: UnresolvedBeatmapList = [];
 
 	for (const [titleKey, srcMap] of linklessByTitle) {
-		if (!srcMap.title.trim() || /^(tbd|n\/a|-+|\?+)$/i.test(srcMap.title.trim())) continue;
-		const parsed = parseMapTitle(srcMap.title);
-		const queryText = parsed.artist ? `${parsed.artist} ${parsed.title}` : parsed.title;
-		const searchUrl = `https://osu.ppy.sh/api/v2/beatmapsets/search?q=${encodeURIComponent(queryText)}&s=any&m=0`;
+		const trimmedTitle = srcMap.title.trim();
+		if (!trimmedTitle || /^(tbd|n\/a|-+|\?+)$/i.test(trimmedTitle)) continue;
 
-		const res = await fetch(searchUrl, {
-			headers,
-			signal: AbortSignal.timeout(15_000)
-		});
-		await sleep(260);
-
-		if (!res.ok) {
+		const candidates = await searchSingleBeatmap(srcMap, headers);
+		if (!candidates) {
 			unresolved.push({ key: titleKey, title: srcMap.title, candidates: [] });
 			continue;
 		}
 
-		const data = (await res.json()) as { beatmapsets?: OsuApiBeatmapsetSearchItem[] };
-		const candidates: Array<{
-			score: number;
-			set: OsuApiBeatmapsetSearchItem;
-			bm: OsuApiBeatmap;
-		}> = [];
-
-		for (const set of (data.beatmapsets ?? []).slice(0, 10)) {
-			const stdMaps = (set.beatmaps ?? []).filter((b) => b.mode === 'osu');
-			for (const bm of stdMaps) {
-				const score = scoreBeatmapCandidate(srcMap, parsed, set, bm);
-				candidates.push({ score, set, bm });
-			}
-		}
-
-		candidates.sort((a, b) => b.score - a.score);
 		const best = candidates[0];
-
 		if (best && best.score >= 0.78) {
 			if (existingBeatmaps[titleKey]?.confidence !== 'manual' || force) {
 				existingBeatmaps[titleKey] = toBeatmapOverride(best.bm, best.set, 'high');
@@ -593,6 +657,35 @@ async function enrichBeatmapsPass(
 			});
 		}
 	}
+
+	return { searchMatched, unresolved };
+}
+
+async function enrichBeatmapsPass(
+	tournaments: Tournament[],
+	entities: TournamentEntitiesOverride,
+	token: string,
+	force: boolean
+): Promise<{
+	idEnriched: number;
+	searchMatched: number;
+	unresolved: UnresolvedBeatmapList;
+}> {
+	const existingBeatmaps = entities.beatmaps ?? {};
+	const headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
+	const { mapsById, linklessByTitle } = collectBeatmapWorklists(
+		tournaments,
+		existingBeatmaps,
+		force
+	);
+
+	const idEnriched = await enrichBeatmapsById(mapsById, existingBeatmaps, headers, force);
+	const { searchMatched, unresolved } = await enrichBeatmapsBySearch(
+		linklessByTitle,
+		existingBeatmaps,
+		headers,
+		force
+	);
 
 	entities.beatmaps = Object.fromEntries(
 		Object.entries(existingBeatmaps).sort(([a], [b]) => a.localeCompare(b))
@@ -784,14 +877,37 @@ function matchSessionToPoolSlot(
 	return scorePools(searchPools) ?? (searchPools !== pools ? scorePools(pools) : undefined);
 }
 
-function convertHistoryRoomToMaps(
-	match: TournamentMatch,
-	room: NormalizedMatchHistoryRoom,
-	tournament: Tournament
-): TournamentMatchMapScore[] {
-	const nonEmpty = room.sessions.filter((s) => s.scores.some((sc) => sc.score > 0));
-	if (nonEmpty.length === 0) return [];
+interface BuiltSession {
+	id: number;
+	mapName: string;
+	slot?: string;
+	scoreA: number;
+	scoreB: number;
+	winner?: 'A' | 'B';
+	playerScoresA: { uid?: number; username: string; score: number }[];
+	playerScoresB: { uid?: number; username: string; score: number }[];
+}
 
+interface RoomMatchers {
+	isRefRow: (sc: NormalizedHistoryScore) => boolean;
+	matchesSide: (sc: NormalizedHistoryScore) => 'A' | 'B' | null;
+}
+
+function buildSideIdentitySets(
+	teamName: string,
+	uid: number | undefined,
+	players?: TournamentMatch['playersA']
+): { names: Set<string>; uids: Set<number> } {
+	const names = new Set<string>([normalizeEntityKey(teamName)]);
+	const uids = new Set<number>(uid ? [uid] : []);
+	for (const p of players ?? []) {
+		names.add(normalizeEntityKey(p.username));
+		if (p.uid) uids.add(p.uid);
+	}
+	return { names, uids };
+}
+
+function buildRoomMatchers(match: TournamentMatch, room: NormalizedMatchHistoryRoom): RoomMatchers {
 	const refNames = new Set(
 		(match.referee ?? '')
 			.split(/[,/&]+/)
@@ -800,77 +916,187 @@ function convertHistoryRoomToMaps(
 	);
 	const refUidMatch = room.roomName?.match(/Ref:(\d+)/i);
 	const refUid = refUidMatch ? Number(refUidMatch[1]) : undefined;
+	const sideA = buildSideIdentitySets(match.teamA, match.uidA, match.playersA);
+	const sideB = buildSideIdentitySets(match.teamB, match.uidB, match.playersB);
 
-	const namesA = new Set<string>([normalizeEntityKey(match.teamA)]);
-	const uidsA = new Set<number>(match.uidA ? [match.uidA] : []);
-	for (const p of match.playersA ?? []) {
-		namesA.add(normalizeEntityKey(p.username));
-		if (p.uid) uidsA.add(p.uid);
-	}
-
-	const namesB = new Set<string>([normalizeEntityKey(match.teamB)]);
-	const uidsB = new Set<number>(match.uidB ? [match.uidB] : []);
-	for (const p of match.playersB ?? []) {
-		namesB.add(normalizeEntityKey(p.username));
-		if (p.uid) uidsB.add(p.uid);
-	}
-
-	const isRefRow = (sc: NormalizedHistoryScore) =>
-		sc.score === 0 &&
-		((refUid !== undefined && sc.userId === refUid) ||
-			refNames.has(normalizeEntityKey(sc.userName)));
-
-	const matchesSide = (sc: NormalizedHistoryScore): 'A' | 'B' | null => {
-		const norm = normalizeEntityKey(sc.userName);
-		if (uidsA.has(sc.userId) || namesA.has(norm)) return 'A';
-		if (uidsB.has(sc.userId) || namesB.has(norm)) return 'B';
-		return null;
+	return {
+		isRefRow: (sc) =>
+			sc.score === 0 &&
+			((refUid !== undefined && sc.userId === refUid) ||
+				refNames.has(normalizeEntityKey(sc.userName))),
+		matchesSide: (sc) => {
+			const norm = normalizeEntityKey(sc.userName);
+			if (sideA.uids.has(sc.userId) || sideA.names.has(norm)) return 'A';
+			if (sideB.uids.has(sc.userId) || sideB.names.has(norm)) return 'B';
+			return null;
+		}
 	};
+}
 
+function resolveTeamSideMapping(
+	nonEmpty: NormalizedMatchHistoryRoom['sessions'],
+	match: TournamentMatch,
+	matchers: RoomMatchers
+): { teamZeroSide: 'A' | 'B'; teamOneSide: 'A' | 'B' } {
+	let directScore = 0;
+	let swappedScore = 0;
+
+	for (const s of nonEmpty) {
+		for (const sc of s.scores) {
+			if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
+			const side = matchers.matchesSide(sc);
+			if (!side) continue;
+			if ((sc.team === '0' && side === 'A') || (sc.team === '1' && side === 'B')) directScore++;
+			else if ((sc.team === '0' && side === 'B') || (sc.team === '1' && side === 'A')) {
+				swappedScore++;
+			}
+		}
+	}
+
+	if (swappedScore > directScore) return { teamZeroSide: 'B', teamOneSide: 'A' };
+	if (directScore === 0 && swappedScore === 0 && match.scoreA !== match.scoreB) {
+		let redWins = 0;
+		let blueWins = 0;
+		for (const s of nonEmpty) {
+			const r = s.scores.find((x) => x.userId === 0)?.score ?? 0;
+			const b = s.scores.find((x) => x.userId === 1)?.score ?? 0;
+			if (r > b) redWins++;
+			else if (b > r) blueWins++;
+		}
+		if (redWins === match.scoreB && blueWins === match.scoreA) {
+			return { teamZeroSide: 'B', teamOneSide: 'A' };
+		}
+	}
+
+	return { teamZeroSide: 'A', teamOneSide: 'B' };
+}
+
+function buildTeamModeSession(
+	s: NormalizedMatchHistoryRoom['sessions'][number],
+	slot: string | undefined,
+	teamZeroSide: 'A' | 'B',
+	teamOneSide: 'A' | 'B',
+	matchers: RoomMatchers
+): BuiltSession | null {
+	const playersA: BuiltSession['playerScoresA'] = [];
+	const playersB: BuiltSession['playerScoresB'] = [];
+
+	for (const sc of s.scores) {
+		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
+		const side =
+			sc.team === '0' ? teamZeroSide : sc.team === '1' ? teamOneSide : matchers.matchesSide(sc);
+		if (side === 'A') playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+		else if (side === 'B')
+			playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+	}
+
+	const sumA = playersA.reduce((sum, p) => sum + p.score, 0);
+	const sumB = playersB.reduce((sum, p) => sum + p.score, 0);
+	const rawZero = s.scores.find((x) => x.userId === 0)?.score;
+	const rawOne = s.scores.find((x) => x.userId === 1)?.score;
+	const scoreA = teamZeroSide === 'A' ? (rawZero ?? sumA) : (rawOne ?? sumA);
+	const scoreB = teamZeroSide === 'B' ? (rawZero ?? sumB) : (rawOne ?? sumB);
+	if (scoreA === 0 && scoreB === 0) return null;
+
+	return {
+		id: s.id,
+		mapName: s.mapName,
+		...(slot ? { slot } : {}),
+		scoreA,
+		scoreB,
+		...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
+		playerScoresA: playersA,
+		playerScoresB: playersB
+	};
+}
+
+function buildHeadToHeadSession(
+	s: NormalizedMatchHistoryRoom['sessions'][number],
+	slot: string | undefined,
+	matchers: RoomMatchers
+): BuiltSession | null {
+	const playersA: BuiltSession['playerScoresA'] = [];
+	const playersB: BuiltSession['playerScoresB'] = [];
+	const unknownPlayers: NormalizedHistoryScore[] = [];
+
+	for (const sc of s.scores) {
+		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
+		const side = matchers.matchesSide(sc);
+		if (side === 'A') playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+		else if (side === 'B')
+			playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+		else unknownPlayers.push(sc);
+	}
+
+	if (unknownPlayers.length === 1) {
+		const u = unknownPlayers[0];
+		if (playersA.length === 1 && playersB.length === 0) {
+			playersB.push({ uid: u.userId, username: u.userName, score: u.score });
+		} else if (playersB.length === 1 && playersA.length === 0) {
+			playersA.push({ uid: u.userId, username: u.userName, score: u.score });
+		}
+	}
+
+	const scoreA = playersA.reduce((sum, p) => sum + p.score, 0);
+	const scoreB = playersB.reduce((sum, p) => sum + p.score, 0);
+	if (scoreA === 0 && scoreB === 0) return null;
+
+	return {
+		id: s.id,
+		mapName: s.mapName,
+		...(slot ? { slot } : {}),
+		scoreA,
+		scoreB,
+		...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
+		playerScoresA: playersA,
+		playerScoresB: playersB
+	};
+}
+
+function filterExtraSessions(built: BuiltSession[], expectedCount: number): BuiltSession[] {
+	let filtered = built;
+
+	if (filtered.length > expectedCount) {
+		const collapsed = filtered.filter((curr, i) => {
+			const next = filtered[i + 1];
+			return !next || next.mapName.toLowerCase() !== curr.mapName.toLowerCase();
+		});
+		if (collapsed.length >= expectedCount) filtered = collapsed;
+	}
+
+	if (filtered.length > expectedCount) {
+		const poolOnly = filtered.filter((s) => Boolean(s.slot));
+		if (poolOnly.length >= expectedCount) filtered = poolOnly;
+	}
+
+	return filtered;
+}
+
+function convertHistoryRoomToMaps(
+	match: TournamentMatch,
+	room: NormalizedMatchHistoryRoom,
+	tournament: Tournament
+): TournamentMatchMapScore[] {
+	const nonEmpty = room.sessions.filter((s) => s.scores.some((sc) => sc.score > 0));
+	if (nonEmpty.length === 0) return [];
+
+	const matchers = buildRoomMatchers(match, room);
 	const hasTeamMode = nonEmpty.some(
 		(s) =>
 			s.scores.some((sc) => sc.userId === 0 || sc.userId === 1) ||
 			s.scores.some((sc) => sc.userId > 1 && (sc.team === '0' || sc.team === '1'))
 	);
+	const { teamZeroSide, teamOneSide } = hasTeamMode
+		? resolveTeamSideMapping(nonEmpty, match, matchers)
+		: { teamZeroSide: 'A' as const, teamOneSide: 'B' as const };
 
-	let teamZeroSide: 'A' | 'B' = 'A';
-	let teamOneSide: 'A' | 'B' = 'B';
-
-	if (hasTeamMode) {
-		let directScore = 0; // team '0' -> A, team '1' -> B
-		let swappedScore = 0; // team '0' -> B, team '1' -> A
-
-		for (const s of nonEmpty) {
-			for (const sc of s.scores) {
-				if (sc.userId <= 1 || isRefRow(sc)) continue;
-				const side = matchesSide(sc);
-				if (!side) continue;
-				if ((sc.team === '0' && side === 'A') || (sc.team === '1' && side === 'B')) {
-					directScore++;
-				} else if ((sc.team === '0' && side === 'B') || (sc.team === '1' && side === 'A')) {
-					swappedScore++;
-				}
-			}
-		}
-
-		if (swappedScore > directScore) {
-			teamZeroSide = 'B';
-			teamOneSide = 'A';
-		} else if (directScore === 0 && swappedScore === 0 && match.scoreA !== match.scoreB) {
-			// Fallback: infer Red/Blue side from final series score if players couldn't be matched by name
-			let redWins = 0;
-			let blueWins = 0;
-			for (const s of nonEmpty) {
-				const r = s.scores.find((x) => x.userId === 0)?.score ?? 0;
-				const b = s.scores.find((x) => x.userId === 1)?.score ?? 0;
-				if (r > b) redWins++;
-				else if (b > r) blueWins++;
-			}
-			if (redWins === match.scoreB && blueWins === match.scoreA) {
-				teamZeroSide = 'B';
-				teamOneSide = 'A';
-			}
-		}
+	const built: BuiltSession[] = [];
+	for (const s of nonEmpty) {
+		const slot = matchSessionToPoolSlot(s.mapName, tournament, match.round);
+		const session = hasTeamMode
+			? buildTeamModeSession(s, slot, teamZeroSide, teamOneSide, matchers)
+			: buildHeadToHeadSession(s, slot, matchers);
+		if (session) built.push(session);
 	}
 
 	const isTeamFormat =
@@ -878,122 +1104,7 @@ function convertHistoryRoomToMaps(
 		(match.playersA?.length ?? 0) > 1 ||
 		(match.playersB?.length ?? 0) > 1;
 
-	interface BuiltSession {
-		id: number;
-		mapName: string;
-		slot?: string;
-		scoreA: number;
-		scoreB: number;
-		winner?: 'A' | 'B';
-		playerScoresA: { uid?: number; username: string; score: number }[];
-		playerScoresB: { uid?: number; username: string; score: number }[];
-	}
-
-	const built: BuiltSession[] = [];
-
-	for (const s of nonEmpty) {
-		const slot = matchSessionToPoolSlot(s.mapName, tournament, match.round);
-		const playersA: { uid?: number; username: string; score: number }[] = [];
-		const playersB: { uid?: number; username: string; score: number }[] = [];
-
-		if (hasTeamMode) {
-			const teamZeroTotalRow = s.scores.find((x) => x.userId === 0);
-			const teamOneTotalRow = s.scores.find((x) => x.userId === 1);
-
-			for (const sc of s.scores) {
-				if (sc.userId <= 1 || isRefRow(sc)) continue;
-				const side =
-					sc.team === '0' ? teamZeroSide : sc.team === '1' ? teamOneSide : matchesSide(sc);
-				if (side === 'A') {
-					playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
-				} else if (side === 'B') {
-					playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
-				}
-			}
-
-			const sumA = playersA.reduce((sum, p) => sum + p.score, 0);
-			const sumB = playersB.reduce((sum, p) => sum + p.score, 0);
-			const rawZero = teamZeroTotalRow?.score;
-			const rawOne = teamOneTotalRow?.score;
-			const scoreA = teamZeroSide === 'A' ? (rawZero ?? sumA) : (rawOne ?? sumA);
-			const scoreB = teamZeroSide === 'B' ? (rawZero ?? sumB) : (rawOne ?? sumB);
-
-			if (scoreA === 0 && scoreB === 0) continue;
-
-			built.push({
-				id: s.id,
-				mapName: s.mapName,
-				...(slot ? { slot } : {}),
-				scoreA,
-				scoreB,
-				...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
-				playerScoresA: playersA,
-				playerScoresB: playersB
-			});
-		} else {
-			// Head-to-head 1v1 without Red/Blue rows
-			const unknownPlayers: NormalizedHistoryScore[] = [];
-			for (const sc of s.scores) {
-				if (sc.userId <= 1 || isRefRow(sc)) continue;
-				const side = matchesSide(sc);
-				if (side === 'A') playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
-				else if (side === 'B')
-					playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
-				else unknownPlayers.push(sc);
-			}
-			// If one side matched and 1 unmatched non-zero opponent exists, assign opponent to the missing side
-			if (playersA.length === 1 && playersB.length === 0 && unknownPlayers.length === 1) {
-				const u = unknownPlayers[0];
-				playersB.push({ uid: u.userId, username: u.userName, score: u.score });
-			} else if (playersB.length === 1 && playersA.length === 0 && unknownPlayers.length === 1) {
-				const u = unknownPlayers[0];
-				playersA.push({ uid: u.userId, username: u.userName, score: u.score });
-			}
-
-			const scoreA = playersA.reduce((sum, p) => sum + p.score, 0);
-			const scoreB = playersB.reduce((sum, p) => sum + p.score, 0);
-			if (scoreA === 0 && scoreB === 0) continue;
-
-			built.push({
-				id: s.id,
-				mapName: s.mapName,
-				...(slot ? { slot } : {}),
-				scoreA,
-				scoreB,
-				...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
-				playerScoresA: playersA,
-				playerScoresB: playersB
-			});
-		}
-	}
-
-	const expectedCount = match.scoreA + match.scoreB;
-	let filtered = built;
-
-	// If more sessions than final score total exist, collapse consecutive duplicate map restarts first
-	if (filtered.length > expectedCount) {
-		const collapsed: BuiltSession[] = [];
-		for (let i = 0; i < filtered.length; i++) {
-			const next = filtered[i + 1];
-			if (next && next.mapName.toLowerCase() === filtered[i].mapName.toLowerCase()) {
-				continue;
-			}
-			collapsed.push(filtered[i]);
-		}
-		if (collapsed.length >= expectedCount) {
-			filtered = collapsed;
-		}
-	}
-
-	// Next drop non-mappool warmups if count still exceeds expected series length
-	if (filtered.length > expectedCount) {
-		const poolOnly = filtered.filter((s) => Boolean(s.slot));
-		if (poolOnly.length >= expectedCount) {
-			filtered = poolOnly;
-		}
-	}
-
-	return filtered.map((s) => ({
+	return filterExtraSessions(built, match.scoreA + match.scoreB).map((s) => ({
 		...(s.slot ? { slot: s.slot } : {}),
 		scoreA: s.scoreA,
 		scoreB: s.scoreB,
@@ -1003,90 +1114,125 @@ function convertHistoryRoomToMaps(
 	}));
 }
 
+function verifyMatchMapsAgainstSheet(
+	key: string,
+	m: TournamentMatch,
+	maps: TournamentMatchMapScore[]
+): string | null {
+	const wA = maps.filter((x) => x.winner === 'A').length;
+	const wB = maps.filter((x) => x.winner === 'B').length;
+	if (wA === m.scoreA && wB === m.scoreB && maps.length === m.scoreA + m.scoreB) {
+		return null;
+	}
+	return `${key} (${m.teamA} ${m.scoreA}-${m.scoreB} ${m.teamB}: online=${wA}-${wB}, maps=${maps.length})`;
+}
+
+async function enrichEditionMatches(t: Tournament, dataDir: string, force: boolean): Promise<void> {
+	const linkedMatches = (t.matches ?? []).filter((m) => resolveMatchHistoryApiUrl(m.mpLink));
+	if (linkedMatches.length === 0) return;
+
+	const editionPath = path.join(dataDir, 'overrides', `${t.slug}.json`);
+	const editionOverride = loadEditionOverrideFile(editionPath);
+	const matchPatches = { ...editionOverride.matchPatches };
+
+	let fetched = 0;
+	let populated = 0;
+	let exactMatches = 0;
+	const mismatches: string[] = [];
+
+	const recordVerification = (key: string, m: TournamentMatch, maps: TournamentMatchMapScore[]) => {
+		const mismatch = verifyMatchMapsAgainstSheet(key, m, maps);
+		if (mismatch) mismatches.push(mismatch);
+		else exactMatches++;
+	};
+
+	for (const m of linkedMatches) {
+		const apiUrl = resolveMatchHistoryApiUrl(m.mpLink);
+		if (!apiUrl) continue;
+
+		const key = m.id ?? `${m.round}::${m.teamA}::${m.teamB}`;
+		const existingPatch = matchPatches[key];
+		if (!force && existingPatch?.maps?.length) {
+			recordVerification(key, m, existingPatch.maps);
+			continue;
+		}
+
+		const room = await fetchMatchHistoryRoom(apiUrl);
+		fetched++;
+		await sleep(1200);
+		if (!room) continue;
+
+		const maps = convertHistoryRoomToMaps(m, room, t);
+		if (maps.length === 0) continue;
+
+		matchPatches[key] = { ...existingPatch, maps };
+		populated++;
+		recordVerification(key, m, maps);
+	}
+
+	if (populated > 0) {
+		const sortedPatches = Object.fromEntries(
+			Object.entries(matchPatches).sort(([a], [b]) =>
+				a.localeCompare(b, undefined, { numeric: true })
+			)
+		);
+		const nextOverride: TournamentEditionOverride = v.parse(TournamentEditionOverrideSchema, {
+			...editionOverride,
+			matchPatches: sortedPatches
+		});
+		writeJsonAtomic(editionPath, nextOverride);
+	}
+
+	const mismatchSuffix = mismatches.length > 0 ? `, ${mismatches.length} mismatch(es)` : '';
+	console.log(
+		`Matches (${t.shortName}): ${linkedMatches.length} linked, ${fetched} fetched, ${populated} updated, ${exactMatches} exact vs sheet${mismatchSuffix}`
+	);
+	for (const line of mismatches) console.log(`  ⚠ ${line}`);
+}
+
 async function enrichMatchesPass(
 	tournaments: Tournament[],
 	dataDir: string,
 	force: boolean
 ): Promise<void> {
 	for (const t of tournaments) {
-		const linkedMatches = (t.matches ?? []).filter((m) => resolveMatchHistoryApiUrl(m.mpLink));
-		if (linkedMatches.length === 0) continue;
-
-		const editionPath = path.join(dataDir, 'overrides', `${t.slug}.json`);
-		const editionOverride = loadEditionOverrideFile(editionPath);
-		const matchPatches = { ...editionOverride.matchPatches };
-
-		let fetched = 0;
-		let populated = 0;
-		let exactMatches = 0;
-		const mismatches: string[] = [];
-
-		for (const m of linkedMatches) {
-			const apiUrl = resolveMatchHistoryApiUrl(m.mpLink);
-			if (!apiUrl) continue;
-
-			const key = m.id ?? `${m.round}::${m.teamA}::${m.teamB}`;
-			const existingPatch = matchPatches[key];
-			if (!force && (existingPatch?.maps?.length ?? 0) > 0) {
-				const maps = existingPatch.maps!;
-				const wA = maps.filter((x) => x.winner === 'A').length;
-				const wB = maps.filter((x) => x.winner === 'B').length;
-				if (wA === m.scoreA && wB === m.scoreB && maps.length === m.scoreA + m.scoreB) {
-					exactMatches++;
-				} else {
-					mismatches.push(
-						`${key} (${m.teamA} ${m.scoreA}-${m.scoreB} ${m.teamB}: online=${wA}-${wB}, maps=${maps.length})`
-					);
-				}
-				continue;
-			}
-
-			const room = await fetchMatchHistoryRoom(apiUrl);
-			fetched++;
-			await sleep(1200);
-
-			if (!room) continue;
-			const maps = convertHistoryRoomToMaps(m, room, t);
-			if (maps.length === 0) continue;
-
-			matchPatches[key] = {
-				...existingPatch,
-				maps
-			};
-			populated++;
-
-			const wA = maps.filter((x) => x.winner === 'A').length;
-			const wB = maps.filter((x) => x.winner === 'B').length;
-			if (wA === m.scoreA && wB === m.scoreB && maps.length === m.scoreA + m.scoreB) {
-				exactMatches++;
-			} else {
-				mismatches.push(
-					`${key} (${m.teamA} ${m.scoreA}-${m.scoreB} ${m.teamB}: online=${wA}-${wB}, maps=${maps.length})`
-				);
-			}
-		}
-
-		if (populated > 0) {
-			const sortedPatches = Object.fromEntries(
-				Object.entries(matchPatches).sort(([a], [b]) =>
-					a.localeCompare(b, undefined, { numeric: true })
-				)
-			);
-			const nextOverride: TournamentEditionOverride = v.parse(TournamentEditionOverrideSchema, {
-				...editionOverride,
-				matchPatches: sortedPatches
-			});
-			writeJsonAtomic(editionPath, nextOverride);
-		}
-
-		console.log(
-			`Matches (${t.shortName}): ${linkedMatches.length} linked, ${fetched} fetched, ${populated} updated, ${exactMatches} exact vs sheet` +
-				(mismatches.length > 0 ? `, ${mismatches.length} mismatch(es)` : '')
-		);
-		for (const line of mismatches) {
-			console.log(`  ⚠ ${line}`);
-		}
+		await enrichEditionMatches(t, dataDir, force);
 	}
+}
+
+function loadTargetTournaments(dataDir: string, only?: string): Tournament[] {
+	const files = fs
+		.readdirSync(dataDir)
+		.filter((f) => /^oddt-\d+\.json$/i.test(f))
+		.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+	const tournaments: Tournament[] = [];
+	for (const file of files) {
+		const slug = file.replace(/\.json$/i, '');
+		if (only && slug !== only) continue;
+		const raw = JSON.parse(fs.readFileSync(path.join(dataDir, file), 'utf-8'));
+		tournaments.push(v.parse(TournamentSchema, raw));
+	}
+	return tournaments;
+}
+
+async function runBeatmapEnrichmentPass(
+	tournaments: Tournament[],
+	entities: TournamentEntitiesOverride,
+	force: boolean
+): Promise<void> {
+	const clientId = process.env.OSU_CLIENT_ID;
+	const clientSecret = process.env.OSU_CLIENT_SECRET;
+	if (!clientId || !clientSecret) {
+		console.warn('Skipping beatmap enrichment: OSU_CLIENT_ID / OSU_CLIENT_SECRET missing.');
+		return;
+	}
+	const token = await fetchOsuAccessToken(clientId, clientSecret);
+	const bStats = await enrichBeatmapsPass(tournaments, entities, token, force);
+	entities.review = { ...entities.review, unresolvedBeatmaps: bStats.unresolved };
+	console.log(
+		`Beatmaps: ${bStats.idEnriched} ID-enriched, ${bStats.searchMatched} search-matched, ${bStats.unresolved.length} in review`
+	);
 }
 
 async function main() {
@@ -1101,19 +1247,7 @@ async function main() {
 		return;
 	}
 
-	const files = fs
-		.readdirSync(dataDir)
-		.filter((f) => /^oddt-\d+\.json$/i.test(f))
-		.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-	const tournaments: Tournament[] = [];
-	for (const file of files) {
-		const slug = file.replace(/\.json$/i, '');
-		if (opts.only && slug !== opts.only) continue;
-		const raw = JSON.parse(fs.readFileSync(path.join(dataDir, file), 'utf-8'));
-		tournaments.push(v.parse(TournamentSchema, raw));
-	}
-
+	const tournaments = loadTargetTournaments(dataDir, opts.only);
 	if (tournaments.length === 0) {
 		console.error(
 			opts.only ? `No tournament matched --only ${opts.only}` : 'No tournament JSONs found.'
@@ -1127,27 +1261,14 @@ async function main() {
 
 	if (!opts.mapsOnly && !opts.matchesOnly) {
 		const pStats = await enrichPlayersPass(tournaments, entities, enricher, opts.force);
-		if (!entities.review) entities.review = {};
-		entities.review.unresolvedPlayers = pStats.unresolved;
+		entities.review = { ...entities.review, unresolvedPlayers: pStats.unresolved };
 		console.log(
 			`Players: ${pStats.resolvedCount}/${pStats.totalCandidates} resolved (${pStats.apiCalls} API calls, ${pStats.unresolved.length} unresolved)`
 		);
 	}
 
 	if (!opts.playersOnly && !opts.matchesOnly) {
-		const clientId = process.env.OSU_CLIENT_ID;
-		const clientSecret = process.env.OSU_CLIENT_SECRET;
-		if (!clientId || !clientSecret) {
-			console.warn('Skipping beatmap enrichment: OSU_CLIENT_ID / OSU_CLIENT_SECRET missing.');
-		} else {
-			const token = await fetchOsuAccessToken(clientId, clientSecret);
-			const bStats = await enrichBeatmapsPass(tournaments, entities, token, opts.force);
-			if (!entities.review) entities.review = {};
-			entities.review.unresolvedBeatmaps = bStats.unresolved;
-			console.log(
-				`Beatmaps: ${bStats.idEnriched} ID-enriched, ${bStats.searchMatched} search-matched, ${bStats.unresolved.length} in review`
-			);
-		}
+		await runBeatmapEnrichmentPass(tournaments, entities, opts.force);
 	}
 
 	if (!opts.mapsOnly && !opts.playersOnly) {

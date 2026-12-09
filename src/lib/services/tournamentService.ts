@@ -213,48 +213,57 @@ function resolveBannerUrl(t: Tournament): string | undefined {
 	return undefined;
 }
 
+function addTrimmed(target: Set<string>, value?: string): void {
+	const trimmed = value?.trim();
+	if (trimmed) target.add(trimmed);
+}
+
+function addPlayerUsernames(target: Set<string>, players?: Array<{ username: string }>): void {
+	for (const p of players ?? []) {
+		addTrimmed(target, p.username);
+	}
+}
+
+function collectStandingsSearchTerms(
+	standings: Tournament['standings'],
+	players: Set<string>,
+	teams: Set<string>
+): void {
+	for (const s of standings) {
+		addTrimmed(teams, s.teamName);
+		addPlayerUsernames(players, s.players);
+	}
+}
+
+function collectMapSearchTerms(mappools: Tournament['mappools'], maps: Set<string>): void {
+	for (const round of mappools ?? []) {
+		for (const map of round.maps) {
+			const label = [map.title, map.mapper ? `(${map.mapper})` : ''].filter(Boolean).join(' ');
+			if (label) maps.add(label);
+		}
+	}
+}
+
 function buildSearchIndex(t: Tournament): TournamentSearchIndex {
 	const players = new Set<string>();
 	const teams = new Set<string>();
 	const staff = new Set<string>();
 	const maps = new Set<string>();
 
-	for (const s of t.standings) {
-		if (s.teamName?.trim()) teams.add(s.teamName.trim());
-		for (const p of s.players) {
-			if (p.username.trim()) players.add(p.username.trim());
-		}
-	}
-
-	for (const q of t.qualifiers ?? []) {
-		if (q.username.trim()) players.add(q.username.trim());
-	}
-
-	for (const tq of t.teamQualifiers ?? []) {
-		if (tq.username.trim()) teams.add(tq.username.trim());
-	}
+	collectStandingsSearchTerms(t.standings, players, teams);
+	addPlayerUsernames(players, t.qualifiers);
+	addPlayerUsernames(teams, t.teamQualifiers);
 
 	for (const m of t.matches ?? []) {
-		for (const p of m.playersA ?? []) {
-			if (p.username.trim()) players.add(p.username.trim());
-		}
-		for (const p of m.playersB ?? []) {
-			if (p.username.trim()) players.add(p.username.trim());
-		}
+		addPlayerUsernames(players, m.playersA);
+		addPlayerUsernames(players, m.playersB);
 	}
 
 	for (const group of t.staff ?? []) {
-		for (const p of group.players) {
-			if (p.username.trim()) staff.add(p.username.trim());
-		}
+		addPlayerUsernames(staff, group.players);
 	}
 
-	for (const round of t.mappools ?? []) {
-		for (const map of round.maps) {
-			const label = [map.title, map.mapper ? `(${map.mapper})` : ''].filter(Boolean).join(' ');
-			if (label) maps.add(label);
-		}
-	}
+	collectMapSearchTerms(t.mappools, maps);
 
 	return {
 		players: [...players],
@@ -312,6 +321,77 @@ function toSummary(t: Tournament): TournamentSummary {
 	};
 }
 
+function resolveHallOfFameKey(
+	p: Tournament['standings'][number]['players'][number],
+	byKey: Map<string, HallOfFameEntry>,
+	nameToKey: Map<string, string>
+): string {
+	const lowerName = p.username.toLowerCase();
+	if (p.uid && byKey.has(`uid:${p.uid}`)) {
+		return `uid:${p.uid}`;
+	}
+	return nameToKey.get(lowerName) ?? (p.uid ? `uid:${p.uid}` : `name:${lowerName}`);
+}
+
+function getOrCreateHallOfFameEntry(
+	key: string,
+	p: Tournament['standings'][number]['players'][number],
+	placement: string,
+	rank: number,
+	byKey: Map<string, HallOfFameEntry>
+): HallOfFameEntry {
+	let entry = byKey.get(key);
+	if (!entry) {
+		entry = {
+			...(p.uid ? { uid: p.uid } : {}),
+			username: p.username,
+			...(p.countryCode ? { countryCode: p.countryCode } : {}),
+			titles: 0,
+			podiums: 0,
+			appearances: 0,
+			bestPlacement: placement,
+			bestPlacementRank: rank,
+			tournaments: []
+		};
+		byKey.set(key, entry);
+	}
+	if (!entry.uid && p.uid) entry.uid = p.uid;
+	if (!entry.countryCode && p.countryCode) entry.countryCode = p.countryCode;
+	return entry;
+}
+
+function recordHallOfFameAppearance(
+	entry: HallOfFameEntry,
+	t: Tournament,
+	placement: string,
+	rank: number
+): void {
+	entry.appearances++;
+	if (rank === 1) entry.titles++;
+	if (rank <= 3) entry.podiums++;
+	if (rank < entry.bestPlacementRank) {
+		entry.bestPlacementRank = rank;
+		entry.bestPlacement = placement;
+	}
+	if (rank <= 8 || entry.tournaments.length < 3) {
+		entry.tournaments.push({
+			slug: t.slug,
+			shortName: t.shortName,
+			year: t.year,
+			placement
+		});
+	}
+}
+
+function compareHallOfFame(a: HallOfFameEntry, b: HallOfFameEntry): number {
+	return (
+		b.titles - a.titles ||
+		b.podiums - a.podiums ||
+		b.appearances - a.appearances ||
+		a.bestPlacementRank - b.bestPlacementRank
+	);
+}
+
 export function computeHallOfFame(tournaments: Tournament[]): HallOfFameEntry[] {
 	const byKey = new Map<string, HallOfFameEntry>();
 	const nameToKey = new Map<string, string>();
@@ -324,50 +404,13 @@ export function computeHallOfFame(tournaments: Tournament[]): HallOfFameEntry[] 
 		for (const standing of t.standings) {
 			const rank = getStandingRank(standing);
 			for (const p of standing.players) {
-				const lowerName = p.username.toLowerCase();
-				const existingKey = p.uid
-					? byKey.has(`uid:${p.uid}`)
-						? `uid:${p.uid}`
-						: nameToKey.get(lowerName)
-					: nameToKey.get(lowerName);
-				const key = existingKey ?? (p.uid ? `uid:${p.uid}` : `name:${lowerName}`);
-
-				if (!byKey.has(key)) {
-					byKey.set(key, {
-						...(p.uid ? { uid: p.uid } : {}),
-						username: p.username,
-						...(p.countryCode ? { countryCode: p.countryCode } : {}),
-						titles: 0,
-						podiums: 0,
-						appearances: 0,
-						bestPlacement: standing.placement,
-						bestPlacementRank: rank,
-						tournaments: []
-					});
-				}
-				nameToKey.set(lowerName, key);
-
-				const entry = byKey.get(key)!;
-				if (!entry.uid && p.uid) entry.uid = p.uid;
-				if (!entry.countryCode && p.countryCode) entry.countryCode = p.countryCode;
+				const key = resolveHallOfFameKey(p, byKey, nameToKey);
+				nameToKey.set(p.username.toLowerCase(), key);
+				const entry = getOrCreateHallOfFameEntry(key, p, standing.placement, rank, byKey);
 
 				if (!seenInTournament.has(key)) {
 					seenInTournament.add(key);
-					entry.appearances++;
-					if (rank === 1) entry.titles++;
-					if (rank <= 3) entry.podiums++;
-					if (rank < entry.bestPlacementRank) {
-						entry.bestPlacementRank = rank;
-						entry.bestPlacement = standing.placement;
-					}
-					if (rank <= 8 || entry.tournaments.length < 3) {
-						entry.tournaments.push({
-							slug: t.slug,
-							shortName: t.shortName,
-							year: t.year,
-							placement: standing.placement
-						});
-					}
+					recordHallOfFameAppearance(entry, t, standing.placement, rank);
 				}
 			}
 		}
@@ -375,12 +418,7 @@ export function computeHallOfFame(tournaments: Tournament[]): HallOfFameEntry[] 
 
 	return [...byKey.values()]
 		.filter((e) => e.titles > 0 || e.podiums > 0 || e.appearances >= 3)
-		.sort((a, b) => {
-			if (b.titles !== a.titles) return b.titles - a.titles;
-			if (b.podiums !== a.podiums) return b.podiums - a.podiums;
-			if (b.appearances !== a.appearances) return b.appearances - a.appearances;
-			return a.bestPlacementRank - b.bestPlacementRank;
-		})
+		.sort(compareHallOfFame)
 		.slice(0, 12);
 }
 

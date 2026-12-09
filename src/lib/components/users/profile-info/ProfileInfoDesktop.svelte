@@ -2,21 +2,19 @@
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { getCountryName } from '#lib/utils/countries.ts';
 	import { getPlayerAvatarUrl, getPlayerBannerUrl } from '#lib/utils/user.ts';
-	import type { ProfileBadge } from '#lib/models/badge.ts';
-	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 
 	let {
 		id,
 		username,
 		country,
 		bannerHash = undefined,
-		badges = []
+		hasBadges = false
 	}: {
 		id: string | number;
 		username: string;
 		country: string;
 		bannerHash?: string | null;
-		badges?: ProfileBadge[];
+		hasBadges?: boolean;
 	} = $props();
 
 	let isAvatarLoading = $state(true);
@@ -33,7 +31,9 @@
 	}
 </script>
 
-<ContentCard sx="user-info relative overflow-hidden flex">
+<ContentCard
+	sx="user-info relative overflow-hidden flex {hasBadges ? 'rounded-b-none! border-b-0!' : ''}"
+>
 	{#if bannerLink && !isBannerError}
 		<div
 			class="absolute inset-0 z-0 pointer-events-none transition-opacity duration-500 ease-out {isBannerLoaded
@@ -69,16 +69,11 @@
 					: 'opacity-100'}"
 			/>
 		</div>
-		<div class="user-info min-w-0 flex-1 flex flex-col justify-end text-left">
+		<div class="user-info min-w-0 flex-1 flex flex-col justify-center text-left">
 			<h1 class="font-bold text-2xl text-white drop-shadow-md">{username}</h1>
 			<p class="text-sm text-gray-300 drop-shadow flex items-center mt-1">
 				<span class="rounded-xs fi fi-{country.toLowerCase()} mr-2"></span>{countryName}
 			</p>
-			{#if badges.length > 0}
-				<div class="mt-2.5">
-					<ProfileBadges {badges} />
-				</div>
-			{/if}
 		</div>
 	</div>
 </ContentCard>

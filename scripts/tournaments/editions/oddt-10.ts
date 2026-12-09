@@ -8,7 +8,7 @@ import {
 	placementToRank
 } from '../parsers/shared.ts';
 import { fetchSheetGrid, fetchSpreadsheetTabs } from '../sheetClient.ts';
-import type { ArchiveManifestEntry, EditionImporter } from '../types.ts';
+import type { ArchiveManifestEntry, EditionImporter, Grid } from '../types.ts';
 
 const meta: ArchiveManifestEntry = {
 	edition: 10,
@@ -22,6 +22,57 @@ const meta: ArchiveManifestEntry = {
 	format: 'country'
 };
 
+function parsePositiveInt(raw?: string): number | undefined {
+	if (!raw || !/^\d+$/.test(raw)) return undefined;
+	const n = Number(raw);
+	return n > 0 ? n : undefined;
+}
+
+function parseOddt10Standings(playerGrid: Grid): TournamentStanding[] {
+	const teamMap = new Map<string, TournamentStanding>();
+
+	for (let r = 1; r < playerGrid.length; r++) {
+		const row = playerGrid[r];
+		const region = (row[0]?.text ?? '').trim();
+		const username = (row[3]?.text ?? '').trim();
+		if (!region || !username || /^player name$/i.test(username)) continue;
+
+		const rawRes = (row[1]?.text ?? '').trim();
+		const teamLetter = (row[2]?.text ?? '').trim();
+		const rawCountry = (row[4]?.text ?? '').replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim();
+		const { country, countryCode } = normalizeCountry(rawCountry || region);
+		const rankNum = parsePositiveInt(row[7]?.text);
+		const uidNum = parsePositiveInt(row[8]?.text);
+		const teamName = teamLetter ? `${region} Team ${teamLetter}` : `${region} (Tryouts)`;
+		const teamKey = teamName.toLowerCase();
+
+		const playerObj = {
+			...(uidNum ? { uid: uidNum } : {}),
+			username,
+			...(country ? { country } : {}),
+			...(countryCode ? { countryCode } : {}),
+			...(rankNum ? { rank: rankNum } : {})
+		};
+
+		const existing = teamMap.get(teamKey);
+		if (existing) {
+			existing.players.push(playerObj);
+		} else {
+			const placement = rawRes ? normalizePlacement(rawRes) : 'Participant';
+			teamMap.set(teamKey, {
+				placement,
+				placementRank: rawRes ? placementToRank(placement) : 100,
+				teamName,
+				...(country ? { country } : {}),
+				...(countryCode ? { countryCode } : {}),
+				players: [playerObj]
+			});
+		}
+	}
+
+	return [...teamMap.values()].sort((a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999));
+}
+
 export const oddt10: EditionImporter = {
 	meta,
 	async parse() {
@@ -34,50 +85,8 @@ export const oddt10: EditionImporter = {
 
 		const info = parseInfoGrid(await fetchSheetGrid(meta.sheetId, infoTab.gid), sheetUrl);
 		const playerGrid = playerTab ? await fetchSheetGrid(meta.sheetId, playerTab.gid) : [];
+		const standings = parseOddt10Standings(playerGrid);
 
-		// Group players into Regional Teams (`KR Team A`, `CN Team A`, ...)
-		const teamMap = new Map<string, TournamentStanding>();
-		for (let r = 1; r < playerGrid.length; r++) {
-			const row = playerGrid[r];
-			const region = (row[0]?.text ?? '').trim();
-			const rawRes = (row[1]?.text ?? '').trim();
-			const teamLetter = (row[2]?.text ?? '').trim();
-			const username = (row[3]?.text ?? '').trim();
-			if (!region || !username || /^player name$/i.test(username)) continue;
-
-			const rawCountry = (row[4]?.text ?? '').replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim();
-			const { country, countryCode } = normalizeCountry(rawCountry || region);
-			const rankNum = /^\d+$/.test(row[7]?.text ?? '') ? Number(row[7].text) : undefined;
-			const uidNum = /^\d+$/.test(row[8]?.text ?? '') ? Number(row[8].text) : undefined;
-			const teamName = teamLetter ? `${region} Team ${teamLetter}` : `${region} (Tryouts)`;
-			const teamKey = teamName.toLowerCase();
-
-			const playerObj = {
-				...(uidNum && uidNum > 0 ? { uid: uidNum } : {}),
-				username,
-				...(country ? { country } : {}),
-				...(countryCode ? { countryCode } : {}),
-				...(rankNum ? { rank: rankNum } : {})
-			};
-
-			if (!teamMap.has(teamKey)) {
-				const placement = rawRes ? normalizePlacement(rawRes) : 'Participant';
-				teamMap.set(teamKey, {
-					placement,
-					placementRank: rawRes ? placementToRank(placement) : 100,
-					teamName,
-					...(country ? { country } : {}),
-					...(countryCode ? { countryCode } : {}),
-					players: [playerObj]
-				});
-			} else {
-				teamMap.get(teamKey)!.players.push(playerObj);
-			}
-		}
-
-		const standings = [...teamMap.values()].sort(
-			(a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999)
-		);
 		const pool = poolTab
 			? parseMappoolGrid(await fetchSheetGrid(meta.sheetId, poolTab.gid))
 			: { mappools: [], tiebreakerSetId: undefined };

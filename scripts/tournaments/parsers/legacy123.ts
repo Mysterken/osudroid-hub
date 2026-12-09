@@ -41,6 +41,188 @@ function isRoundLabel(raw: string): string | undefined {
 	return undefined;
 }
 
+const MOD_LABEL_REGEX =
+	/(no mod|\(nm\)|hard rock|\(hr\)|hidden|\(hd\)|double time|\(dt\)|free mod|\(fm\)|tie-?breaker|\(tb\))/i;
+
+function recordOddt12Col0(
+	p0: string,
+	inMainParticipantList: boolean,
+	refs: Set<string>,
+	players: Map<string, TournamentStanding>
+): void {
+	if (!p0) return;
+	if (/\(ref\)/i.test(p0)) {
+		refs.add(p0.replace(/\(ref\)/gi, '').trim());
+		return;
+	}
+	if (
+		!inMainParticipantList ||
+		/^(participant|qualifiers|finalist|round|semi|final|note)/i.test(p0) ||
+		p0.length > 40
+	) {
+		return;
+	}
+	const key = p0.toLowerCase();
+	if (!players.has(key)) {
+		players.set(key, {
+			placement: 'Participant',
+			placementRank: 64,
+			players: [{ username: p0 }]
+		});
+	}
+}
+
+function collectOddt12SlotRange(texts: string[], start: number, end: number): string[] {
+	const result: string[] = [];
+	for (let mc = start; mc < end; mc++) {
+		const tok = (texts[mc] ?? '').trim().toUpperCase();
+		if (SLOT_REGEX.test(tok)) result.push(tok);
+	}
+	return result;
+}
+
+function collectOddt12BanTokens(grid: Grid, r: number, p2Idx: number, resIdx: number): string[] {
+	const banTokens: string[] = [];
+	for (let dr = 0; dr <= 2; dr++) {
+		const candRow = grid[r + dr];
+		if (!candRow) break;
+		const c6Text = (candRow[6]?.text ?? '').trim();
+		const p2Text = (candRow[p2Idx]?.text ?? '').trim();
+		if (dr > 0 && c6Text && p2Text && !SLOT_REGEX.test(c6Text)) break;
+
+		for (let bc = resIdx; bc < candRow.length; bc++) {
+			const raw = (candRow[bc]?.text ?? '').trim();
+			if (/^\d+\s*-\s*\d+$/.test(raw)) continue;
+			const tokens = raw
+				.replace(/ban/gi, '')
+				.split(/[\s,-]+/)
+				.map((s) => s.trim().toUpperCase())
+				.filter((s) => SLOT_REGEX.test(s));
+			for (const tok of tokens) {
+				if (!banTokens.includes(tok)) banTokens.push(tok);
+			}
+		}
+	}
+	return banTokens;
+}
+
+function scanOddt12ScoreWindow(
+	grid: Grid,
+	r: number,
+	p2Idx: number
+): { scoreStr: string; scoreRow: Grid[number]; scoreRowIdx: number; mapWinRow: Grid[number] } {
+	let scoreRow = grid[r];
+	let scoreRowIdx = r;
+	let mapWinRow = grid[r + 1] ?? [];
+	let scoreStr = '';
+
+	for (let dr = 0; dr <= 2; dr++) {
+		const candRow = grid[r + dr];
+		if (!candRow) break;
+		const candTexts = candRow.map((c) => c.text.trim());
+		if (dr > 0 && candTexts[6] && candTexts[p2Idx] && !SLOT_REGEX.test(candTexts[6])) break;
+
+		const hitIdx = candTexts.findIndex(
+			(t, idx) => idx >= 12 && /^(\d+\s*-\s*\d+|win by default)$/i.test(t)
+		);
+		if (hitIdx !== -1 && !scoreStr) {
+			scoreStr = candTexts[hitIdx];
+			scoreRow = candRow;
+			scoreRowIdx = r + dr;
+		}
+		if (
+			dr > 0 &&
+			candTexts.slice(6, Math.min(candTexts.length, p2Idx + 5)).some((t) => SLOT_REGEX.test(t))
+		) {
+			mapWinRow = candRow;
+		}
+	}
+
+	return { scoreStr, scoreRow, scoreRowIdx, mapWinRow };
+}
+
+function parseOddt12MatchBlock(
+	grid: Grid,
+	r: number,
+	texts: string[],
+	currentRound: string,
+	nextMatchNum: number
+): { match: TournamentMatch; endRow: number } | null {
+	const c6 = texts[6] ?? '';
+	const p2Idx = texts.findIndex(
+		(t, idx) =>
+			idx >= 9 &&
+			idx <= 13 &&
+			Boolean(t) &&
+			!SLOT_REGEX.test(t) &&
+			!/^(map|result|win|ban|\d|-)/i.test(t)
+	);
+	if (
+		!c6 ||
+		p2Idx === -1 ||
+		SLOT_REGEX.test(c6) ||
+		/^(player\s*1|schedule|mappool|map|result|win\s*by\s*default|win|-)/i.test(c6)
+	) {
+		return null;
+	}
+
+	const { scoreStr, scoreRow, scoreRowIdx, mapWinRow } = scanOddt12ScoreWindow(grid, r, p2Idx);
+	if (!scoreStr) return null;
+
+	const sp = scoreStr.match(/(\d+)\s*-\s*(\d+)/);
+	const scoreA = sp ? Number(sp[1]) : 1;
+	const scoreB = sp ? Number(sp[2]) : 0;
+
+	const winTexts = mapWinRow.map((c) => c.text.trim());
+	const scoreRowTexts = scoreRow.map((c) => c.text.trim());
+	const resIdx = Math.max(
+		12,
+		scoreRowTexts.findIndex((t, idx) => idx >= 12 && /^(\d+\s*-\s*\d+|win by default)$/i.test(t))
+	);
+
+	const picksA = collectOddt12SlotRange(winTexts, 6, p2Idx);
+	const picksB = collectOddt12SlotRange(winTexts, p2Idx, resIdx);
+	const banTokens = collectOddt12BanTokens(grid, r, p2Idx, resIdx);
+	const nextTexts = (grid[r + 1] ?? []).map((c) => c.text.trim());
+	const isWbd = /win by default/i.test(scoreStr) || scoreA + scoreB === 1;
+
+	return {
+		endRow: scoreRowIdx,
+		match: {
+			id: `R${nextMatchNum}`,
+			round: currentRound,
+			bracket: 'upper',
+			date: texts[5] && nextTexts[5] ? `${texts[5]} ${nextTexts[5]}` : texts[5] || undefined,
+			teamA: c6,
+			teamB: texts[p2Idx],
+			scoreA,
+			scoreB,
+			...(isWbd ? { resultType: 'wbd' as const } : {}),
+			...(picksA.length > 0 ? { picksA } : {}),
+			...(picksB.length > 0 ? { picksB } : {}),
+			...(banTokens.length > 0 ? { bansA: banTokens.slice(0, 1), bansB: banTokens.slice(1) } : {})
+		}
+	};
+}
+
+function addMissingMatchPlayers(
+	matches: TournamentMatch[],
+	players: Map<string, TournamentStanding>
+): void {
+	for (const m of matches) {
+		for (const name of [m.teamA, m.teamB]) {
+			const key = name.toLowerCase();
+			if (!players.has(key)) {
+				players.set(key, {
+					placement: 'Participant',
+					placementRank: 64,
+					players: [{ username: name }]
+				});
+			}
+		}
+	}
+}
+
 export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<Tournament>> {
 	const sheetUrl = `https://docs.google.com/spreadsheets/d/${spec.sheetId}/edit?usp=sharing`;
 	const tabs = await fetchSpreadsheetTabs(spec.sheetId);
@@ -73,7 +255,6 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 		const row = grid[r];
 		const texts = row.map((c) => c.text.trim());
 
-		// Round transitions sit in column 1 (e.g., "Round 1", "Semi-final", "Final")
 		const roundCandidate = isRoundLabel(texts[1] ?? '');
 		if (roundCandidate) {
 			flushRound();
@@ -82,199 +263,39 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 			continue;
 		}
 
-		// Column 0 participants only during top block + track (ref) anywhere in col 0
-		const p0 = texts[0] ?? '';
-		if (p0) {
-			if (/\(ref\)/i.test(p0)) {
-				refs.add(p0.replace(/\(ref\)/gi, '').trim());
-			} else if (
-				inMainParticipantList &&
-				!/^(participant|qualifiers|finalist|round|semi|final|note)/i.test(p0) &&
-				p0.length <= 40
-			) {
-				const key = p0.toLowerCase();
-				if (!players.has(key)) {
-					players.set(key, {
-						placement: 'Participant',
-						placementRank: 64,
-						players: [{ username: p0 }]
-					});
-				}
-			}
-		}
+		recordOddt12Col0(texts[0] ?? '', inMainParticipantList, refs, players);
+		if (/tournament rules/i.test(texts[1] ?? '')) inMainParticipantList = false;
 
-		// Stop adding participants once TOURNAMENT RULES or blank break below Round 1 starts
-		if (/tournament rules/i.test(texts[1] ?? '')) {
-			inMainParticipantList = false;
-		}
-
-		// Pack URL detection in cols 1..4
 		if (/download link/i.test(texts[1] ?? '') || /https?:\/\/drive\.google/i.test(texts[3] ?? '')) {
 			const url = row[3]?.href || texts[3]?.match(/https?:\/\/\S+/)?.[0];
 			if (url && !currentPackUrl) currentPackUrl = url;
 		}
 
-		// Mappool rows at cols 1..3
 		const c1 = texts[1] ?? '';
-		if (
-			c1 &&
-			/(no mod|\(nm\)|hard rock|\(hr\)|hidden|\(hd\)|double time|\(dt\)|free mod|\(fm\)|tiebreaker|\(tb\))/i.test(
-				c1
-			)
-		) {
-			currentModPrefix = detectModPrefix(c1);
-		}
-		const c2 = texts[2] ?? '';
+		if (c1 && MOD_LABEL_REGEX.test(c1)) currentModPrefix = detectModPrefix(c1);
+
 		const c3 = texts[3] ?? '';
-		if (c3 && c3.includes(' - ') && !/https?:/i.test(c3)) {
+		if (c3.includes(' - ') && !/https?:/i.test(c3)) {
+			const c2 = texts[2] ?? '';
 			const slot =
 				currentModPrefix === 'TB'
 					? 'TB'
 					: `${currentModPrefix}${/^\d+$/.test(c2) ? c2 : currentMaps.length + 1}`;
-			const osuInfo = extractOsuBeatmapInfo([row[3]?.href]);
-			currentMaps.push({ slot, title: c3, ...osuInfo });
+			currentMaps.push({ slot, title: c3, ...extractOsuBeatmapInfo([row[3]?.href]) });
 		}
 
-		// Stacked 2-row matches starting at col 5 (Schedule date/time) & col 6 (Player 1)
-		const c6 = texts[6] ?? '';
-		const p2Idx = texts.findIndex(
-			(t, idx) =>
-				idx >= 9 &&
-				idx <= 13 &&
-				Boolean(t) &&
-				!SLOT_REGEX.test(t) &&
-				!/^(map|result|win|ban|\d|-)/i.test(t)
-		);
-		const isPlayerCandidate =
-			Boolean(c6) &&
-			p2Idx !== -1 &&
-			!SLOT_REGEX.test(c6) &&
-			!/^(player\s*1|schedule|mappool|map|result|win\s*by\s*default|win|-)/i.test(c6);
-
-		if (isPlayerCandidate) {
-			const teamA = c6;
-			const teamB = texts[p2Idx];
-			let scoreRow = row;
-			let scoreRowIdx = r;
-			let mapWinRow = grid[r + 1] ?? [];
-			let scoreStr = '';
-
-			for (let dr = 0; dr <= 2; dr++) {
-				const candRow = grid[r + dr];
-				if (!candRow) break;
-				const candTexts = candRow.map((c) => c.text.trim());
-				// Stop looking if we hit the next match's player row
-				if (dr > 0 && candTexts[6] && candTexts[p2Idx] && !SLOT_REGEX.test(candTexts[6])) {
-					break;
-				}
-				const hitIdx = candTexts.findIndex(
-					(t, idx) => idx >= 12 && /^(\d+\s*-\s*\d+|win by default)$/i.test(t)
-				);
-				if (hitIdx !== -1 && !scoreStr) {
-					scoreStr = candTexts[hitIdx];
-					scoreRow = candRow;
-					scoreRowIdx = r + dr;
-				}
-				if (
-					dr > 0 &&
-					candTexts.slice(6, Math.min(candTexts.length, p2Idx + 5)).some((t) => SLOT_REGEX.test(t))
-				) {
-					mapWinRow = candRow;
-				}
-			}
-
-			if (!scoreStr) continue;
-
-			let scoreA = 1;
-			let scoreB = 0;
-			const sp = scoreStr.match(/(\d+)\s*-\s*(\d+)/);
-			if (sp) {
-				scoreA = Number(sp[1]);
-				scoreB = Number(sp[2]);
-			}
-
-			const winTexts = mapWinRow.map((c) => c.text.trim());
-			const scoreRowTexts = scoreRow.map((c) => c.text.trim());
-			const resIdx = Math.max(
-				12,
-				scoreRowTexts.findIndex(
-					(t, idx) => idx >= 12 && /^(\d+\s*-\s*\d+|win by default)$/i.test(t)
-				)
-			);
-
-			const picksA: string[] = [];
-			const picksB: string[] = [];
-			for (let mc = 6; mc < p2Idx; mc++) {
-				const tok = (winTexts[mc] ?? '').trim().toUpperCase();
-				if (SLOT_REGEX.test(tok)) picksA.push(tok);
-			}
-			for (let mc = p2Idx; mc < resIdx; mc++) {
-				const tok = (winTexts[mc] ?? '').trim().toUpperCase();
-				if (SLOT_REGEX.test(tok)) picksB.push(tok);
-			}
-
-			const banTokens: string[] = [];
-			for (let dr = 0; dr <= 2; dr++) {
-				const candRow = grid[r + dr];
-				if (!candRow) break;
-				if (
-					dr > 0 &&
-					(candRow[6]?.text ?? '').trim() &&
-					(candRow[p2Idx]?.text ?? '').trim() &&
-					!SLOT_REGEX.test(candRow[6].text.trim())
-				) {
-					break;
-				}
-				for (let bc = resIdx; bc < candRow.length; bc++) {
-					const raw = (candRow[bc]?.text ?? '').trim();
-					if (/^\d+\s*-\s*\d+$/.test(raw)) continue;
-					for (const tok of raw
-						.replace(/ban/gi, '')
-						.split(/[\s,-]+/)
-						.map((s) => s.trim().toUpperCase())
-						.filter((s) => SLOT_REGEX.test(s))) {
-						if (!banTokens.includes(tok)) banTokens.push(tok);
-					}
-				}
-			}
-
-			const nextTexts = (grid[r + 1] ?? []).map((c) => c.text.trim());
-			const isWbd = /win by default/i.test(scoreStr);
-			matches.push({
-				id: `R${matches.length + 1}`,
-				round: currentRound,
-				bracket: 'upper',
-				date: texts[5] && nextTexts[5] ? `${texts[5]} ${nextTexts[5]}` : texts[5] || undefined,
-				teamA,
-				teamB,
-				scoreA,
-				scoreB,
-				...(isWbd || scoreA + scoreB === 1 ? { resultType: 'wbd' as const } : {}),
-				...(picksA.length > 0 ? { picksA } : {}),
-				...(picksB.length > 0 ? { picksB } : {}),
-				...(banTokens.length > 0 ? { bansA: banTokens.slice(0, 1), bansB: banTokens.slice(1) } : {})
-			});
-			r = Math.max(r, scoreRowIdx);
+		const parsedMatch = parseOddt12MatchBlock(grid, r, texts, currentRound, matches.length + 1);
+		if (parsedMatch) {
+			matches.push(parsedMatch.match);
+			r = Math.max(r, parsedMatch.endRow);
 		}
 	}
 
 	flushRound();
-
-	// Also mark any finalist explicitly named in matches or Finalist rows
-	for (const m of matches) {
-		for (const name of [m.teamA, m.teamB]) {
-			const key = name.toLowerCase();
-			if (!players.has(key)) {
-				players.set(key, {
-					placement: 'Participant',
-					placementRank: 64,
-					players: [{ username: name }]
-				});
-			}
-		}
-	}
+	addMissingMatchPlayers(matches, players);
 
 	const standings = derivePlacementsFromMatches([...players.values()], matches);
+	const tiebreakerSetId = findTiebreakerSetId(mappools);
 	return {
 		links: { sheet: sheetUrl },
 		standings,
@@ -289,8 +310,96 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 					]
 				: [],
 		mappools,
-		...(findTiebreakerSetId(mappools) ? { tiebreakerSetId: findTiebreakerSetId(mappools) } : {}),
+		...(tiebreakerSetId ? { tiebreakerSetId } : {}),
 		matches
+	};
+}
+
+function parseOddt3ParticipantRow(
+	texts: string[],
+	seenPlayers: Set<string>
+): TournamentStanding | null {
+	if (!/^\d+$/.test(texts[0] ?? '') || !texts[2] || seenPlayers.has(texts[2].toLowerCase())) {
+		return null;
+	}
+	const ign = texts[2];
+	seenPlayers.add(ign.toLowerCase());
+	const { country, countryCode } = normalizeCountry(texts[1]);
+	const rankNum = /^\d+$/.test(texts[3] ?? '') ? Number(texts[3]) : undefined;
+	const placement = normalizePlacement(texts[4] || 'Participant');
+
+	return {
+		placement,
+		placementRank: placementToRank(placement),
+		...(country ? { country } : {}),
+		...(countryCode ? { countryCode } : {}),
+		players: [
+			{
+				username: ign,
+				...(country ? { country } : {}),
+				...(countryCode ? { countryCode } : {}),
+				...(rankNum ? { rank: rankNum } : {})
+			}
+		]
+	};
+}
+
+function parseOddt3MatchRow(
+	texts: string[],
+	nextTexts: string[],
+	currentRound: string
+): TournamentMatch | null {
+	const matchLetter = texts[10] ?? '';
+	const playerA = texts[13] ?? '';
+	const playerB = nextTexts[13] ?? '';
+	if (!/^[A-Z]$/.test(matchLetter) || !playerA || !playerB || /^player$/i.test(playerA)) {
+		return null;
+	}
+
+	const resA = (texts[21] ?? '').trim();
+	const resB = (nextTexts[21] ?? '').trim();
+	let scoreA = /^\d+$/.test(resA) ? Number(resA) : Number.NaN;
+	let scoreB = /^\d+$/.test(resB) ? Number(resB) : Number.NaN;
+
+	const picksA = texts
+		.slice(14, 20)
+		.map((t) => t.toUpperCase())
+		.filter((t) => SLOT_REGEX.test(t));
+	const picksB = nextTexts
+		.slice(14, 20)
+		.map((t) => t.toUpperCase())
+		.filter((t) => SLOT_REGEX.test(t));
+	const isWbd = /win by default/i.test(texts[14] ?? '');
+	if (isWbd && !Number.isFinite(scoreA)) {
+		scoreA = 1;
+		scoreB = 0;
+	}
+	if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) {
+		scoreA = picksA.length;
+		scoreB = picksB.length;
+	}
+
+	const banA = SLOT_REGEX.test((texts[20] ?? '').toUpperCase())
+		? [(texts[20] ?? '').toUpperCase()]
+		: [];
+	const banB = SLOT_REGEX.test((nextTexts[20] ?? '').toUpperCase())
+		? [(nextTexts[20] ?? '').toUpperCase()]
+		: [];
+
+	return {
+		id: matchLetter,
+		round: currentRound,
+		bracket: 'upper',
+		date: texts[11] ? `${texts[11]} ${nextTexts[11] ?? ''}`.trim() : undefined,
+		teamA: playerA,
+		teamB: playerB,
+		scoreA,
+		scoreB,
+		...(isWbd || scoreA + scoreB === 1 ? { resultType: 'wbd' as const } : {}),
+		...(picksA.length > 0 ? { picksA } : {}),
+		...(picksB.length > 0 ? { picksB } : {}),
+		...(banA.length > 0 ? { bansA: banA } : {}),
+		...(banB.length > 0 ? { bansB: banB } : {})
 	};
 }
 
@@ -325,30 +434,9 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 		const row = grid[r];
 		const texts = row.map((c) => c.text.trim());
 
-		// Left participant table rows 1..36 ONLY when col 0 is numeric (prevents mappool leaks!)
-		if (/^\d+$/.test(texts[0] ?? '') && texts[2] && !seenPlayers.has(texts[2].toLowerCase())) {
-			const ign = texts[2];
-			seenPlayers.add(ign.toLowerCase());
-			const { country, countryCode } = normalizeCountry(texts[1]);
-			const rankNum = /^\d+$/.test(texts[3] ?? '') ? Number(texts[3]) : undefined;
-			const placement = normalizePlacement(texts[4] || 'Participant');
-			standings.push({
-				placement,
-				placementRank: placementToRank(placement),
-				...(country ? { country } : {}),
-				...(countryCode ? { countryCode } : {}),
-				players: [
-					{
-						username: ign,
-						...(country ? { country } : {}),
-						...(countryCode ? { countryCode } : {}),
-						...(rankNum ? { rank: rankNum } : {})
-					}
-				]
-			});
-		}
+		const standing = parseOddt3ParticipantRow(texts, seenPlayers);
+		if (standing) standings.push(standing);
 
-		// Mappool sits in cols 6..8 across multiple rounds
 		const c6 = texts[6] ?? '';
 		const headingMatch = ROUND_HEADINGS.find((h) => c6.toUpperCase() === h);
 		if (headingMatch) {
@@ -360,89 +448,32 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 			const url = row[8]?.href || texts[8]?.match(/https?:\/\/\S+/)?.[0];
 			if (url && !currentPackUrl) currentPackUrl = url;
 		} else {
-			if (
-				c6 &&
-				/(no mod|\(nm\)|hard rock|\(hr\)|hidden|\(hd\)|double time|\(dt\)|free mod|\(fm\)|tie-?breaker|\(tb\))/i.test(
-					c6
-				)
-			) {
-				currentModPrefix = detectModPrefix(c6);
-			}
-			const c7 = texts[7] ?? '';
+			if (c6 && MOD_LABEL_REGEX.test(c6)) currentModPrefix = detectModPrefix(c6);
 			const c8 = texts[8] ?? '';
-			if (c8 && c8.includes(' - ') && !/https?:/i.test(c8)) {
+			if (c8.includes(' - ') && !/https?:/i.test(c8)) {
+				const c7 = texts[7] ?? '';
 				const slot =
 					currentModPrefix === 'TB'
 						? 'TB'
 						: `${currentModPrefix}${/^\d+$/.test(c7) ? c7 : currentMaps.length + 1}`;
-				const osuInfo = extractOsuBeatmapInfo([row[8]?.href]);
-				currentMaps.push({ slot, title: c8, ...osuInfo });
+				currentMaps.push({ slot, title: c8, ...extractOsuBeatmapInfo([row[8]?.href]) });
 			}
 		}
 
-		// Right-hand match blocks: col 10 holds single-letter Match ID ("A", "B", ... "Q", "R", "S", "T", "U")
-		const matchLetter = texts[10] ?? '';
-		const playerA = texts[13] ?? '';
-		const nextRow = grid[r + 1];
-		const nextTexts = nextRow ? nextRow.map((c) => c.text.trim()) : [];
-		const playerB = nextTexts[13] ?? '';
-		if (/^[A-Z]$/.test(matchLetter) && playerA && playerB && !/^player$/i.test(playerA)) {
-			const resA = (texts[21] ?? '').trim();
-			const resB = (nextTexts[21] ?? '').trim();
-			let scoreA = /^\d+$/.test(resA) ? Number(resA) : Number.NaN;
-			let scoreB = /^\d+$/.test(resB) ? Number(resB) : Number.NaN;
-
-			const picksA = texts
-				.slice(14, 20)
-				.map((t) => t.toUpperCase())
-				.filter((t) => SLOT_REGEX.test(t));
-			const picksB = nextTexts
-				.slice(14, 20)
-				.map((t) => t.toUpperCase())
-				.filter((t) => SLOT_REGEX.test(t));
-			const isWbd = /win by default/i.test(texts[14] ?? '');
-			if (isWbd && !Number.isFinite(scoreA)) {
-				scoreA = 1;
-				scoreB = 0;
-			}
-			if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) {
-				scoreA = picksA.length;
-				scoreB = picksB.length;
-			}
-
-			const banA = SLOT_REGEX.test((texts[20] ?? '').toUpperCase())
-				? [(texts[20] ?? '').toUpperCase()]
-				: [];
-			const banB = SLOT_REGEX.test((nextTexts[20] ?? '').toUpperCase())
-				? [(nextTexts[20] ?? '').toUpperCase()]
-				: [];
-
-			matches.push({
-				id: matchLetter,
-				round: currentRound,
-				bracket: 'upper',
-				date: texts[11] ? `${texts[11]} ${nextTexts[11] ?? ''}`.trim() : undefined,
-				teamA: playerA,
-				teamB: playerB,
-				scoreA,
-				scoreB,
-				...(isWbd || scoreA + scoreB === 1 ? { resultType: 'wbd' as const } : {}),
-				...(picksA.length > 0 ? { picksA } : {}),
-				...(picksB.length > 0 ? { picksB } : {}),
-				...(banA.length > 0 ? { bansA: banA } : {}),
-				...(banB.length > 0 ? { bansB: banB } : {})
-			});
-		}
+		const nextTexts = (grid[r + 1] ?? []).map((c) => c.text.trim());
+		const match = parseOddt3MatchRow(texts, nextTexts, currentRound);
+		if (match) matches.push(match);
 	}
 
 	flushRound();
 	standings.sort((a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999));
 
+	const tiebreakerSetId = findTiebreakerSetId(mappools);
 	return {
 		links: { sheet: sheetUrl },
 		standings,
 		mappools,
-		...(findTiebreakerSetId(mappools) ? { tiebreakerSetId: findTiebreakerSetId(mappools) } : {}),
+		...(tiebreakerSetId ? { tiebreakerSetId } : {}),
 		matches
 	};
 }
