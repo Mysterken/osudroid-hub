@@ -150,6 +150,11 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 				? { round: 'Losers Semifinals', bracket: 'lower' as const }
 				: inferBracketAndRound(undefined, currentSection);
 
+		const resultType =
+			maps.length === 0 && (scoreA + scoreB === 1 || (scoreA === 0 && scoreB === 0))
+				? ('wbd' as const)
+				: undefined;
+
 		matches.push({
 			id: `M-${matches.length + 1}`,
 			round: info.round,
@@ -161,7 +166,8 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 			scoreB,
 			...(banA.length > 0 ? { bansA: banA } : {}),
 			...(banB.length > 0 ? { bansB: banB } : {}),
-			...(maps.length > 0 ? { maps } : {})
+			...(maps.length > 0 ? { maps } : {}),
+			...(resultType ? { resultType } : {})
 		});
 
 		r += 3;

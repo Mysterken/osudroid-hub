@@ -239,6 +239,7 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 			}
 
 			const nextTexts = (grid[r + 1] ?? []).map((c) => c.text.trim());
+			const isWbd = /win by default/i.test(scoreStr);
 			matches.push({
 				id: `R${matches.length + 1}`,
 				round: currentRound,
@@ -248,6 +249,7 @@ export async function parseOddt12(spec: ArchiveManifestEntry): Promise<Partial<T
 				teamB,
 				scoreA,
 				scoreB,
+				...(isWbd || scoreA + scoreB === 1 ? { resultType: 'wbd' as const } : {}),
 				...(picksA.length > 0 ? { picksA } : {}),
 				...(picksB.length > 0 ? { picksB } : {}),
 				...(banTokens.length > 0 ? { bansA: banTokens.slice(0, 1), bansB: banTokens.slice(1) } : {})
@@ -424,6 +426,7 @@ export async function parseOddt3(spec: ArchiveManifestEntry): Promise<Partial<To
 				teamB: playerB,
 				scoreA,
 				scoreB,
+				...(isWbd || scoreA + scoreB === 1 ? { resultType: 'wbd' as const } : {}),
 				...(picksA.length > 0 ? { picksA } : {}),
 				...(picksB.length > 0 ? { picksB } : {}),
 				...(banA.length > 0 ? { bansA: banA } : {}),

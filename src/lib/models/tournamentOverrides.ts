@@ -69,6 +69,7 @@ export const MatchPatchSchema = v.object({
 	streamer: v.optional(v.string()),
 	commentator: v.optional(v.string()),
 	maps: v.optional(v.array(TournamentMatchMapScoreSchema)),
+	resultType: v.optional(v.picklist(['normal', 'wbd', 'forfeit', 'dq'])),
 	note: v.optional(v.string())
 });
 
@@ -372,6 +373,7 @@ export function applyTournamentOverrides(
 			...(patch?.referee ? { referee: patch.referee } : {}),
 			...(patch?.streamer ? { streamer: patch.streamer } : {}),
 			...(patch?.commentator ? { commentator: patch.commentator } : {}),
+			...(patch?.resultType ? { resultType: patch.resultType } : {}),
 			...(patch?.note ? { note: patch.note } : {}),
 			...(uidA ? { uidA } : {}),
 			...(uidB ? { uidB } : {}),

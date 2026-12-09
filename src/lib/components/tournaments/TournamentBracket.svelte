@@ -99,6 +99,28 @@
 		>
 			<span class="font-bold text-pink-300">{m.id ?? m.round}</span>
 			<span class="flex items-center gap-1.5">
+				{#if m.resultType === 'wbd'}
+					<span
+						class="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
+						title="Win by Default"
+					>
+						WBD
+					</span>
+				{:else if m.resultType === 'forfeit'}
+					<span
+						class="px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-300 text-[10px] font-semibold"
+						title="Forfeit"
+					>
+						FF
+					</span>
+				{:else if m.resultType === 'dq'}
+					<span
+						class="px-1.5 py-0.2 rounded bg-red-500/20 text-red-300 text-[10px] font-semibold"
+						title="Disqualified"
+					>
+						DQ
+					</span>
+				{/if}
 				{#if (m.maps?.length ?? 0) > 0}
 					<span
 						class="px-1.5 py-0.2 rounded bg-pink-500/15 text-pink-200 text-[10px] font-semibold"
@@ -260,6 +282,28 @@
 							>
 								<td class="px-4 py-3 font-bold text-pink-300 whitespace-nowrap">
 									<span>{m.id ?? '—'}</span>
+									{#if m.resultType === 'wbd'}
+										<span
+											class="ml-1.5 px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
+											title="Win by Default"
+										>
+											WBD
+										</span>
+									{:else if m.resultType === 'forfeit'}
+										<span
+											class="ml-1.5 px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-300 text-[10px] font-semibold"
+											title="Forfeit"
+										>
+											FF
+										</span>
+									{:else if m.resultType === 'dq'}
+										<span
+											class="ml-1.5 px-1.5 py-0.2 rounded bg-red-500/20 text-red-300 text-[10px] font-semibold"
+											title="Disqualified"
+										>
+											DQ
+										</span>
+									{/if}
 									{#if (m.maps?.length ?? 0) > 0}
 										<span
 											class="ml-1.5 px-1.5 py-0.2 rounded bg-pink-500/15 text-pink-200 text-[10px] font-semibold"

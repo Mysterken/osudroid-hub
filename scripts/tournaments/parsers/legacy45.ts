@@ -269,6 +269,11 @@ function parseRightHandMatches(
 					finalB = totalB > totalA ? 1 : 0;
 				}
 
+				const resultType =
+					maps.length === 0 && (finalA + finalB === 1 || (finalA === 0 && finalB === 0))
+						? ('wbd' as const)
+						: undefined;
+
 				matches.push({
 					id: matchHeader[1],
 					round: info.round,
@@ -280,7 +285,8 @@ function parseRightHandMatches(
 					scoreB: finalB,
 					...(banA.length > 0 ? { bansA: banA } : {}),
 					...(banB.length > 0 ? { bansB: banB } : {}),
-					...(maps.length > 0 ? { maps } : {})
+					...(maps.length > 0 ? { maps } : {}),
+					...(resultType ? { resultType } : {})
 				});
 			}
 			continue;
@@ -356,6 +362,10 @@ function parseRightHandMatches(
 			const info = isGrand
 				? { round: 'Grand Finals', bracket: 'grand_finals' as const }
 				: inferBracketAndRound(undefined, currentSection);
+			const resultType =
+				maps.length === 0 && (scoreA + scoreB === 1 || (scoreA === 0 && scoreB === 0))
+					? ('wbd' as const)
+					: undefined;
 			matches.push({
 				id: `M-${matches.length + 1}`,
 				round: info.round,
@@ -367,7 +377,8 @@ function parseRightHandMatches(
 				scoreB,
 				...(banA.length > 0 ? { bansA: banA } : {}),
 				...(banB.length > 0 ? { bansB: banB } : {}),
-				...(maps.length > 0 ? { maps } : {})
+				...(maps.length > 0 ? { maps } : {}),
+				...(resultType ? { resultType } : {})
 			});
 			r += 1;
 		}

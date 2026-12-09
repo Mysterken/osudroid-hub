@@ -41,6 +41,25 @@ export const ROUND_HEADINGS = [
 
 export const SLOT_REGEX = /^(NM|HD|HR|DT|FM|PR|EZ|TB)(\d+|S)?$/i;
 
+export function inferMatchResultType(opts: {
+	scoreA: number;
+	scoreB: number;
+	mapsCount: number;
+	rawTexts?: (string | undefined)[];
+}): 'wbd' | 'forfeit' | 'dq' | undefined {
+	const haystack = (opts.rawTexts ?? []).filter(Boolean).join(' ');
+	if (/\b(dq|disqualif\w*)\b/i.test(haystack)) return 'dq';
+	if (/\b(ff|forfeit\w*|walkover)\b/i.test(haystack)) return 'forfeit';
+	if (/\b(wbd|win by default)\b/i.test(haystack)) return 'wbd';
+	if (
+		opts.mapsCount === 0 &&
+		(opts.scoreA + opts.scoreB === 1 || (opts.scoreA === 0 && opts.scoreB === 0))
+	) {
+		return 'wbd';
+	}
+	return undefined;
+}
+
 export function stripRankPrefix(raw: string): string {
 	return raw.replace(/^\d+\.\s*/, '').trim();
 }
@@ -1071,6 +1090,19 @@ export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] 
 		const mpLink =
 			roomCell?.href && /^https?:\/\//i.test(roomCell.href) ? roomCell.href : undefined;
 		const info = inferBracketAndRound(matchId, currentHeading, noText);
+		const resultType = inferMatchResultType({
+			scoreA,
+			scoreB,
+			mapsCount: 0,
+			rawTexts: [
+				s0,
+				s1,
+				s2,
+				cols.time >= 0 ? row[cols.time]?.text : undefined,
+				cols.room >= 0 ? row[cols.room]?.text : undefined,
+				cols.ref >= 0 ? row[cols.ref]?.text : undefined
+			]
+		});
 
 		matches.push({
 			id: matchId,
@@ -1097,7 +1129,8 @@ export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] 
 				? { commentator: cleanOpt(row[cols.comm]?.text) }
 				: {}),
 			...(vodUrl ? { vodUrl } : {}),
-			...(mpLink ? { mpLink } : {})
+			...(mpLink ? { mpLink } : {}),
+			...(resultType ? { resultType } : {})
 		});
 	}
 
@@ -1307,6 +1340,12 @@ export function parseStackedMatchesGrid(
 				? `Losers ${currentSection}`
 				: currentSection;
 		const info = inferBracketAndRound(undefined, sectionForInfer, matchIdRaw);
+		const resultType = inferMatchResultType({
+			scoreA,
+			scoreB,
+			mapsCount: maps.length,
+			rawTexts: [date, ref, ...block.flat().map((c) => c.text)]
+		});
 
 		matches.push({
 			id: `${currentSection
@@ -1323,7 +1362,8 @@ export function parseStackedMatchesGrid(
 			...(ref ? { referee: ref } : {}),
 			...(bansA.length > 0 ? { bansA } : {}),
 			...(bansB.length > 0 ? { bansB } : {}),
-			...(maps.length > 0 ? { maps } : {})
+			...(maps.length > 0 ? { maps } : {}),
+			...(resultType ? { resultType } : {})
 		});
 
 		r += rowsPerSide * 2 - 1;

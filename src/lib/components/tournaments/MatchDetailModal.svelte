@@ -122,6 +122,25 @@
 								</span>
 							{/if}
 							<h2 class="text-base font-bold truncate">{match.round}</h2>
+							{#if match.resultType === 'wbd'}
+								<span
+									class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0"
+								>
+									Win by Default
+								</span>
+							{:else if match.resultType === 'forfeit'}
+								<span
+									class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 text-xs font-bold shrink-0"
+								>
+									Forfeit
+								</span>
+							{:else if match.resultType === 'dq'}
+								<span
+									class="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-xs font-bold shrink-0"
+								>
+									Disqualified
+								</span>
+							{/if}
 						</div>
 						{#if match.roomId}
 							<p class="text-xs text-gray-400">Room ID: {match.roomId}</p>

@@ -124,6 +124,7 @@ export const TournamentMatchSchema = v.object({
 	picksA: v.optional(v.array(v.string())),
 	picksB: v.optional(v.array(v.string())),
 	maps: v.optional(v.array(TournamentMatchMapScoreSchema)),
+	resultType: v.optional(v.picklist(['normal', 'wbd', 'forfeit', 'dq'])),
 	note: v.optional(v.string())
 });
 
