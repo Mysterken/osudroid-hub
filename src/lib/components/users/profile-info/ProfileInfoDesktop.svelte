@@ -2,17 +2,21 @@
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { getCountryName } from '#lib/utils/countries.ts';
 	import { getPlayerAvatarUrl, getPlayerBannerUrl } from '#lib/utils/user.ts';
+	import type { ProfileBadge } from '#lib/models/badge.ts';
+	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 
 	let {
 		id,
 		username,
 		country,
-		bannerHash = undefined
+		bannerHash = undefined,
+		badges = []
 	}: {
 		id: string | number;
 		username: string;
 		country: string;
 		bannerHash?: string | null;
+		badges?: ProfileBadge[];
 	} = $props();
 
 	let isAvatarLoading = $state(true);
@@ -68,6 +72,11 @@
 			<p class="text-sm text-gray-300 drop-shadow flex items-center mt-1">
 				<span class="rounded-xs fi fi-{country.toLowerCase()} mr-2"></span>{countryName}
 			</p>
+			{#if badges.length > 0}
+				<div class="mt-2.5">
+					<ProfileBadges {badges} />
+				</div>
+			{/if}
 		</div>
 	</div>
 </ContentCard>

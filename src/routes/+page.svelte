@@ -38,6 +38,12 @@
 			>
 				Global Leaderboard
 			</a>
+			<a
+				href={resolve('tournaments')}
+				class="px-6 py-3 bg-[#2A2A2A] hover:bg-[#353535] border border-[#3C3C3C] text-white font-semibold rounded-xl transition-colors shadow-lg"
+			>
+				Tournaments Archive
+			</a>
 		</div>
 
 		<p class="text-sm text-gray-500 mt-8">Or start by searching for a username above</p>

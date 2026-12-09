@@ -26,6 +26,14 @@ const analyticsStoreMock = vi.hoisted(() => ({
 	pruneFirstPlaceCandidates: vi.fn(),
 	upsertBeatmapLeaders: vi.fn()
 }));
+const tournamentServiceMock = vi.hoisted(() => ({
+	listTournaments: vi.fn(),
+	getTournamentBySlug: vi.fn(),
+	getPlayerTournamentHistory: vi.fn()
+}));
+const badgeServiceMock = vi.hoisted(() => ({
+	getPlayerBadges: vi.fn()
+}));
 
 vi.mock('#lib/services/userService.ts', () => userServiceMock);
 vi.mock('#lib/services/leaderboardService.ts', () => leaderboardServiceMock);
@@ -33,6 +41,8 @@ vi.mock('#lib/services/osudroidApi.ts', () => osudroidApiMock);
 vi.mock('#lib/services/beatmaps/fetchBeatmaps.ts', () => fetchBeatmapsMock);
 vi.mock('#lib/services/osuApi.ts', () => osuApiMock);
 vi.mock('#lib/services/analyticsStore.ts', () => analyticsStoreMock);
+vi.mock('#lib/services/tournamentService.ts', () => tournamentServiceMock);
+vi.mock('#lib/services/badgeService.ts', () => badgeServiceMock);
 
 import { GET as getHealth } from './health/+server.ts';
 import { GET as getUser } from './users/[id]/+server.ts';
@@ -40,6 +50,10 @@ import {
 	GET as getUserAnalytics,
 	POST as postUserAnalytics
 } from './users/[id]/analytics/+server.ts';
+import { GET as getUserBadges } from './users/[id]/badges/+server.ts';
+import { GET as getUserTournaments } from './users/[id]/tournaments/+server.ts';
+import { GET as getTournaments } from './tournaments/+server.ts';
+import { GET as getTournamentBySlug } from './tournaments/[slug]/+server.ts';
 import { POST as postPruneFirsts } from './analytics/prune-firsts/+server.ts';
 import { POST as postBeatmapLeaders } from './analytics/leaders/+server.ts';
 import { GET as searchUser } from './users/search/[username]/+server.ts';
@@ -273,5 +287,52 @@ describe('API routes', () => {
 		} as Parameters<typeof postBeatmapLeaders>[0]);
 		expect(okLeaders.status).toBe(200);
 		expect(await okLeaders.json()).toEqual({ updated: 1 });
+	});
+
+	it('GET /api/tournaments and /api/tournaments/[slug] validate params and delegate', async () => {
+		const badQuery = await getTournaments({
+			url: new URL('http://localhost/api/tournaments?year=bad')
+		} as Parameters<typeof getTournaments>[0]);
+		expect(badQuery.status).toBe(400);
+
+		tournamentServiceMock.listTournaments.mockReturnValueOnce({
+			tournaments: [{ slug: 'oddt-17', name: 'ODDT 17' }],
+			years: [2025],
+			formats: ['1v1']
+		});
+		const okList = await getTournaments({
+			url: new URL('http://localhost/api/tournaments?year=2025')
+		} as Parameters<typeof getTournaments>[0]);
+		expect(okList.status).toBe(200);
+		expect(tournamentServiceMock.listTournaments).toHaveBeenCalledWith({ year: 2025 });
+
+		const badSlug = await getTournamentBySlug({
+			params: { slug: 'BAD SLUG!' }
+		} as Parameters<typeof getTournamentBySlug>[0]);
+		expect(badSlug.status).toBe(400);
+
+		tournamentServiceMock.getTournamentBySlug.mockReturnValueOnce(null);
+		const missing = await getTournamentBySlug({
+			params: { slug: 'oddt-99' }
+		} as Parameters<typeof getTournamentBySlug>[0]);
+		expect(missing.status).toBe(404);
+	});
+
+	it('GET /api/users/[id]/badges and /tournaments validate UID and return payloads', async () => {
+		badgeServiceMock.getPlayerBadges.mockReturnValueOnce([{ id: 'tournament-oddt-17-1st' }]);
+		const badgesRes = await getUserBadges({
+			params: { id: '42' },
+			url: new URL('http://localhost/api/users/42/badges?username=Asore')
+		} as Parameters<typeof getUserBadges>[0]);
+		expect(badgesRes.status).toBe(200);
+		expect(badgeServiceMock.getPlayerBadges).toHaveBeenCalledWith(42, 'Asore');
+
+		tournamentServiceMock.getPlayerTournamentHistory.mockReturnValueOnce([{ slug: 'oddt-17' }]);
+		const tourneysRes = await getUserTournaments({
+			params: { id: '42' },
+			url: new URL('http://localhost/api/users/42/tournaments')
+		} as Parameters<typeof getUserTournaments>[0]);
+		expect(tourneysRes.status).toBe(200);
+		expect(tournamentServiceMock.getPlayerTournamentHistory).toHaveBeenCalledWith(42, undefined);
 	});
 });

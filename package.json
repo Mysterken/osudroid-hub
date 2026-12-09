@@ -19,7 +19,8 @@
 		"lint": "prettier --check . && eslint .",
 		"test:unit": "vitest",
 		"test": "vitest run",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"import:tournaments": "node scripts/import-tournaments.ts"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",

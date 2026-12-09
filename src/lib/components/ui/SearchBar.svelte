@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LoaderCircle, Search, TrophyIcon } from '@lucide/svelte';
+	import { LoaderCircle, MedalIcon, Search, TrophyIcon } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { toaster } from '#lib/utils/toaster.ts';
@@ -204,6 +204,15 @@
 				</select>
 			</div>
 		</div>
+
+		<a
+			href={resolve('tournaments')}
+			class="flex items-center justify-center tablet-sm:px-3.5 size-10 tablet-sm:size-auto tablet-sm:py-2 bg-[#3C3C3C] hover:bg-[#4A4A4A] text-white font-semibold rounded-[10px] transition-colors whitespace-nowrap shrink-0"
+			aria-label="Tournaments"
+		>
+			<MedalIcon size={18} class="tablet-sm:hidden" />
+			<span class="hidden tablet-sm:inline">Tournaments</span>
+		</a>
 
 		<a
 			href={resolve('leaderboard')}

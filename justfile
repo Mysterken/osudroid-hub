@@ -98,6 +98,11 @@ preview:
     pnpm run preview
 
 [group('dev')]
+[doc('Import archived Google Sheets tournaments into data/tournaments/')]
+import-tournaments:
+    pnpm run import:tournaments
+
+[group('dev')]
 [doc('Activate local git hooks from .githooks/')]
 install-hooks:
     git config --local core.hooksPath .githooks

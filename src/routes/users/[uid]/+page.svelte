@@ -23,6 +23,9 @@
 	import { page } from '$app/state';
 	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import FirstPlaces from '#lib/components/users/first-places/FirstPlaces.svelte';
+	import TournamentHistory from '#lib/components/users/tournaments/TournamentHistory.svelte';
+	import { buildRoleBadges, type ProfileBadge } from '#lib/models/badge.ts';
+	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
 
 	let { data }: PageProps = $props();
 
@@ -52,6 +55,26 @@
 	let dialog: HTMLDialogElement | undefined = $state();
 
 	let scanner: PlayerAnalyticsScanner | null = $state(null);
+	let serverBadges = $state<ProfileBadge[]>([]);
+	let tournamentHistory = $state<PlayerTournamentEntry[]>([]);
+
+	let allBadges = $derived.by(() => {
+		const roleFlags =
+			user && (user.Source === 'api' || user.Source === 'merged')
+				? {
+						Supporter: user.Supporter,
+						CoreDeveloper: user.CoreDeveloper,
+						Developer: user.Developer,
+						Contributor: user.Contributor
+					}
+				: undefined;
+		const combined = [...serverBadges, ...buildRoleBadges(roleFlags)];
+		const seen = new SvelteMap<string, ProfileBadge>();
+		for (const badge of combined) {
+			if (!seen.has(badge.id)) seen.set(badge.id, badge);
+		}
+		return [...seen.values()];
+	});
 
 	async function fetchUser(
 		userId: string
@@ -200,6 +223,40 @@
 	});
 
 	$effect(() => {
+		if (!user?.UserId) {
+			serverBadges = [];
+			tournamentHistory = [];
+			return;
+		}
+
+		const targetUid = user.UserId;
+		const qs = user.Username ? `?username=${encodeURIComponent(user.Username)}` : '';
+		let cancelled = false;
+
+		Promise.all([
+			fetch(`/api/users/${targetUid}/badges${qs}`).then((r) => (r.ok ? r.json() : null)),
+			fetch(`/api/users/${targetUid}/tournaments${qs}`).then((r) => (r.ok ? r.json() : null))
+		])
+			.then(([badgesData, tournamentsData]) => {
+				if (cancelled) return;
+				serverBadges = Array.isArray(badgesData?.badges) ? badgesData.badges : [];
+				tournamentHistory = Array.isArray(tournamentsData?.tournaments)
+					? tournamentsData.tournaments
+					: [];
+			})
+			.catch(() => {
+				if (!cancelled) {
+					serverBadges = [];
+					tournamentHistory = [];
+				}
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	$effect(() => {
 		if (user?.UserId) {
 			if (scanner && scanner.uid !== user.UserId) {
 				scanner.stop();
@@ -266,6 +323,7 @@
 					username={user.Username}
 					country={user.Region}
 					{bannerHash}
+					badges={allBadges}
 				/>
 				{#if scanner}
 					<AnalyticsDashboard
@@ -274,6 +332,7 @@
 						top50Plays={user.Top50Plays}
 					/>
 				{/if}
+				<TournamentHistory entries={tournamentHistory} />
 				<TopPlays
 					topPlays={user.Top50Plays}
 					bind:itemsToShow={topPlaysToShow}
@@ -307,6 +366,7 @@
 				username={user.Username}
 				country={user.Region}
 				{bannerHash}
+				badges={allBadges}
 				globalRanking={globalRank}
 				countryRanking={countryRank}
 				scoreRanking={scoreRank}
@@ -326,6 +386,7 @@
 					top50Plays={user.Top50Plays}
 				/>
 			{/if}
+			<TournamentHistory entries={tournamentHistory} />
 			<TopPlays
 				topPlays={user.Top50Plays}
 				bind:itemsToShow={topPlaysToShow}

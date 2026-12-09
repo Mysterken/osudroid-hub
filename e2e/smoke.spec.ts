@@ -155,6 +155,51 @@ test.describe('osudroid-hub smoke suite', () => {
 			})
 		);
 
+		await page.route('**/api/users/42/badges*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					badges: [
+						{
+							id: 'tournament-oddt-17-1st',
+							title: 'osu!droid 17th Discord Tournament Champion',
+							shortLabel: '1ST • ODDT 17',
+							description: '1st place winner of ODDT 17',
+							category: 'tournament',
+							accentColor: '#f59e0b',
+							icon: 'trophy',
+							href: '/tournaments/oddt-17'
+						}
+					]
+				})
+			})
+		);
+
+		await page.route('**/api/users/42/tournaments*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					tournaments: [
+						{
+							slug: 'oddt-17',
+							name: 'osu!droid 17th Discord Tournament',
+							shortName: 'ODDT 17',
+							edition: 17,
+							year: 2025,
+							startDate: '2025-08-22',
+							endDate: '2025-10-12',
+							format: '1v1',
+							kind: 'player',
+							placement: '1st',
+							placementRank: 1
+						}
+					]
+				})
+			})
+		);
+
 		await page.route('**/api/users/42/analytics', async (route) => {
 			if (route.request().method() === 'POST') {
 				await route.fulfill({
@@ -215,6 +260,10 @@ test.describe('osudroid-hub smoke suite', () => {
 
 		const avatarImg = page.locator('img[alt="User Avatar"]:visible').first();
 		await expect(avatarImg).toHaveAttribute('src', /\/api2\/frontend\/avatar\/userid\/42/);
+
+		await expect(page.getByText('1ST • ODDT 17').first()).toBeVisible();
+		await expect(page.getByText('Tournament History').first()).toBeVisible();
+		await expect(page.getByText('osu!droid 17th Discord Tournament').first()).toBeVisible();
 
 		const quickScanButton = page.locator('button:visible', { hasText: 'Quick Scan' }).first();
 		await quickScanButton.click();
@@ -325,5 +374,108 @@ test.describe('osudroid-hub smoke suite', () => {
 
 		await expect(page.getByRole('heading', { level: 2, name: 'User Not Found' })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
+	});
+
+	test('tournaments archive and tournament detail pages render mocked archive data', async ({
+		page
+	}) => {
+		await mockExternalMedia(page);
+
+		const mockTournament = {
+			slug: 'oddt-17',
+			name: 'osu!droid 17th Discord Tournament',
+			shortName: 'ODDT 17',
+			edition: 17,
+			year: 2025,
+			startDate: '2025-08-22',
+			endDate: '2025-10-12',
+			format: '1v1',
+			status: 'completed',
+			links: {
+				sheet: 'https://docs.google.com/spreadsheets/d/example',
+				bracket: 'https://challonge.com/example'
+			},
+			standings: [
+				{
+					placement: '1st',
+					placementRank: 1,
+					seed: 'Top Seed',
+					players: [{ uid: 406407, username: 'Asore', country: 'Russia', rank: 4 }]
+				},
+				{
+					placement: '2nd',
+					placementRank: 2,
+					seed: 'Top Seed',
+					players: [{ uid: 177086, username: 'MG_hypervisk', country: 'Brazil', rank: 7 }]
+				}
+			],
+			mappools: [
+				{
+					round: 'Grand Finals',
+					maps: [
+						{
+							slot: 'NM1',
+							title: 'Camellia - Kizuitara Shunkashuutou [Seasons]',
+							beatmapsetId: 100,
+							beatmapId: 200,
+							sr: 9.47,
+							droidSr: 6.96,
+							mapper: 'Leaf'
+						}
+					]
+				}
+			]
+		};
+
+		await page.route('**/api/tournaments', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					tournaments: [
+						{
+							slug: mockTournament.slug,
+							name: mockTournament.name,
+							shortName: mockTournament.shortName,
+							edition: mockTournament.edition,
+							year: mockTournament.year,
+							startDate: mockTournament.startDate,
+							endDate: mockTournament.endDate,
+							format: mockTournament.format,
+							status: mockTournament.status,
+							links: mockTournament.links,
+							participantCount: 2,
+							mappoolCount: 1,
+							podium: mockTournament.standings
+						}
+					],
+					years: [2025],
+					formats: ['1v1']
+				})
+			})
+		);
+
+		await page.route('**/api/tournaments/oddt-17', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(mockTournament)
+			})
+		);
+
+		await page.goto('/tournaments');
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
+		).toBeVisible();
+		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
+
+		await page.getByRole('link', { name: 'View Details' }).click();
+		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
+		await expect(page.getByText('1st Place Champion')).toBeVisible();
+		await expect(page.locator('table tbody')).toContainText('Asore');
+
+		await page.getByRole('button', { name: /Mappools \(1\)/ }).click();
+		await expect(page.getByText('Grand Finals')).toBeVisible();
+		await expect(page.getByText('Camellia - Kizuitara Shunkashuutou [Seasons]')).toBeVisible();
 	});
 });

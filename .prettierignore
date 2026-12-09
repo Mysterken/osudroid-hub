@@ -19,6 +19,8 @@ build/
 coverage/
 test-results/
 playwright-report/
+data/tournaments/
+data/badges.json
 
 # Local Notes
 data-analysis.md

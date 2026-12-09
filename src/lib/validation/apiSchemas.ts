@@ -191,3 +191,26 @@ export const beatmapLeadersReportSchema = v.object({
 		v.maxLength(500)
 	)
 });
+
+export const tournamentSlugSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.regex(/^[a-z0-9-]{1,80}$/, 'Invalid tournament slug.')
+);
+
+export const tournamentsQuerySchema = v.object({
+	year: v.optional(
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.regex(/^\d{4}$/, 'Invalid year filter.'),
+			v.transform((value) => Number(value))
+		)
+	),
+	format: v.optional(v.picklist(['1v1', '2v2', '3v3', '4v4', 'team', 'country'])),
+	q: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(100)))
+});
+
+export const optionalUsernameQuerySchema = v.object({
+	username: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(64)))
+});
