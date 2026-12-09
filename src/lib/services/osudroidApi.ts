@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { httpGetJson, isHttpError } from '$lib/utils/httpClient';
 import { parsePlayerFromApi } from '$lib/models/player';
 import { ApiError, NotFoundError } from '$lib/services/errors/userErrors';
 import logger from '$lib/utils/logger';
@@ -7,6 +7,22 @@ import { wrapCache } from '$lib/services/cache';
 
 const API_BASE_URL = 'https://new.osudroid.moe/api2/frontend';
 
+export interface ApiLeaderboardPlayer {
+	UserId: number;
+	Username: string;
+	OverallPP?: number;
+	OverallScore?: number;
+	OverallPlaycount: number;
+	OverallAccuracy: number;
+	Region: string;
+}
+
+export interface ApiLeaderboardResponse {
+	TotalPages: number;
+	CurrentPage: number;
+	Results: ApiLeaderboardPlayer[];
+}
+
 export async function fetchUserFromApi(uid: string) {
 	const key = `osudroid:user:uid:${uid}`;
 	const ttl = 2 * 60 * 1000; // 2 minutes
@@ -14,12 +30,14 @@ export async function fetchUserFromApi(uid: string) {
 	return wrapCache(key, ttl, async () => {
 		try {
 			logger.debug(`Fetching user by UID from osu!droid API: ${uid}`);
-			const response = await axios.get(`${API_BASE_URL}/profile-uid/${uid}`);
-			return parsePlayerFromApi(response.data);
+			const data = await httpGetJson<Parameters<typeof parsePlayerFromApi>[0]>(
+				`${API_BASE_URL}/profile-uid/${uid}`
+			);
+			return parsePlayerFromApi(data);
 		} catch (error: unknown) {
 			// same error handling as before
-			if (axios.isAxiosError(error)) {
-				const status = error.response?.status;
+			if (isHttpError(error)) {
+				const status = error.status;
 				if (status === 404) {
 					logger.warn(`🔍 User ${uid} not found in API.`);
 					throw new NotFoundError(`User ${uid} not found in API`);
@@ -36,11 +54,13 @@ export async function fetchUserFromApi(uid: string) {
 export async function fetchUserFromApiByUsername(username: string) {
 	try {
 		logger.debug(`Fetching user by username from osu!droid API: ${username}`);
-		const response = await axios.get(`${API_BASE_URL}/profile-username/${username}`);
-		return parsePlayerFromApi(response.data);
+		const data = await httpGetJson<Parameters<typeof parsePlayerFromApi>[0]>(
+			`${API_BASE_URL}/profile-username/${username}`
+		);
+		return parsePlayerFromApi(data);
 	} catch (error: unknown) {
-		if (axios.isAxiosError(error)) {
-			const status = error.response?.status;
+		if (isHttpError(error)) {
+			const status = error.status;
 
 			if (status === 404) {
 				logger.warn(`🔍 User ${username} not found in API.`);
@@ -70,13 +90,12 @@ export async function fetchLeaderboardFromApi(
 			logger.debug(
 				`Fetching leaderboard from osu!droid API: ${type}, ${region}, ${page}, ${limit}`
 			);
-			const response = await axios.get(
+			return await httpGetJson<ApiLeaderboardResponse>(
 				`${API_BASE_URL}/leaderboard/type=${type}/region=${region}/page=${page}/limit=${limit}`
 			);
-			return response.data;
 		} catch (error: unknown) {
-			if (axios.isAxiosError(error)) {
-				const status = error.response?.status;
+			if (isHttpError(error)) {
+				const status = error.status;
 				if (status === 404) {
 					logger.warn(
 						`🔍 Leaderboard not found for type ${type}, region ${region}, page ${page}, limit ${limit}`
@@ -107,13 +126,12 @@ export async function fetchBeatmapScoresFromApi(
 			logger.debug(
 				`Fetching beatmap scores from osu!droid API: hash=${hash}, order=${order}, page=${page}`
 			);
-			const response = await axios.get(`${API_BASE_URL}/score-search`, {
+			return await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
 				params: { hash, order, page }
 			});
-			return response.data as BeatmapScore[];
 		} catch (error: unknown) {
-			if (axios.isAxiosError(error)) {
-				const status = error.response?.status;
+			if (isHttpError(error)) {
+				const status = error.status;
 				if (status === 404) {
 					logger.warn(`🔍 Beatmap scores not found for hash ${hash}`);
 					throw new NotFoundError(`Beatmap scores not found for hash ${hash}`);

@@ -1,6 +1,5 @@
-import axios from 'axios';
+import { httpGetText } from '$lib/utils/httpClient';
 import * as cheerio from 'cheerio';
-import type { Element } from 'domhandler';
 import { parsePlayerFromScraper } from '$lib/models/player';
 import { NotFoundError, ScraperError } from '$lib/services/errors/userErrors';
 import logger from '$lib/utils/logger';
@@ -9,8 +8,8 @@ const OSUDROID_PROFILE_URL = 'https://osudroid.moe/profile.php';
 
 export async function scrapeUserData(uid: string) {
 	try {
-		const response = await axios.get(`${OSUDROID_PROFILE_URL}?uid=${uid}`);
-		const $ = cheerio.load(response.data);
+		const html = await httpGetText(`${OSUDROID_PROFILE_URL}?uid=${uid}`);
+		const $ = cheerio.load(html);
 
 		// Check if user does not exist
 		if ($('main.content-wrapper').text().includes('User not found.')) {
@@ -41,7 +40,7 @@ export async function scrapeUserData(uid: string) {
 			throw new Error('Invalid hash string format');
 		};
 
-		const parsePlays = (plays: cheerio.Cheerio<Element>) =>
+		const parsePlays = (plays: ReturnType<cheerio.CheerioAPI>) =>
 			plays
 				.map((_i, el) => ({
 					rank: getMapRank($(el).find('img').attr('src')),
