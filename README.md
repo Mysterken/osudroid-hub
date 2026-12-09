@@ -119,6 +119,19 @@ App will be available at `http://127.0.0.1:3000`
 - **Advanced Filtering** - Filter by region/country and ranking type
 - **Beatmap Leaderboards** - Individual beatmap scoreboards with order by score or PP
 
+### 🏆 Tournaments Archive
+
+- **Official (ODDT) & Unofficial Tabs** - Browse archived official osu!droid Discord Tournaments alongside community/unofficial events
+- **Adding an Unofficial Tournament:** Developers can drop a validated JSON file into `data/tournaments/unofficial/<slug>.json`:
+
+```bash
+# 1. Scaffold starter file
+pnpm run tournament:init my-cup -- --name "My Cup" --format 2v2
+
+# 2. Validate against TournamentSchema
+pnpm run tournament:validate
+```
+
 ## 🎯 Cache Strategy
 
 The application implements a two-tier caching system:

@@ -11,7 +11,6 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		ExternalLinkIcon,
-		FileCode2Icon,
 		LoaderCircleIcon,
 		MedalIcon,
 		SearchIcon,
@@ -339,32 +338,11 @@
 		{:else if loadError}
 			<div class="bg-[#2A2A2A] rounded-2xl py-16 text-center text-red-400">{loadError}</div>
 		{:else if filteredTournaments.length === 0}
-			<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl py-14 px-6 text-center">
+			<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl py-16 px-6 text-center">
+				<TrophyIcon size={40} class="mx-auto text-gray-500 mb-3" />
 				{#if activeCategory === 'unofficial' && unofficialCount === 0}
-					<FileCode2Icon size={40} class="mx-auto text-pink-400 mb-3" />
-					<p class="text-white font-semibold text-base">No unofficial tournaments added yet</p>
-					<p class="text-sm text-gray-400 mt-1.5 max-w-xl mx-auto">
-						Developers can add any community or custom tournament by generating or dropping a
-						validated JSON file into <code class="px-1.5 py-0.5 rounded bg-[#1A1A1A] text-pink-300">
-							data/tournaments/unofficial/&lt;slug&gt;.json
-						</code>.
-					</p>
-					<div
-						class="mt-4 inline-flex flex-col gap-1.5 text-left bg-[#1A1A1A] border border-[#353535] rounded-xl p-3.5 text-xs text-gray-300"
-					>
-						<div>
-							<span class="text-gray-500">1. Scaffold starter file:</span>
-							<code class="ml-1.5 text-pink-300">
-								pnpm run tournament:init my-cup -- --name "My Cup" --format 2v2
-							</code>
-						</div>
-						<div>
-							<span class="text-gray-500">2. Validate schema:</span>
-							<code class="ml-1.5 text-emerald-300">pnpm run tournament:validate</code>
-						</div>
-					</div>
+					<p class="text-white font-semibold">No unofficial tournaments added yet</p>
 				{:else}
-					<TrophyIcon size={40} class="mx-auto text-gray-500 mb-3" />
 					<p class="text-white font-semibold">No tournaments found</p>
 					<p class="text-sm text-gray-400 mt-1">
 						{#if tournaments.length === 0}
