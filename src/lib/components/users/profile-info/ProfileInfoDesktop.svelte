@@ -1,16 +1,18 @@
 <script lang="ts">
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { getCountryName } from '#lib/utils/countries.ts';
-	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
+	import { getPlayerAvatarUrl, getPlayerBannerUrl } from '#lib/utils/user.ts';
 
 	let {
 		id,
 		username,
-		country
+		country,
+		bannerHash = undefined
 	}: {
 		id: string | number;
 		username: string;
 		country: string;
+		bannerHash?: string | null;
 	} = $props();
 
 	let isAvatarLoading = $state(true);
@@ -20,7 +22,7 @@
 
 	let countryName = $derived(getCountryName(country));
 
-	let bannerLink = $derived(`https://osudroid.moe/user/banner/${id}.png`);
+	let bannerLink = $derived(getPlayerBannerUrl(id, bannerHash));
 
 	function handleAvatarLoad() {
 		isAvatarLoading = false;
@@ -28,7 +30,7 @@
 </script>
 
 <ContentCard sx="user-info relative overflow-hidden flex">
-	{#if !isBannerError}
+	{#if bannerLink && !isBannerError}
 		<div
 			class="absolute inset-0 z-0 pointer-events-none transition-opacity duration-500 ease-out {isBannerLoaded
 				? 'opacity-100'

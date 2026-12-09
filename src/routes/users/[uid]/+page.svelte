@@ -17,7 +17,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import BeatmapModal from '#lib/components/ui/BeatmapModal.svelte';
 	import type { PageProps } from './$types';
-	import { getUserField } from '#lib/utils/user.ts';
+	import { getPlayerAvatarUrl, getUserField } from '#lib/utils/user.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
 	import AnalyticsDashboard from '#lib/components/users/analytics/AnalyticsDashboard.svelte';
 	import { page } from '$app/state';
@@ -35,6 +35,8 @@
 	let ppRank = $derived(getUserField(data?.user, 'PPRank', 0)) as number;
 	let registered = $derived(getUserField(data?.user, 'Registered', '')) as string;
 	let lastLogin = $derived(getUserField(data?.user, 'LastLogin', '')) as string;
+	let bannerHash = $derived(user && 'BannerHash' in user ? user.BannerHash : undefined) as
+		string | null | undefined;
 
 	let simulatedPP = $state(0);
 
@@ -218,7 +220,7 @@
 		<meta property="og:title" content="{user.Username} - osu!droid Profile" />
 		<meta property="profile:username" content={user.Username} />
 		<meta property="og:description" content={getDescription()} />
-		<meta property="og:image" content="https://osudroid.moe/user/avatar/{user.UserId}.png" />
+		<meta property="og:image" content={getPlayerAvatarUrl(user.UserId, 256)} />
 	{:else}
 		<title>User Not Found - osu!droid</title>
 		<meta property="og:title" content="User Not Found - osu!droid" />
@@ -259,7 +261,12 @@
 
 			<!-- Main Content -->
 			<div class="flex flex-col gap-8">
-				<ProfileInfoDesktop id={user.UserId} username={user.Username} country={user.Region} />
+				<ProfileInfoDesktop
+					id={user.UserId}
+					username={user.Username}
+					country={user.Region}
+					{bannerHash}
+				/>
 				{#if scanner}
 					<AnalyticsDashboard
 						{scanner}
@@ -299,6 +306,7 @@
 				source={user.Source}
 				username={user.Username}
 				country={user.Region}
+				{bannerHash}
 				globalRanking={globalRank}
 				countryRanking={countryRank}
 				scoreRanking={scoreRank}

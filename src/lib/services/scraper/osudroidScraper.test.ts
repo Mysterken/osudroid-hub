@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearCache } from '#lib/services/cache.ts';
 import { NotFoundError, ScraperError } from '#lib/services/errors/userErrors.ts';
 
 const httpMock = vi.hoisted(() => ({
@@ -46,13 +47,22 @@ const PROFILE_HTML = `
 
 describe('osudroidScraper', () => {
 	beforeEach(() => {
+		clearCache();
 		httpMock.httpGetText.mockReset();
 	});
 
-	it('parses profile stats and top plays from profile HTML', async () => {
+	afterEach(() => {
+		clearCache();
+	});
+
+	it('parses profile stats and top plays from profile HTML and caches by UID', async () => {
 		httpMock.httpGetText.mockResolvedValueOnce(PROFILE_HTML);
 
 		const player = await scrapeUserData('42');
+		const cached = await scrapeUserData('42');
+
+		expect(cached).toBe(player);
+		expect(httpMock.httpGetText).toHaveBeenCalledTimes(1);
 
 		expect(httpMock.httpGetText).toHaveBeenCalledWith('https://osudroid.moe/profile.php', {
 			params: { uid: '42' }

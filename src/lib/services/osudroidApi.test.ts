@@ -17,6 +17,7 @@ vi.mock('#lib/utils/httpClient.ts', async (importOriginal) => {
 });
 
 import {
+	fetchBeatmapLeaderboardFromGameApi,
 	fetchBeatmapScoresFromApi,
 	fetchLeaderboardFromApi,
 	fetchUserFromApi,
@@ -99,6 +100,22 @@ describe('osudroidApi service', () => {
 		expect(httpMock.httpGetJson).toHaveBeenCalledWith(
 			'https://new.osudroid.moe/api2/frontend/score-search',
 			{ params: { hash, order: 'pp', page: 2 } }
+		);
+	});
+
+	it('fetches deduplicated top 50 leaderboard from /api2/game/leaderboard/', async () => {
+		const hash = 'b'.repeat(32);
+		httpMock.httpGetJson.mockResolvedValueOnce({
+			MapHash: hash,
+			Type: 'score',
+			Top50Plays: [{ Rank: 1, ScoreId: 500, Username: 'Winner', MapTotalScore: 999999 }]
+		});
+
+		const res = await fetchBeatmapLeaderboardFromGameApi(hash, 'score', 42);
+		expect(res.Top50Plays).toHaveLength(1);
+		expect(httpMock.httpGetJson).toHaveBeenCalledWith(
+			'https://new.osudroid.moe/api2/game/leaderboard/',
+			{ params: { hash, type: 'score', uid: 42 } }
 		);
 	});
 });

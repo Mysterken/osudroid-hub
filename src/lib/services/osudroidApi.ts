@@ -6,6 +6,27 @@ import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
 import { wrapCache } from '#lib/services/cache.ts';
 
 const API_BASE_URL = 'https://new.osudroid.moe/api2/frontend';
+const GAME_API_BASE_URL = 'https://new.osudroid.moe/api2/game';
+
+export interface GameLeaderboardPlay {
+	Rank: number;
+	ScoreId: number;
+	Username: string;
+	Mods: Record<string, unknown> | unknown[];
+	MapTotalScore: number;
+	MapCombo: number;
+	MapRank: string;
+	MapAccuracy: number;
+	MapPP: number;
+	AvatarUrl?: string;
+}
+
+export interface GameLeaderboardResponse {
+	MapHash: string;
+	Type: 'score' | 'pp';
+	Top50Plays: GameLeaderboardPlay[];
+	PersonalBest?: (Omit<GameLeaderboardPlay, 'Rank'> & { LeaderboardRank: number }) | null;
+}
 
 export interface ApiLeaderboardPlayer {
 	UserId: number;
@@ -146,6 +167,37 @@ export async function fetchBeatmapScoresFromApi(
 			}
 			logger.error({ error }, `❌ Unexpected error fetching beatmap scores for hash ${hash}`);
 			throw new ApiError(`Unexpected error fetching beatmap scores for hash ${hash}`);
+		}
+	});
+}
+
+export async function fetchBeatmapLeaderboardFromGameApi(
+	hash: string,
+	type: 'score' | 'pp' = 'score',
+	uid?: number
+): Promise<GameLeaderboardResponse> {
+	const key = `osudroid:game:leaderboard:${hash}:${type}:uid=${uid ?? 'none'}`;
+	const ttl = 5 * 60 * 1000;
+
+	return wrapCache(key, ttl, async () => {
+		try {
+			logger.debug(
+				`Fetching game beatmap leaderboard from osu!droid API: hash=${hash}, type=${type}, uid=${uid}`
+			);
+			return await httpGetJson<GameLeaderboardResponse>(`${GAME_API_BASE_URL}/leaderboard/`, {
+				params: { hash, type, uid }
+			});
+		} catch (error: unknown) {
+			if (isHttpError(error)) {
+				const status = error.status;
+				if (status === 404) {
+					throw new NotFoundError(`Beatmap leaderboard not found for hash ${hash}`);
+				}
+				logger.error({ error }, `❌ osu!droid game API error`);
+				throw new ApiError(`osu!droid game API request failed with status ${status}`);
+			}
+			logger.error({ error }, `❌ Unexpected error fetching game leaderboard for hash ${hash}`);
+			throw new ApiError(`Unexpected error fetching game leaderboard for hash ${hash}`);
 		}
 	});
 }
