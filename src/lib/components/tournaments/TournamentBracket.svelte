@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
 	import TeamAvatar from './TeamAvatar.svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
 		ChevronLeftIcon,
 		ChevronRightIcon,
@@ -42,21 +42,32 @@
 		'round of 32',
 		'1st round',
 		'2nd round',
+		'round 1',
 		'round of 16',
 		'quarterfinals',
 		'semifinals',
 		'finals',
 		'losers round of 32',
 		'losers round of 16',
+		'losers round 1',
 		'losers quarterfinals',
+		'losers round 2',
+		'losers round 3',
+		'losers round 4',
 		'losers semifinals',
 		'losers finals',
+		'cross bracket finals',
+		'3rd place match',
 		'grand finals'
 	];
 
 	function sortRoundNames(a: string, b: string): number {
-		const ia = ROUND_ORDER.findIndex((r) => a.toLowerCase().includes(r));
-		const ib = ROUND_ORDER.findIndex((r) => b.toLowerCase().includes(r));
+		const al = a.toLowerCase();
+		const bl = b.toLowerCase();
+		const exactA = ROUND_ORDER.indexOf(al);
+		const exactB = ROUND_ORDER.indexOf(bl);
+		const ia = exactA !== -1 ? exactA : ROUND_ORDER.findIndex((r) => al.includes(r));
+		const ib = exactB !== -1 ? exactB : ROUND_ORDER.findIndex((r) => bl.includes(r));
 		if (ia !== -1 && ib !== -1) return ia - ib;
 		if (ia !== -1) return -1;
 		if (ib !== -1) return 1;
@@ -91,6 +102,72 @@
 		groupByRound(filteredMatches.filter((m) => isPreliminaryRound(m.round)))
 	);
 
+	function alignBracketColumns(cols: RoundColumn[]): RoundColumn[] {
+		const result = cols.map((c) => ({ round: c.round, matches: [...c.matches] }));
+		const getWinner = (m: TournamentMatch): string | null => {
+			if (m.scoreA > m.scoreB) return m.teamA.trim().toLowerCase();
+			if (m.scoreB > m.scoreA) return m.teamB.trim().toLowerCase();
+			return null;
+		};
+
+		for (let i = result.length - 2; i >= 0; i--) {
+			const curr = result[i].matches;
+			const next = result[i + 1].matches;
+			if (curr.length !== next.length * 2) continue;
+
+			const used = new SvelteSet<number>();
+			const ordered: Array<TournamentMatch | null> = Array.from(
+				{ length: curr.length },
+				() => null
+			);
+
+			const findFeeder = (targetTeam: string): number => {
+				for (let idx = 0; idx < curr.length; idx++) {
+					if (used.has(idx)) continue;
+					const win = getWinner(curr[idx]);
+					if (win) {
+						if (win === targetTeam) return idx;
+					} else if (
+						curr[idx].teamA.trim().toLowerCase() === targetTeam ||
+						curr[idx].teamB.trim().toLowerCase() === targetTeam
+					) {
+						return idx;
+					}
+				}
+				return -1;
+			};
+
+			for (let k = 0; k < next.length; k++) {
+				const idxA = findFeeder(next[k].teamA.trim().toLowerCase());
+				if (idxA !== -1) {
+					ordered[2 * k] = curr[idxA];
+					used.add(idxA);
+				}
+				const idxB = findFeeder(next[k].teamB.trim().toLowerCase());
+				if (idxB !== -1) {
+					ordered[2 * k + 1] = curr[idxB];
+					used.add(idxB);
+				}
+			}
+
+			let fallbackCursor = 0;
+			for (let slot = 0; slot < ordered.length; slot++) {
+				if (ordered[slot] !== null) continue;
+				while (used.has(fallbackCursor) && fallbackCursor < curr.length) {
+					fallbackCursor++;
+				}
+				if (fallbackCursor < curr.length) {
+					ordered[slot] = curr[fallbackCursor];
+					used.add(fallbackCursor);
+				}
+			}
+
+			result[i].matches = ordered.filter((m): m is TournamentMatch => m !== null);
+		}
+
+		return result;
+	}
+
 	let upperAndGrandFinalRounds = $derived.by(() => {
 		const upper = groupByRound(
 			filteredMatches.filter(
@@ -100,12 +177,14 @@
 			)
 		);
 		const gf = groupByRound(filteredMatches.filter((m) => m.bracket === 'grand_finals'));
-		return [...upper, ...gf];
+		return alignBracketColumns([...upper, ...gf]);
 	});
 
 	let lowerRounds = $derived(
-		groupByRound(
-			filteredMatches.filter((m) => m.bracket === 'lower' && !isPreliminaryRound(m.round))
+		alignBracketColumns(
+			groupByRound(
+				filteredMatches.filter((m) => m.bracket === 'lower' && !isPreliminaryRound(m.round))
+			)
 		)
 	);
 

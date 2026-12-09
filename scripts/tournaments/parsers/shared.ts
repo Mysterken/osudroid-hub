@@ -171,6 +171,9 @@ export function formatRoundTitle(raw: string): string {
 	if (upper === 'GRAND FINAL' || upper === 'GRAND FINALS' || upper === 'GRANDFINALS') {
 		return 'Grand Finals';
 	}
+	if (/^(?:FINAL|FINALS)\s*-\s*WINNER/.test(upper)) return 'Finals';
+	if (/1ST\s+FINAL\s*-\s*LOSER/.test(upper)) return 'Losers Semifinals';
+	if (/2ND\s+FINAL\s*-\s*LOSER/.test(upper)) return 'Losers Finals';
 	if (upper === 'FINAL' || upper === 'FINALS') return 'Finals';
 	if (upper.includes('SEMI')) return 'Semifinals';
 	if (upper.includes('QUARTER')) return 'Quarterfinals';
@@ -722,6 +725,22 @@ export function mergeStaffGroups(
 	}));
 }
 
+function inferLosersSubRound(id: string, noUpper: string, baseRound?: string): string | undefined {
+	if (/^(CBF|GF-?L|GF-AN|T\d+GFL)/.test(id)) return 'Losers Finals';
+	if (/^(FL-3|F-L3|F-AM|T\d+FL2)/.test(id)) return 'Losers Semifinals';
+	if (/^(FL-[12]|F-L[12]|F-A[KL]|T\d+FL\.)/.test(id)) return 'Losers Round 4';
+	if (/^(SFL-[56]|SF-L[56]|SF-A[IJ]|T\d+SFL2)/.test(id)) return 'Losers Round 3';
+	if (/^(SFL-[1-4]|SF-L[1-4]|SF-A[E-H]|T\d+SFL\.)/.test(id)) return 'Losers Round 2';
+	if (/^(QFL-|QF-?L|T\d+QFL)/.test(id)) return 'Losers Round 1';
+
+	const isSecondSub = /\(L\.?2\b/i.test(noUpper);
+	if (baseRound === 'Quarterfinals') return 'Losers Round 1';
+	if (baseRound === 'Semifinals') return isSecondSub ? 'Losers Round 3' : 'Losers Round 2';
+	if (baseRound === 'Finals') return isSecondSub ? 'Losers Semifinals' : 'Losers Round 4';
+	if (baseRound === 'Grand Finals') return 'Losers Finals';
+	return undefined;
+}
+
 export function inferBracketAndRound(
 	matchId?: string,
 	sectionHeading?: string,
@@ -732,17 +751,29 @@ export function inferBracketAndRound(
 	const noUpper = (noText ?? '').trim().toUpperCase();
 	const isLoserMarker =
 		/^L[-\s.]*\d+/i.test(noUpper) ||
-		/\(L\.?\d+\)/i.test(noUpper) ||
-		/^(GF-?L|F-?L\d*|FL-|SF-?L|SFL-|QF-?L|QFL-|LR\d|LQF|LSF|R16-?L|R32-?L)/.test(id);
+		/\(L\.?\d/i.test(noUpper) ||
+		/^(GF-?L|CBF|GF-AN|F-?L\d*|FL-|SF-?L|SFL-|QF-?L|QFL-|LR\d|LQF|LSF|R16-?L|R32-?L|T\d+(GFL|FL|SFL|QFL))/.test(
+			id
+		);
 
 	if (heading) {
 		const baseRound = formatRoundTitle(heading);
-		if (baseRound === 'Grand Finals') {
-			return { round: 'Grand Finals', bracket: 'grand_finals' };
+		if (/cross\s*bracket/i.test(heading)) {
+			return { round: 'Cross Bracket Finals', bracket: 'lower' };
 		}
 		if (isLoserMarker || /lower|loser/i.test(heading)) {
-			const loserRound = baseRound.startsWith('Losers') ? baseRound : `Losers ${baseRound}`;
+			const subRound = inferLosersSubRound(id, noUpper, baseRound);
+			if (subRound) return { round: subRound, bracket: 'lower' };
+			const loserRound =
+				baseRound === 'Grand Finals'
+					? 'Losers Finals'
+					: baseRound.startsWith('Losers')
+						? baseRound
+						: `Losers ${baseRound}`;
 			return { round: loserRound, bracket: 'lower' };
+		}
+		if (baseRound === 'Grand Finals') {
+			return { round: 'Grand Finals', bracket: 'grand_finals' };
 		}
 		if (/group/i.test(heading)) {
 			return { round: baseRound, bracket: 'group' };
@@ -750,6 +781,8 @@ export function inferBracketAndRound(
 		return { round: baseRound, bracket: 'upper' };
 	}
 
+	const subRound = inferLosersSubRound(id, noUpper);
+	if (subRound) return { round: subRound, bracket: 'lower' };
 	if (id.startsWith('GF')) return { round: 'Grand Finals', bracket: 'grand_finals' };
 	if (id.startsWith('FL')) return { round: 'Losers Finals', bracket: 'lower' };
 	if (id.startsWith('F-')) return { round: 'Finals', bracket: 'upper' };
@@ -757,7 +790,7 @@ export function inferBracketAndRound(
 		return { round: 'Losers Semifinals', bracket: 'lower' };
 	if (id.startsWith('SF')) return { round: 'Semifinals', bracket: 'upper' };
 	if (id.startsWith('QFL') || id.startsWith('LQF')) {
-		return { round: 'Losers Quarterfinals', bracket: 'lower' };
+		return { round: 'Losers Round 1', bracket: 'lower' };
 	}
 	if (id.startsWith('QF')) return { round: 'Quarterfinals', bracket: 'upper' };
 	if (/^(R16L|LR16|L16)/.test(id)) return { round: 'Losers Round of 16', bracket: 'lower' };
@@ -989,6 +1022,7 @@ export function parseTeamStandingsGrid(grid: Grid, isTeam = true): TournamentSta
 
 export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] {
 	const matches: TournamentMatch[] = [];
+	const usedIds = new Set<string>();
 	let currentHeading = '';
 	let cols: {
 		no: number;
@@ -1017,7 +1051,9 @@ export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] 
 		const heading = matchHeadingInRow(row.slice(0, 5).map((c) => c.text));
 		if (heading && !lower.some((c) => c === 'team 1' || c === 'player 1')) {
 			currentHeading = row.find((c) => c.text.trim())?.text.trim() ?? heading;
-			continue;
+			if (!cols || !row[cols.t1]?.text.trim() || !row[cols.t2]?.text.trim()) {
+				continue;
+			}
 		}
 
 		const t1Idx = lower.findIndex((c) => c === 'team 1' || c === 'player 1');
@@ -1069,9 +1105,20 @@ export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] 
 		if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) continue;
 
 		const noText = cols.no >= 0 ? (row[cols.no]?.text ?? '').trim() : undefined;
-		const matchId =
-			(cols.id >= 0 ? cleanOpt(row[cols.id]?.text) : undefined) ??
-			(noText ? `M-${noText}` : `M-${matches.length + 1}`);
+		const explicitId = cols.id >= 0 ? cleanOpt(row[cols.id]?.text) : undefined;
+		const info = inferBracketAndRound(explicitId, currentHeading, noText);
+		const roundSlug = (info.round ?? 'M')
+			.replace(/[^A-Z0-9]/gi, '')
+			.slice(0, 4)
+			.toUpperCase();
+		const fallbackId = noText ? `${roundSlug}-${noText}` : `${roundSlug}-${matches.length + 1}`;
+		let matchId = explicitId ?? fallbackId;
+		if (usedIds.has(matchId)) {
+			let seq = 2;
+			while (usedIds.has(`${matchId}-${seq}`)) seq++;
+			matchId = `${matchId}-${seq}`;
+		}
+		usedIds.add(matchId);
 
 		let timestamp: number | undefined;
 		if (cols.vod >= 0) {
@@ -1089,7 +1136,6 @@ export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] 
 		const roomCell = cols.room >= 0 ? row[cols.room] : undefined;
 		const mpLink =
 			roomCell?.href && /^https?:\/\//i.test(roomCell.href) ? roomCell.href : undefined;
-		const info = inferBracketAndRound(matchId, currentHeading, noText);
 		const resultType = inferMatchResultType({
 			scoreA,
 			scoreB,
@@ -1145,6 +1191,11 @@ export function parseStackedMatchesGrid(
 	const rowsPerSide = opts.rowsPerSide;
 	let currentSection = 'Tournament Match';
 	let isLosersSubSection = false;
+	let justSawLosersLabel = false;
+	let isCrossBracket = false;
+	let seenHeaderInSection = false;
+	let losersSubCount = 0;
+	const usedIds = new Set<string>();
 	let cols: {
 		match: number;
 		team: number;
@@ -1168,17 +1219,59 @@ export function parseStackedMatchesGrid(
 	for (let r = 0; r < grid.length; r++) {
 		const row = grid[r];
 		const lower = row.map((c) => c.text.toLowerCase().trim());
+		const earlyCells = row.slice(0, 4).map((c) => c.text.trim());
 
-		const earlyJoined = row
-			.slice(0, 6)
-			.map((c) => c.text.trim())
-			.join(' ');
-		if (/^losers?\s*bracket$/i.test(earlyJoined)) {
+		if (
+			earlyCells.some((c) => /^(losers?'?s?\s*bracket|finals?\s*losers?\s*bracket)$/i.test(c)) &&
+			!lower.some((c) => c === 'match' || c === 'result' || c === 'final result')
+		) {
 			isLosersSubSection = true;
+			justSawLosersLabel = true;
+			isCrossBracket = false;
+			if (seenHeaderInSection) {
+				losersSubCount++;
+				seenHeaderInSection = false;
+			}
 			continue;
 		}
-		if (/^winners?\s*bracket$/i.test(earlyJoined)) {
+		if (earlyCells.some((c) => /^cross\s*bracket$/i.test(c))) {
+			currentSection = 'Cross Bracket Finals';
+			isLosersSubSection = true;
+			justSawLosersLabel = true;
+			isCrossBracket = true;
+			seenHeaderInSection = false;
+			losersSubCount = 0;
+			continue;
+		}
+		if (earlyCells.some((c) => /^winners?\s*bracket$/i.test(c))) {
 			isLosersSubSection = false;
+			justSawLosersLabel = false;
+			isCrossBracket = false;
+			seenHeaderInSection = false;
+			losersSubCount = 0;
+			continue;
+		}
+		if (earlyCells.some((c) => /^bracket\s*reset$/i.test(c))) {
+			currentSection = 'Grand Finals';
+			isLosersSubSection = false;
+			justSawLosersLabel = false;
+			isCrossBracket = false;
+			seenHeaderInSection = false;
+			losersSubCount = 0;
+			continue;
+		}
+
+		// Handle oddt-10 sub-round rows immediately following "Losers Bracket" or "Cross Bracket"
+		const firstNonEmpty = earlyCells.find(Boolean) ?? '';
+		if (
+			justSawLosersLabel &&
+			firstNonEmpty &&
+			!lower.some((c) => c === 'match' || c === 'result' || c === 'final result') &&
+			/^(round\s*\d+|finals?|semifinals?|quarterfinals?)$/i.test(firstNonEmpty)
+		) {
+			currentSection = isCrossBracket ? 'Cross Bracket Finals' : `Losers ${firstNonEmpty}`;
+			justSawLosersLabel = false;
+			seenHeaderInSection = false;
 			continue;
 		}
 
@@ -1188,15 +1281,29 @@ export function parseStackedMatchesGrid(
 			!lower.some((c) => c === 'match' || c === '1st map' || c === 'result' || c === 'final result')
 		) {
 			currentSection = row.find((c) => c.text.trim())?.text.trim() ?? heading;
-			if (!/loser/i.test(currentSection)) {
+			if (justSawLosersLabel || /loser/i.test(currentSection)) {
+				if (isCrossBracket) {
+					currentSection = 'Cross Bracket Finals';
+				}
+				isLosersSubSection = true;
+			} else {
 				isLosersSubSection = false;
+				losersSubCount = 0;
 			}
+			justSawLosersLabel = false;
+			isCrossBracket = false;
+			seenHeaderInSection = false;
 			continue;
 		}
 
 		const matchCol = lower.findIndex((c) => c === 'match');
 		const resCol = lower.findIndex((c) => c === 'result' || c === 'final result');
 		if (matchCol !== -1 && resCol !== -1) {
+			if (isLosersSubSection && seenHeaderInSection) {
+				losersSubCount++;
+			}
+			seenHeaderInSection = true;
+			justSawLosersLabel = false;
 			const teamCol = lower.findIndex((c) => c === 'team' || c === 'team name');
 			const foundPlayerCol = lower.findIndex((c) => c.includes('player'));
 			const playerCol = foundPlayerCol !== -1 || teamCol !== -1 ? foundPlayerCol : matchCol + 1;
@@ -1336,8 +1443,8 @@ export function parseStackedMatchesGrid(
 		const ref = cols.ref >= 0 ? (sideA[0][cols.ref]?.text ?? '').trim() || undefined : undefined;
 		const date = cols.time >= 0 ? (sideA[0][cols.time]?.text ?? '').trim() || undefined : undefined;
 		const sectionForInfer =
-			isLosersSubSection && !/loser/i.test(currentSection)
-				? `Losers ${currentSection}`
+			isLosersSubSection && !/loser|cross\s*bracket/i.test(currentSection)
+				? `Losers ${currentSection}${losersSubCount > 0 ? ` R${losersSubCount + 1}` : ''}`
 				: currentSection;
 		const info = inferBracketAndRound(undefined, sectionForInfer, matchIdRaw);
 		const resultType = inferMatchResultType({
@@ -1347,11 +1454,25 @@ export function parseStackedMatchesGrid(
 			rawTexts: [date, ref, ...block.flat().map((c) => c.text)]
 		});
 
+		const basePrefix = currentSection
+			.replace(/[^A-Z0-9]/gi, '')
+			.slice(0, 4)
+			.toUpperCase();
+		const bracketPrefix = isLosersSubSection
+			? losersSubCount > 0
+				? `L${losersSubCount + 1}-`
+				: 'L-'
+			: '';
+		let matchId = `${bracketPrefix}${basePrefix}-${matchIdRaw}`;
+		if (usedIds.has(matchId)) {
+			let seq = 2;
+			while (usedIds.has(`${matchId}-${seq}`)) seq++;
+			matchId = `${matchId}-${seq}`;
+		}
+		usedIds.add(matchId);
+
 		matches.push({
-			id: `${currentSection
-				.replace(/[^A-Z0-9]/gi, '')
-				.slice(0, 4)
-				.toUpperCase()}-${matchIdRaw}`,
+			id: matchId,
 			round: info.round,
 			bracket: info.bracket,
 			...(date ? { date } : {}),

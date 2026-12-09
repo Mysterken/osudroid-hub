@@ -264,6 +264,15 @@ function parseRightHandMatches(
 				if (maps.length > 0 && maps.some((m) => (m.scoreA ?? 0) > 0 || (m.scoreB ?? 0) > 0)) {
 					finalA = maps.filter((m) => m.winner === 'A').length;
 					finalB = maps.filter((m) => m.winner === 'B').length;
+					// Cumulative ScoreV2 formats (e.g. ODDT 4) decide ties and total-score upsets by totalA vs totalB
+					if (
+						(totalA > 0 || totalB > 0) &&
+						totalA !== totalB &&
+						(finalA === finalB || totalA > totalB !== finalA > finalB)
+					) {
+						finalA = totalA;
+						finalB = totalB;
+					}
 				} else if (finalA > 0 || finalB > 0) {
 					finalA = totalA > totalB ? 1 : 0;
 					finalB = totalB > totalA ? 1 : 0;

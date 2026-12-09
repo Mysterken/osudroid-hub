@@ -36,11 +36,15 @@ export const oddt07: EditionImporter = {
 		const pool = poolTab
 			? parseMappoolGrid(await fetchSheetGrid(meta.sheetId, poolTab.gid))
 			: { mappools: [], tiebreakerSetId: undefined };
-		const matches = matchTab
+		const rawMatches = matchTab
 			? parseStackedMatchesGrid(await fetchSheetGrid(meta.sheetId, matchTab.gid), {
 					rowsPerSide: 1
 				})
 			: [];
+		// FINA-2 is the 3rd-place playoff between the two Semifinal losers
+		const matches = rawMatches.map((m) =>
+			m.id === 'FINA-2' ? { ...m, round: '3rd Place Match', bracket: 'lower' as const } : m
+		);
 
 		return {
 			links: info.links,

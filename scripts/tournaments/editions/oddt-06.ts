@@ -26,6 +26,7 @@ const meta: ArchiveManifestEntry = {
 function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 	const matches: TournamentMatch[] = [];
 	let currentSection = 'Qualifiers';
+	let sectionMatchIndex = 0;
 
 	const toScore = (s?: string): number | undefined => {
 		const raw = (s ?? '').replace(/,/g, '').trim();
@@ -45,6 +46,7 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 			: ROUND_HEADINGS.find((h) => joined.includes(h) && !grid[r][4]?.text.trim());
 		if (heading) {
 			currentSection = grid[r].find((c) => c.text.trim())?.text.trim() ?? heading;
+			sectionMatchIndex = 0;
 			continue;
 		}
 
@@ -142,13 +144,21 @@ function parseOddt6Matches(grid: Grid): TournamentMatch[] {
 			? [blockB[0][banCol].text.trim().toUpperCase()]
 			: [];
 		const isBronze = /^3rd\s*place$/i.test(currentSection);
-		// In ODDT-6 Final section, the 2nd block (<REQUIEM> vs Point_Zero) is Losers Semifinals
-		const isLoserSemiInFinal = /^final$/i.test(currentSection) && r >= 199;
-		const info = isBronze
-			? { round: 'Losers Finals', bracket: 'lower' as const }
-			: isLoserSemiInFinal
-				? { round: 'Losers Semifinals', bracket: 'lower' as const }
-				: inferBracketAndRound(undefined, currentSection);
+		let info: { round: string; bracket: TournamentMatch['bracket'] };
+		if (isBronze) {
+			info = { round: 'Losers Finals', bracket: 'lower' };
+		} else if (/^round of 16$/i.test(currentSection) && sectionMatchIndex >= 8) {
+			info = { round: 'Losers Round 1', bracket: 'lower' };
+		} else if (/^quarter\s*final$/i.test(currentSection) && sectionMatchIndex >= 4) {
+			info = { round: 'Losers Quarterfinals', bracket: 'lower' };
+		} else if (/^semi\s*final$/i.test(currentSection) && sectionMatchIndex >= 2) {
+			info = { round: 'Losers Semifinals', bracket: 'lower' };
+		} else if (/^final$/i.test(currentSection) && (r >= 199 || sectionMatchIndex >= 1)) {
+			info = { round: 'Losers Semifinals', bracket: 'lower' };
+		} else {
+			info = inferBracketAndRound(undefined, currentSection);
+		}
+		sectionMatchIndex++;
 
 		const resultType =
 			maps.length === 0 && (scoreA + scoreB === 1 || (scoreA === 0 && scoreB === 0))
