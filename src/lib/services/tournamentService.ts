@@ -6,6 +6,7 @@ import {
 	type HallOfFameEntry,
 	type PlayerTournamentEntry,
 	type Tournament,
+	type TournamentSearchIndex,
 	type TournamentStanding,
 	type TournamentSummary
 } from '#lib/models/tournament.ts';
@@ -173,6 +174,68 @@ function resolveBannerUrl(t: Tournament): string | undefined {
 	return undefined;
 }
 
+function buildSearchIndex(t: Tournament): TournamentSearchIndex {
+	const players = new Set<string>();
+	const teams = new Set<string>();
+	const staff = new Set<string>();
+	const maps = new Set<string>();
+
+	for (const s of t.standings) {
+		if (s.teamName?.trim()) teams.add(s.teamName.trim());
+		for (const p of s.players) {
+			if (p.username.trim()) players.add(p.username.trim());
+		}
+	}
+
+	for (const q of t.qualifiers ?? []) {
+		if (q.username.trim()) players.add(q.username.trim());
+	}
+
+	for (const tq of t.teamQualifiers ?? []) {
+		if (tq.username.trim()) teams.add(tq.username.trim());
+	}
+
+	for (const m of t.matches ?? []) {
+		for (const p of m.playersA ?? []) {
+			if (p.username.trim()) players.add(p.username.trim());
+		}
+		for (const p of m.playersB ?? []) {
+			if (p.username.trim()) players.add(p.username.trim());
+		}
+	}
+
+	for (const group of t.staff ?? []) {
+		for (const p of group.players) {
+			if (p.username.trim()) staff.add(p.username.trim());
+		}
+	}
+
+	for (const round of t.mappools ?? []) {
+		for (const map of round.maps) {
+			const label = [map.title, map.mapper ? `(${map.mapper})` : ''].filter(Boolean).join(' ');
+			if (label) maps.add(label);
+		}
+	}
+
+	return {
+		players: [...players],
+		teams: [...teams],
+		staff: [...staff],
+		maps: [...maps]
+	};
+}
+
+function matchesQuery(t: Tournament, q: string, index: TournamentSearchIndex): boolean {
+	const hay = `${t.name} ${t.shortName} ${t.slug} ${t.year} ${t.format}`.toLowerCase();
+	if (hay.includes(q)) return true;
+	return (
+		index.players.some((p) => p.toLowerCase().includes(q)) ||
+		index.teams.some((team) => team.toLowerCase().includes(q)) ||
+		index.staff.some((s) => s.toLowerCase().includes(q)) ||
+		index.maps.some((m) => m.toLowerCase().includes(q))
+	);
+}
+
 function toSummary(t: Tournament): TournamentSummary {
 	const mappoolCount = (t.mappools ?? []).reduce((sum, round) => sum + round.maps.length, 0);
 	const staffCount = (t.staff ?? []).reduce((sum, g) => sum + g.players.length, 0);
@@ -204,7 +267,8 @@ function toSummary(t: Tournament): TournamentSummary {
 		staffCount,
 		hasQualifiers: (t.qualifiers?.length ?? 0) > 0,
 		hasBracket: (t.matches?.length ?? 0) > 0,
-		podium: buildPodium(t.standings)
+		podium: buildPodium(t.standings),
+		searchIndex: buildSearchIndex(t)
 	};
 }
 
@@ -295,11 +359,8 @@ export function listTournaments(filters?: { year?: number; format?: string; q?: 
 		if (filters?.year && t.year !== filters.year) return false;
 		if (filters?.format && t.format !== filters.format) return false;
 		if (q) {
-			const hay = `${t.name} ${t.shortName} ${t.slug} ${t.year}`.toLowerCase();
-			const playerMatch = t.standings.some((s) =>
-				s.players.some((p) => p.username.toLowerCase().includes(q))
-			);
-			if (!hay.includes(q) && !playerMatch) return false;
+			const index = buildSearchIndex(t);
+			if (!matchesQuery(t, q, index)) return false;
 		}
 		return true;
 	});

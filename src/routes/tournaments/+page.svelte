@@ -7,6 +7,7 @@
 	import HallOfFame from '#lib/components/tournaments/HallOfFame.svelte';
 	import type { HallOfFameEntry, TournamentSummary } from '#lib/models/tournament.ts';
 	import { resolve } from '$app/paths';
+	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		ExternalLinkIcon,
 		LoaderCircleIcon,
@@ -33,11 +34,20 @@
 			if (selectedYear !== 'all' && String(t.year) !== selectedYear) return false;
 			if (selectedFormat !== 'all' && t.format !== selectedFormat) return false;
 			if (q) {
-				const haystack = `${t.name} ${t.shortName} ${t.slug} ${t.year}`.toLowerCase();
-				const podiumMatch = t.podium.some((s) =>
-					s.players.some((p) => p.username.toLowerCase().includes(q))
+				const haystack = `${t.name} ${t.shortName} ${t.slug} ${t.year} ${t.format}`.toLowerCase();
+				const podiumMatch = t.podium.some(
+					(s) =>
+						(s.teamName?.toLowerCase().includes(q) ?? false) ||
+						s.players.some((p) => p.username.toLowerCase().includes(q))
 				);
-				if (!haystack.includes(q) && !podiumMatch) return false;
+				const idx = t.searchIndex;
+				const indexMatch = idx
+					? idx.players.some((p) => p.toLowerCase().includes(q)) ||
+						idx.teams.some((team) => team.toLowerCase().includes(q)) ||
+						idx.staff.some((s) => s.toLowerCase().includes(q)) ||
+						idx.maps.some((m) => m.toLowerCase().includes(q))
+					: false;
+				if (!haystack.includes(q) && !podiumMatch && !indexMatch) return false;
 			}
 			return true;
 		});
@@ -97,6 +107,58 @@
 		};
 	});
 
+	function getSearchHits(
+		t: TournamentSummary,
+		query: string
+	): Array<{ kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; hash: string }> {
+		const q = query.trim().toLowerCase();
+		if (!q) return [];
+		const hits: Array<{ kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; hash: string }> =
+			[];
+		const idx = t.searchIndex;
+
+		const matchedPlayers = new SvelteSet<string>();
+		for (const p of idx?.players ?? []) {
+			if (p.toLowerCase().includes(q)) matchedPlayers.add(p);
+		}
+		for (const s of t.podium) {
+			for (const p of s.players) {
+				if (p.username.toLowerCase().includes(q)) matchedPlayers.add(p.username);
+			}
+		}
+		for (const p of matchedPlayers) {
+			if (hits.length >= 3) break;
+			hits.push({ kind: 'Player', label: p, hash: `#standings=${encodeURIComponent(p)}` });
+		}
+
+		for (const team of idx?.teams ?? []) {
+			if (hits.length >= 3) break;
+			if (team.toLowerCase().includes(q)) {
+				hits.push({ kind: 'Team', label: team, hash: `#standings=${encodeURIComponent(team)}` });
+			}
+		}
+
+		for (const staffName of idx?.staff ?? []) {
+			if (hits.length >= 3) break;
+			if (staffName.toLowerCase().includes(q)) {
+				hits.push({
+					kind: 'Staff',
+					label: staffName,
+					hash: `#staff=${encodeURIComponent(staffName)}`
+				});
+			}
+		}
+
+		for (const mapName of idx?.maps ?? []) {
+			if (hits.length >= 3) break;
+			if (mapName.toLowerCase().includes(q)) {
+				hits.push({ kind: 'Map', label: mapName, hash: '#mappools' });
+			}
+		}
+
+		return hits;
+	}
+
 	function podiumColor(rankIndex: number): string {
 		if (rankIndex === 0) return 'text-amber-400';
 		if (rankIndex === 1) return 'text-slate-300';
@@ -151,7 +213,7 @@
 						id="tournament-search"
 						type="search"
 						bind:value={searchText}
-						placeholder="Tournament, year, or podium player..."
+						placeholder="Search tournament, player, team, map, staff..."
 						class="w-full pl-9 pr-3 py-2 bg-[#3D3D3D] border border-gray-600 rounded-xl text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 					/>
 				</div>
@@ -291,6 +353,25 @@
 										? `${tournament.participantCount} registered players so far.`
 										: 'Check full standings and tournament sheet for historical placements.'}
 								</p>
+							{/if}
+
+							{#if searchText.trim()}
+								{@const hits = getSearchHits(tournament, searchText)}
+								{#if hits.length > 0}
+									<div class="flex flex-wrap items-center gap-1.5">
+										{#each hits as hit (`${tournament.slug}-${hit.kind}-${hit.label}`)}
+											<!-- eslint-disable svelte/no-navigation-without-resolve -->
+											<a
+												href={`${resolve(`tournaments/${tournament.slug}`)}${hit.hash}`}
+												class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/30 text-[11px] text-pink-200 max-w-full transition-colors"
+											>
+												<!-- eslint-enable svelte/no-navigation-without-resolve -->
+												<span class="font-bold text-pink-400 shrink-0">{hit.kind}:</span>
+												<span class="truncate">{hit.label}</span>
+											</a>
+										{/each}
+									</div>
+								{/if}
 							{/if}
 
 							<div class="flex items-center justify-between gap-3 pt-3 border-t border-[#383838]">

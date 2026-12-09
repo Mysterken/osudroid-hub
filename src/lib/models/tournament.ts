@@ -183,6 +183,13 @@ export type TournamentMappoolRound = v.InferOutput<typeof TournamentMappoolRound
 export type TournamentMatch = v.InferOutput<typeof TournamentMatchSchema>;
 export type Tournament = v.InferOutput<typeof TournamentSchema>;
 
+export interface TournamentSearchIndex {
+	players: string[];
+	teams: string[];
+	staff: string[];
+	maps: string[];
+}
+
 export interface TournamentSummary {
 	slug: string;
 	name: string;
@@ -205,6 +212,7 @@ export interface TournamentSummary {
 	hasQualifiers: boolean;
 	hasBracket: boolean;
 	podium: TournamentStanding[];
+	searchIndex?: TournamentSearchIndex;
 }
 
 export interface HallOfFameEntry {

@@ -543,7 +543,13 @@ test.describe('osudroid-hub smoke suite', () => {
 							staffCount: 1,
 							hasQualifiers: true,
 							hasBracket: true,
-							podium: mockTournament.standings
+							podium: mockTournament.standings,
+							searchIndex: {
+								players: ['Asore', 'MG_hypervisk'],
+								teams: [],
+								staff: ['SiXiG'],
+								maps: ['Camellia - Kizuitara Shunkashuutou [Seasons] (Sotarks)']
+							}
 						}
 					],
 					hallOfFame: [
@@ -582,6 +588,11 @@ test.describe('osudroid-hub smoke suite', () => {
 		await page.getByRole('button', { name: 'Podiums' }).click();
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 
+		await page.locator('#tournament-search').fill('Seasons');
+		await expect(page.getByText('Map:')).toBeVisible();
+		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
+		await page.locator('#tournament-search').fill('');
+
 		await page.getByRole('link', { name: 'View Details' }).click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
@@ -592,8 +603,8 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByText('Modified ScoreV2')).toBeVisible();
 
 		await page.getByRole('button', { name: /Bracket & Matches \(1\)/ }).click();
-		await expect(page.getByText('2 maps').first()).toBeVisible();
-		await page.locator('button', { hasText: 'GF-1' }).first().click();
+		await expect(page.locator('button:visible', { hasText: '2 maps' }).first()).toBeVisible();
+		await page.locator('button:visible', { hasText: 'GF-1' }).first().click();
 		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
 		await expect(page.getByRole('dialog')).toContainText(
 			'Camellia - Kizuitara Shunkashuutou [Seasons]'

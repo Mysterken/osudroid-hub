@@ -2,7 +2,14 @@
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
 	import TeamAvatar from './TeamAvatar.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { LayoutGridIcon, ListIcon, SearchIcon, TvIcon } from '@lucide/svelte';
+	import {
+		ChevronLeftIcon,
+		ChevronRightIcon,
+		LayoutGridIcon,
+		ListIcon,
+		SearchIcon,
+		TvIcon
+	} from '@lucide/svelte';
 
 	let {
 		matches = [],
@@ -28,10 +35,13 @@
 	});
 
 	const ROUND_ORDER = [
+		'qualifiers',
 		'play-off',
 		'group stage',
+		'round of 64',
 		'round of 32',
-		'round 1',
+		'1st round',
+		'2nd round',
 		'round of 16',
 		'quarterfinals',
 		'semifinals',
@@ -53,7 +63,19 @@
 		return a.localeCompare(b);
 	}
 
-	function groupByRound(list: TournamentMatch[]) {
+	function isPreliminaryRound(round: string): boolean {
+		const lower = round.toLowerCase();
+		return (
+			lower.includes('qualifier') || lower.includes('play-off') || lower.includes('group stage')
+		);
+	}
+
+	interface RoundColumn {
+		round: string;
+		matches: TournamentMatch[];
+	}
+
+	function groupByRound(list: TournamentMatch[]): RoundColumn[] {
 		const map = new SvelteMap<string, TournamentMatch[]>();
 		for (const m of list) {
 			const existing = map.get(m.round) ?? [];
@@ -65,15 +87,107 @@
 			.map(([round, roundMatches]) => ({ round, matches: roundMatches }));
 	}
 
-	let upperRounds = $derived(
+	let preliminaryRounds = $derived(
+		groupByRound(filteredMatches.filter((m) => isPreliminaryRound(m.round)))
+	);
+
+	let upperAndGrandFinalRounds = $derived.by(() => {
+		const upper = groupByRound(
+			filteredMatches.filter(
+				(m) =>
+					(!m.bracket || m.bracket === 'upper' || m.bracket === 'group') &&
+					!isPreliminaryRound(m.round)
+			)
+		);
+		const gf = groupByRound(filteredMatches.filter((m) => m.bracket === 'grand_finals'));
+		return [...upper, ...gf];
+	});
+
+	let lowerRounds = $derived(
 		groupByRound(
-			filteredMatches.filter((m) => !m.bracket || m.bracket === 'upper' || m.bracket === 'group')
+			filteredMatches.filter((m) => m.bracket === 'lower' && !isPreliminaryRound(m.round))
 		)
 	);
-	let lowerRounds = $derived(groupByRound(filteredMatches.filter((m) => m.bracket === 'lower')));
-	let grandFinalRounds = $derived(
-		groupByRound(filteredMatches.filter((m) => m.bracket === 'grand_finals'))
-	);
+
+	// Track active round index per bracket section for Google-style mobile tabs + swipe
+	let upperActiveIdx = $state(0);
+	let lowerActiveIdx = $state(0);
+	let upperTrackEl = $state<HTMLElement | null>(null);
+	let lowerTrackEl = $state<HTMLElement | null>(null);
+
+	$effect(() => {
+		if (upperActiveIdx >= upperAndGrandFinalRounds.length) {
+			upperActiveIdx = Math.max(0, upperAndGrandFinalRounds.length - 1);
+		}
+	});
+
+	$effect(() => {
+		if (lowerActiveIdx >= lowerRounds.length) {
+			lowerActiveIdx = Math.max(0, lowerRounds.length - 1);
+		}
+	});
+
+	function scrollToRound(track: HTMLElement | null, idx: number, isUpper: boolean): void {
+		if (isUpper) upperActiveIdx = idx;
+		else lowerActiveIdx = idx;
+
+		if (!track) return;
+		const col = track.querySelector<HTMLElement>(`[data-round-col="${idx}"]`);
+		if (col) {
+			track.scrollTo({ left: col.offsetLeft, behavior: 'smooth' });
+		}
+	}
+
+	function handleTrackScroll(track: HTMLElement | null, colCount: number, isUpper: boolean): void {
+		if (!track || colCount <= 1) return;
+		const cols = track.querySelectorAll<HTMLElement>('[data-round-col]');
+		let bestIdx = 0;
+		let bestDist = Infinity;
+		const scrollLeft = track.scrollLeft;
+
+		cols.forEach((col, i) => {
+			const dist = Math.abs(col.offsetLeft - scrollLeft);
+			if (dist < bestDist) {
+				bestDist = dist;
+				bestIdx = i;
+			}
+		});
+
+		if (isUpper) upperActiveIdx = bestIdx;
+		else lowerActiveIdx = bestIdx;
+	}
+
+	function buildConnectorPaths(leftCount: number, rightCount: number): string[] {
+		if (leftCount <= 0 || rightCount <= 0) return [];
+		const paths: string[] = [];
+
+		if (leftCount === rightCount * 2) {
+			// Standard 2:1 elimination bracket merge
+			for (let k = 0; k < rightCount; k++) {
+				const y1 = ((2 * k + 0.5) / leftCount) * 1000;
+				const y2 = ((2 * k + 1.5) / leftCount) * 1000;
+				const yMid = ((k + 0.5) / rightCount) * 1000;
+				paths.push(`M 0 ${y1} H 16 V ${y2} H 0 M 16 ${yMid} H 32`);
+			}
+			return paths;
+		}
+
+		// General 1:1 or N:M progression
+		for (let i = 0; i < leftCount; i++) {
+			const yFrom = ((i + 0.5) / leftCount) * 1000;
+			const targetIdx = Math.min(rightCount - 1, Math.floor((i * rightCount) / leftCount));
+			const yTo = ((targetIdx + 0.5) / rightCount) * 1000;
+			paths.push(`M 0 ${yFrom} H 16 V ${yTo} H 32`);
+		}
+		return paths;
+	}
+
+	function shortRoundLabel(round: string): string {
+		return round
+			.replace(/^Losers\s+/i, 'L. ')
+			.replace(/Quarterfinals/i, 'Quarter Finals')
+			.replace(/Semifinals/i, 'Semi Finals');
+	}
 </script>
 
 {#snippet matchCard(m: TournamentMatch)}
@@ -92,13 +206,13 @@
 	<button
 		type="button"
 		onclick={() => onSelectMatch(m)}
-		class="w-full text-left bg-[#1C1C21] hover:bg-[#25252D] border border-[#34343D] hover:border-pink-500/60 rounded-xl overflow-hidden transition-colors cursor-pointer"
+		class="w-full text-left bg-[#1C1C21] hover:bg-[#25252D] border border-[#34343D] hover:border-pink-500/60 rounded-xl overflow-hidden transition-colors cursor-pointer shadow-sm"
 	>
 		<div
 			class="px-2.5 py-1 bg-[#16161B] border-b border-[#2D2D35] flex items-center justify-between text-[11px] text-gray-400"
 		>
-			<span class="font-bold text-pink-300">{m.id ?? m.round}</span>
-			<span class="flex items-center gap-1.5">
+			<span class="font-bold text-pink-300 truncate">{m.id ?? m.round}</span>
+			<span class="flex items-center gap-1.5 shrink-0">
 				{#if m.resultType === 'wbd'}
 					<span
 						class="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
@@ -131,7 +245,9 @@
 				{#if m.vodUrl}
 					<TvIcon size={11} class="text-rose-400" />
 				{/if}
-				<span>{m.date ?? ''}</span>
+				{#if m.date}
+					<span>{m.date}</span>
+				{/if}
 			</span>
 		</div>
 
@@ -148,12 +264,17 @@
 					{/if}
 					<span class="truncate {aWon ? 'font-bold text-white' : 'text-gray-300'}">{m.teamA}</span>
 				</span>
-				<span
-					class="font-extrabold px-1.5 py-0.5 rounded {aWon
-						? 'text-amber-300 bg-amber-500/15'
-						: 'text-gray-400'}"
-				>
-					{m.scoreA}
+				<span class="flex items-center gap-1 shrink-0">
+					<span
+						class="font-extrabold px-1.5 py-0.5 rounded {aWon
+							? 'text-amber-300 bg-amber-500/15'
+							: 'text-gray-400'}"
+					>
+						{m.scoreA}
+					</span>
+					{#if aWon}
+						<span class="text-[9px] text-amber-300 leading-none" aria-hidden="true">◀</span>
+					{/if}
 				</span>
 			</div>
 
@@ -169,41 +290,190 @@
 					{/if}
 					<span class="truncate {bWon ? 'font-bold text-white' : 'text-gray-300'}">{m.teamB}</span>
 				</span>
-				<span
-					class="font-extrabold px-1.5 py-0.5 rounded {bWon
-						? 'text-amber-300 bg-amber-500/15'
-						: 'text-gray-400'}"
-				>
-					{m.scoreB}
+				<span class="flex items-center gap-1 shrink-0">
+					<span
+						class="font-extrabold px-1.5 py-0.5 rounded {bWon
+							? 'text-amber-300 bg-amber-500/15'
+							: 'text-gray-400'}"
+					>
+						{m.scoreB}
+					</span>
+					{#if bWon}
+						<span class="text-[9px] text-amber-300 leading-none" aria-hidden="true">◀</span>
+					{/if}
 				</span>
 			</div>
 		</div>
 	</button>
 {/snippet}
 
-{#snippet bracketColumns(
-	title: string,
-	columns: { round: string; matches: TournamentMatch[] }[],
-	accentClass: string
-)}
+{#snippet bracketTree(title: string, columns: RoundColumn[], accentClass: string, isUpper: boolean)}
 	{#if columns.length > 0}
+		{@const activeIdx = isUpper ? upperActiveIdx : lowerActiveIdx}
+		{@const maxCount = Math.max(1, ...columns.map((c) => c.matches.length))}
+		{@const desktopHeight = Math.max(220, maxCount * 112)}
+		{@const activeCount = columns[activeIdx]?.matches.length ?? 1}
+		{@const nextCount = columns[activeIdx + 1]?.matches.length ?? 1}
+		{@const mobileHeight = Math.max(180, Math.max(activeCount, nextCount) * 110)}
+
 		<div class="bg-[#24242A] border border-[#383842] rounded-2xl p-4">
-			<h3 class="text-sm font-extrabold uppercase tracking-wider mb-3 {accentClass}">{title}</h3>
-			<div class="flex gap-4 overflow-x-auto pb-2">
-				{#each columns as col (col.round)}
-					<div class="w-60 shrink-0 flex flex-col gap-2.5">
-						<div
-							class="px-3 py-1.5 rounded-lg bg-[#18181D] border border-[#32323A] text-xs font-bold text-white flex items-center justify-between"
+			<div class="flex items-center justify-between gap-3 mb-3">
+				<h3 class="text-sm font-extrabold uppercase tracking-wider {accentClass}">{title}</h3>
+				{#if columns.length > 1}
+					<div class="flex tablet-sm:hidden items-center gap-1">
+						<button
+							type="button"
+							disabled={activeIdx <= 0}
+							onclick={() =>
+								scrollToRound(
+									isUpper ? upperTrackEl : lowerTrackEl,
+									Math.max(0, activeIdx - 1),
+									isUpper
+								)}
+							aria-label="Previous round"
+							class="p-1 rounded-lg bg-[#18181D] border border-[#32323A] text-gray-300 disabled:opacity-35 cursor-pointer disabled:cursor-default"
 						>
-							<span>{col.round}</span>
-							<span class="text-gray-400">{col.matches.length}</span>
-						</div>
-						<div class="flex flex-col gap-2">
-							{#each col.matches as m, idx (`${col.round}-${m.id ?? idx}-${m.teamA}-${m.teamB}`)}
+							<ChevronLeftIcon size={14} />
+						</button>
+						<button
+							type="button"
+							disabled={activeIdx >= columns.length - 1}
+							onclick={() =>
+								scrollToRound(
+									isUpper ? upperTrackEl : lowerTrackEl,
+									Math.min(columns.length - 1, activeIdx + 1),
+									isUpper
+								)}
+							aria-label="Next round"
+							class="p-1 rounded-lg bg-[#18181D] border border-[#32323A] text-gray-300 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+						>
+							<ChevronRightIcon size={14} />
+						</button>
+					</div>
+				{/if}
+			</div>
+
+			<!-- Google-style mobile round tabs -->
+			{#if columns.length > 1}
+				<div
+					class="flex tablet-sm:hidden items-center gap-1 overflow-x-auto pb-2 mb-3 border-b border-white/10 no-scrollbar"
+					role="tablist"
+					aria-label="{title} rounds"
+				>
+					{#each columns as col, idx (col.round)}
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activeIdx === idx}
+							onclick={() => scrollToRound(isUpper ? upperTrackEl : lowerTrackEl, idx, isUpper)}
+							class="px-3 py-1.5 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer {activeIdx ===
+							idx
+								? 'border-pink-500 text-white'
+								: 'border-transparent text-gray-400 hover:text-gray-200'}"
+						>
+							{shortRoundLabel(col.round)}
+						</button>
+					{/each}
+				</div>
+			{/if}
+
+			<!-- Mobile: swipeable horizontal scroll-snap bracket (active round + next round peek with connectors) -->
+			<div
+				bind:this={
+					() => (isUpper ? upperTrackEl : lowerTrackEl),
+					(el) => {
+						if (isUpper) upperTrackEl = el;
+						else lowerTrackEl = el;
+					}
+				}
+				onscroll={(e) => handleTrackScroll(e.currentTarget, columns.length, isUpper)}
+				class="flex tablet-sm:hidden overflow-x-auto snap-x snap-mandatory pb-2 scroll-smooth"
+			>
+				{#each columns as col, idx (col.round)}
+					<div
+						data-round-col={idx}
+						class="w-[78%] phone-lg:w-[68%] shrink-0 snap-start flex flex-col"
+					>
+						<div
+							class="flex-1 flex flex-col justify-around gap-2"
+							style="min-height: {mobileHeight}px;"
+						>
+							{#each col.matches as m, mIdx (`mob-${col.round}-${m.id ?? mIdx}-${m.teamA}-${m.teamB}`)}
 								{@render matchCard(m)}
 							{/each}
 						</div>
 					</div>
+
+					{#if idx < columns.length - 1}
+						{@const nextCol = columns[idx + 1]}
+						{@const paths = buildConnectorPaths(col.matches.length, nextCol.matches.length)}
+						<div class="w-7 shrink-0 flex items-stretch" style="min-height: {mobileHeight}px;">
+							<svg
+								class="w-full h-full overflow-visible"
+								viewBox="0 0 32 1000"
+								preserveAspectRatio="none"
+								aria-hidden="true"
+							>
+								{#each paths as d, pIdx (pIdx)}
+									<path
+										{d}
+										fill="none"
+										stroke="#4B5563"
+										stroke-width="1.75"
+										vector-effect="non-scaling-stroke"
+									/>
+								{/each}
+							</svg>
+						</div>
+					{/if}
+				{/each}
+			</div>
+
+			<!-- Desktop: full multi-round bracket tree with SVG connectors -->
+			<div class="hidden tablet-sm:flex overflow-x-auto pb-2">
+				{#each columns as col, idx (col.round)}
+					<div class="w-60 shrink-0 flex flex-col">
+						<div
+							class="px-3 py-1.5 mb-3 rounded-lg bg-[#18181D] border border-[#32323A] text-xs font-bold text-white flex items-center justify-between"
+						>
+							<span class="truncate">{col.round}</span>
+							<span class="text-gray-400 shrink-0 ml-2">{col.matches.length}</span>
+						</div>
+						<div
+							class="flex-1 flex flex-col justify-around gap-2"
+							style="min-height: {desktopHeight}px;"
+						>
+							{#each col.matches as m, mIdx (`desk-${col.round}-${m.id ?? mIdx}-${m.teamA}-${m.teamB}`)}
+								{@render matchCard(m)}
+							{/each}
+						</div>
+					</div>
+
+					{#if idx < columns.length - 1}
+						{@const nextCol = columns[idx + 1]}
+						{@const paths = buildConnectorPaths(col.matches.length, nextCol.matches.length)}
+						<div class="w-8 shrink-0 flex flex-col">
+							<div class="h-[34px] mb-3"></div>
+							<div class="flex-1" style="min-height: {desktopHeight}px;">
+								<svg
+									class="w-full h-full overflow-visible"
+									viewBox="0 0 32 1000"
+									preserveAspectRatio="none"
+									aria-hidden="true"
+								>
+									{#each paths as d, pIdx (pIdx)}
+										<path
+											{d}
+											fill="none"
+											stroke="#4B5563"
+											stroke-width="1.75"
+											vector-effect="non-scaling-stroke"
+										/>
+									{/each}
+								</svg>
+							</div>
+						</div>
+					{/if}
 				{/each}
 			</div>
 		</div>
@@ -228,7 +498,7 @@
 			<button
 				type="button"
 				onclick={() => (viewMode = 'bracket')}
-				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors {viewMode ===
+				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer {viewMode ===
 				'bracket'
 					? 'bg-pink-600 text-white'
 					: 'bg-[#1D1D1D] text-gray-300 hover:bg-[#333333]'}"
@@ -239,7 +509,7 @@
 			<button
 				type="button"
 				onclick={() => (viewMode = 'list')}
-				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors {viewMode ===
+				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer {viewMode ===
 				'list'
 					? 'bg-pink-600 text-white'
 					: 'bg-[#1D1D1D] text-gray-300 hover:bg-[#333333]'}"
@@ -257,9 +527,33 @@
 			No matching matches found.
 		</div>
 	{:else if viewMode === 'bracket'}
-		{@render bracketColumns('Grand Finals', grandFinalRounds, 'text-amber-300')}
-		{@render bracketColumns('Upper Bracket / Main Stage', upperRounds, 'text-sky-300')}
-		{@render bracketColumns('Lower Bracket', lowerRounds, 'text-rose-300')}
+		{@render bracketTree('Upper Bracket & Finals', upperAndGrandFinalRounds, 'text-sky-300', true)}
+		{@render bracketTree('Lower Bracket', lowerRounds, 'text-rose-300', false)}
+
+		{#if preliminaryRounds.length > 0}
+			<div class="bg-[#24242A] border border-[#383842] rounded-2xl p-4">
+				<h3 class="text-sm font-extrabold uppercase tracking-wider mb-3 text-purple-300">
+					Play-Off / Preliminary Stages
+				</h3>
+				<div class="flex flex-col gap-4">
+					{#each preliminaryRounds as col (col.round)}
+						<div>
+							<div
+								class="px-3 py-1.5 mb-2.5 rounded-lg bg-[#18181D] border border-[#32323A] text-xs font-bold text-white flex items-center justify-between"
+							>
+								<span>{col.round}</span>
+								<span class="text-gray-400">{col.matches.length}</span>
+							</div>
+							<div class="grid grid-cols-1 phone-lg:grid-cols-2 tablet-lg:grid-cols-4 gap-2.5">
+								{#each col.matches as m, idx (`pre-${col.round}-${m.id ?? idx}-${m.teamA}-${m.teamB}`)}
+									{@render matchCard(m)}
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+		{/if}
 	{:else}
 		<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
 			<div class="overflow-x-auto">
