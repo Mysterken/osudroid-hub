@@ -210,6 +210,7 @@ function parseRightHandMatches(
 					if (SLOT_REGEX.test(rawSlot) || (a1 !== undefined && b1 !== undefined)) {
 						const mapA = (a1 ?? 0) + (a2 ?? 0);
 						const mapB = (b1 ?? 0) + (b2 ?? 0);
+						if (mapA === 0 && mapB === 0) continue;
 						const pickedBy =
 							rawSlot === 'TB'
 								? ('TB' as const)

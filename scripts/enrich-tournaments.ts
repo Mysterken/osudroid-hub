@@ -4,14 +4,18 @@ import * as v from 'valibot';
 import {
 	TournamentSchema,
 	type Tournament,
+	type TournamentMatch,
+	type TournamentMatchMapScore,
 	type TournamentMappoolMap
 } from '../src/lib/models/tournament.ts';
 import {
 	normalizeBeatmapKey,
 	normalizeEntityKey,
+	TournamentEditionOverrideSchema,
 	TournamentEntitiesOverrideSchema,
 	type BeatmapEntityOverride,
 	type PlayerEntityOverride,
+	type TournamentEditionOverride,
 	type TournamentEntitiesOverride
 } from '../src/lib/models/tournamentOverrides.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
@@ -20,6 +24,7 @@ interface CliOptions {
 	only?: string;
 	playersOnly: boolean;
 	mapsOnly: boolean;
+	matchesOnly: boolean;
 	force: boolean;
 }
 
@@ -68,6 +73,7 @@ function parseCliArgs(argv: string[]): CliOptions {
 	const opts: CliOptions = {
 		playersOnly: false,
 		mapsOnly: false,
+		matchesOnly: false,
 		force: false
 	};
 	for (let i = 0; i < argv.length; i++) {
@@ -78,6 +84,8 @@ function parseCliArgs(argv: string[]): CliOptions {
 			opts.playersOnly = true;
 		} else if (arg === '--maps-only') {
 			opts.mapsOnly = true;
+		} else if (arg === '--matches-only') {
+			opts.matchesOnly = true;
 		} else if (arg === '--force') {
 			opts.force = true;
 		}
@@ -593,6 +601,494 @@ async function enrichBeatmapsPass(
 	return { idEnriched, searchMatched, unresolved };
 }
 
+interface NormalizedHistoryScore {
+	userId: number;
+	userName: string;
+	score: number;
+	team: string | null;
+}
+
+interface NormalizedHistorySession {
+	id: number;
+	mapName: string;
+	scores: NormalizedHistoryScore[];
+}
+
+interface NormalizedMatchHistoryRoom {
+	roomName?: string;
+	sessions: NormalizedHistorySession[];
+}
+
+function loadEditionOverrideFile(filePath: string): TournamentEditionOverride {
+	if (!fs.existsSync(filePath)) return {};
+	try {
+		const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+		return v.parse(TournamentEditionOverrideSchema, raw);
+	} catch (err) {
+		console.warn(`Failed to parse existing ${filePath}; starting fresh:`, err);
+		return {};
+	}
+}
+
+function resolveMatchHistoryApiUrl(mpLink?: string): string | null {
+	if (!mpLink) return null;
+	const kansenMatch = mpLink.match(
+		/osudroid\.kansenindex\.dev\/spectator\/match_history\?id=(\d+)/i
+	);
+	if (kansenMatch) {
+		return `https://osudroid.kansenindex.dev/api/tournament/getrooms_history?id=${kansenMatch[1]}`;
+	}
+	const droidppMatch = mpLink.match(/droidpp\.osudroid\.moe\/match_history\/(\d+)/i);
+	if (droidppMatch) {
+		return `https://droidpp.osudroid.moe/api/tournament/getrooms_history?id=${droidppMatch[1]}`;
+	}
+	return null;
+}
+
+async function fetchMatchHistoryRoom(apiUrl: string): Promise<NormalizedMatchHistoryRoom | null> {
+	const retryDelays = [5000, 10000, 20000];
+	for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+		const res = await fetch(apiUrl, { signal: AbortSignal.timeout(12_000) });
+		if (res.status === 429 && attempt < retryDelays.length) {
+			const waitMs = retryDelays[attempt];
+			console.warn(`Rate limited (429) on ${apiUrl}; retrying in ${waitMs / 1000}s...`);
+			await sleep(waitMs);
+			continue;
+		}
+		if (!res.ok) {
+			console.warn(`Match history fetch failed HTTP ${res.status}: ${apiUrl}`);
+			return null;
+		}
+
+		const payload = (await res.json()) as unknown;
+		const normalizeSessionList = (rawSessions: unknown[]): NormalizedHistorySession[] =>
+			rawSessions
+				.map((s) => {
+					const obj = s as Record<string, unknown>;
+					const rawScores = Array.isArray(obj.scores) ? obj.scores : [];
+					return {
+						id: Number(obj.id ?? 0),
+						mapName: String(obj.mapName ?? obj.map_name ?? '').trim(),
+						scores: rawScores.map((sc) => {
+							const r = sc as Record<string, unknown>;
+							const teamVal = r.team;
+							return {
+								userId: Number(r.userId ?? r.user_id ?? 0),
+								userName: String(r.userName ?? r.user_name ?? '').trim(),
+								score: Number(r.score ?? 0),
+								team: teamVal === null || teamVal === undefined ? null : String(teamVal)
+							};
+						})
+					};
+				})
+				.sort((a, b) => a.id - b.id);
+
+		if (Array.isArray(payload)) {
+			return { sessions: normalizeSessionList(payload) };
+		}
+		if (payload && typeof payload === 'object') {
+			const obj = payload as Record<string, unknown>;
+			const sessions = Array.isArray(obj.sessions) ? normalizeSessionList(obj.sessions) : [];
+			return {
+				roomName: typeof obj.name === 'string' ? obj.name : undefined,
+				sessions
+			};
+		}
+		return null;
+	}
+	return null;
+}
+
+function parseSessionMapName(mapName: string): {
+	artist?: string;
+	title: string;
+	mapper?: string;
+	diff?: string;
+} {
+	let working = mapName.trim();
+	let diff: string | undefined;
+	const diffMatch = working.match(/^(.*?)\s*\[([^\]]+)\]\s*$/);
+	if (diffMatch) {
+		working = diffMatch[1].trim();
+		diff = diffMatch[2].trim();
+	}
+	let mapper: string | undefined;
+	const mapperMatch = working.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+	if (mapperMatch) {
+		working = mapperMatch[1].trim();
+		mapper = mapperMatch[2].trim();
+	}
+	const sepMatch = working.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+	if (sepMatch) {
+		return { artist: sepMatch[1].trim(), title: sepMatch[2].trim(), mapper, diff };
+	}
+	return { title: working, mapper, diff };
+}
+
+function matchSessionToPoolSlot(
+	mapName: string,
+	tournament: Tournament,
+	matchRound: string
+): string | undefined {
+	const pools = tournament.mappools ?? [];
+	if (!mapName || pools.length === 0) return undefined;
+
+	const sessionParsed = parseSessionMapName(mapName);
+	const normRound = matchRound
+		.toLowerCase()
+		.replace(/^(winners|losers)\s+/i, '')
+		.trim();
+
+	const roundPools = pools.filter((r) => {
+		const rr = r.round.toLowerCase().trim();
+		return rr === normRound || normRound.includes(rr) || rr.includes(normRound);
+	});
+	const searchPools = roundPools.length > 0 ? roundPools : pools;
+
+	const scorePools = (candidatePools: typeof pools) => {
+		let bestSlot: string | undefined;
+		let bestScore = 0;
+
+		for (const round of candidatePools) {
+			for (const poolMap of round.maps) {
+				const poolParsed = parseMapTitle(poolMap.title);
+				const titleScore = tokenSimilarity(sessionParsed.title, poolParsed.title);
+				let score = titleScore * 0.52;
+
+				if (sessionParsed.artist && poolParsed.artist) {
+					score += tokenSimilarity(sessionParsed.artist, poolParsed.artist) * 0.23;
+				} else {
+					score += 0.1;
+				}
+
+				if (sessionParsed.diff && poolParsed.diff) {
+					score += tokenSimilarity(sessionParsed.diff, poolParsed.diff) * 0.18;
+				} else if (!poolParsed.diff) {
+					score += 0.08;
+				}
+
+				if (sessionParsed.mapper && poolMap.mapper) {
+					score += tokenSimilarity(sessionParsed.mapper, poolMap.mapper) * 0.07;
+				}
+
+				if (score > bestScore) {
+					bestScore = score;
+					bestSlot = poolMap.slot;
+				}
+			}
+		}
+
+		return bestScore >= 0.58 ? bestSlot : undefined;
+	};
+
+	return scorePools(searchPools) ?? (searchPools !== pools ? scorePools(pools) : undefined);
+}
+
+function convertHistoryRoomToMaps(
+	match: TournamentMatch,
+	room: NormalizedMatchHistoryRoom,
+	tournament: Tournament
+): TournamentMatchMapScore[] {
+	const nonEmpty = room.sessions.filter((s) => s.scores.some((sc) => sc.score > 0));
+	if (nonEmpty.length === 0) return [];
+
+	const refNames = new Set(
+		(match.referee ?? '')
+			.split(/[,/&]+/)
+			.map((r) => normalizeEntityKey(r))
+			.filter(Boolean)
+	);
+	const refUidMatch = room.roomName?.match(/Ref:(\d+)/i);
+	const refUid = refUidMatch ? Number(refUidMatch[1]) : undefined;
+
+	const namesA = new Set<string>([normalizeEntityKey(match.teamA)]);
+	const uidsA = new Set<number>(match.uidA ? [match.uidA] : []);
+	for (const p of match.playersA ?? []) {
+		namesA.add(normalizeEntityKey(p.username));
+		if (p.uid) uidsA.add(p.uid);
+	}
+
+	const namesB = new Set<string>([normalizeEntityKey(match.teamB)]);
+	const uidsB = new Set<number>(match.uidB ? [match.uidB] : []);
+	for (const p of match.playersB ?? []) {
+		namesB.add(normalizeEntityKey(p.username));
+		if (p.uid) uidsB.add(p.uid);
+	}
+
+	const isRefRow = (sc: NormalizedHistoryScore) =>
+		sc.score === 0 &&
+		((refUid !== undefined && sc.userId === refUid) ||
+			refNames.has(normalizeEntityKey(sc.userName)));
+
+	const matchesSide = (sc: NormalizedHistoryScore): 'A' | 'B' | null => {
+		const norm = normalizeEntityKey(sc.userName);
+		if (uidsA.has(sc.userId) || namesA.has(norm)) return 'A';
+		if (uidsB.has(sc.userId) || namesB.has(norm)) return 'B';
+		return null;
+	};
+
+	const hasTeamMode = nonEmpty.some(
+		(s) =>
+			s.scores.some((sc) => sc.userId === 0 || sc.userId === 1) ||
+			s.scores.some((sc) => sc.userId > 1 && (sc.team === '0' || sc.team === '1'))
+	);
+
+	let teamZeroSide: 'A' | 'B' = 'A';
+	let teamOneSide: 'A' | 'B' = 'B';
+
+	if (hasTeamMode) {
+		let directScore = 0; // team '0' -> A, team '1' -> B
+		let swappedScore = 0; // team '0' -> B, team '1' -> A
+
+		for (const s of nonEmpty) {
+			for (const sc of s.scores) {
+				if (sc.userId <= 1 || isRefRow(sc)) continue;
+				const side = matchesSide(sc);
+				if (!side) continue;
+				if ((sc.team === '0' && side === 'A') || (sc.team === '1' && side === 'B')) {
+					directScore++;
+				} else if ((sc.team === '0' && side === 'B') || (sc.team === '1' && side === 'A')) {
+					swappedScore++;
+				}
+			}
+		}
+
+		if (swappedScore > directScore) {
+			teamZeroSide = 'B';
+			teamOneSide = 'A';
+		} else if (directScore === 0 && swappedScore === 0 && match.scoreA !== match.scoreB) {
+			// Fallback: infer Red/Blue side from final series score if players couldn't be matched by name
+			let redWins = 0;
+			let blueWins = 0;
+			for (const s of nonEmpty) {
+				const r = s.scores.find((x) => x.userId === 0)?.score ?? 0;
+				const b = s.scores.find((x) => x.userId === 1)?.score ?? 0;
+				if (r > b) redWins++;
+				else if (b > r) blueWins++;
+			}
+			if (redWins === match.scoreB && blueWins === match.scoreA) {
+				teamZeroSide = 'B';
+				teamOneSide = 'A';
+			}
+		}
+	}
+
+	const isTeamFormat =
+		tournament.format !== '1v1' ||
+		(match.playersA?.length ?? 0) > 1 ||
+		(match.playersB?.length ?? 0) > 1;
+
+	interface BuiltSession {
+		id: number;
+		mapName: string;
+		slot?: string;
+		scoreA: number;
+		scoreB: number;
+		winner?: 'A' | 'B';
+		playerScoresA: { uid?: number; username: string; score: number }[];
+		playerScoresB: { uid?: number; username: string; score: number }[];
+	}
+
+	const built: BuiltSession[] = [];
+
+	for (const s of nonEmpty) {
+		const slot = matchSessionToPoolSlot(s.mapName, tournament, match.round);
+		const playersA: { uid?: number; username: string; score: number }[] = [];
+		const playersB: { uid?: number; username: string; score: number }[] = [];
+
+		if (hasTeamMode) {
+			const teamZeroTotalRow = s.scores.find((x) => x.userId === 0);
+			const teamOneTotalRow = s.scores.find((x) => x.userId === 1);
+
+			for (const sc of s.scores) {
+				if (sc.userId <= 1 || isRefRow(sc)) continue;
+				const side =
+					sc.team === '0' ? teamZeroSide : sc.team === '1' ? teamOneSide : matchesSide(sc);
+				if (side === 'A') {
+					playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+				} else if (side === 'B') {
+					playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+				}
+			}
+
+			const sumA = playersA.reduce((sum, p) => sum + p.score, 0);
+			const sumB = playersB.reduce((sum, p) => sum + p.score, 0);
+			const rawZero = teamZeroTotalRow?.score;
+			const rawOne = teamOneTotalRow?.score;
+			const scoreA = teamZeroSide === 'A' ? (rawZero ?? sumA) : (rawOne ?? sumA);
+			const scoreB = teamZeroSide === 'B' ? (rawZero ?? sumB) : (rawOne ?? sumB);
+
+			if (scoreA === 0 && scoreB === 0) continue;
+
+			built.push({
+				id: s.id,
+				mapName: s.mapName,
+				...(slot ? { slot } : {}),
+				scoreA,
+				scoreB,
+				...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
+				playerScoresA: playersA,
+				playerScoresB: playersB
+			});
+		} else {
+			// Head-to-head 1v1 without Red/Blue rows
+			const unknownPlayers: NormalizedHistoryScore[] = [];
+			for (const sc of s.scores) {
+				if (sc.userId <= 1 || isRefRow(sc)) continue;
+				const side = matchesSide(sc);
+				if (side === 'A') playersA.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+				else if (side === 'B')
+					playersB.push({ uid: sc.userId, username: sc.userName, score: sc.score });
+				else unknownPlayers.push(sc);
+			}
+			// If one side matched and 1 unmatched non-zero opponent exists, assign opponent to the missing side
+			if (playersA.length === 1 && playersB.length === 0 && unknownPlayers.length === 1) {
+				const u = unknownPlayers[0];
+				playersB.push({ uid: u.userId, username: u.userName, score: u.score });
+			} else if (playersB.length === 1 && playersA.length === 0 && unknownPlayers.length === 1) {
+				const u = unknownPlayers[0];
+				playersA.push({ uid: u.userId, username: u.userName, score: u.score });
+			}
+
+			const scoreA = playersA.reduce((sum, p) => sum + p.score, 0);
+			const scoreB = playersB.reduce((sum, p) => sum + p.score, 0);
+			if (scoreA === 0 && scoreB === 0) continue;
+
+			built.push({
+				id: s.id,
+				mapName: s.mapName,
+				...(slot ? { slot } : {}),
+				scoreA,
+				scoreB,
+				...(scoreA !== scoreB ? { winner: scoreA > scoreB ? 'A' : 'B' } : {}),
+				playerScoresA: playersA,
+				playerScoresB: playersB
+			});
+		}
+	}
+
+	const expectedCount = match.scoreA + match.scoreB;
+	let filtered = built;
+
+	// If more sessions than final score total exist, collapse consecutive duplicate map restarts first
+	if (filtered.length > expectedCount) {
+		const collapsed: BuiltSession[] = [];
+		for (let i = 0; i < filtered.length; i++) {
+			const next = filtered[i + 1];
+			if (next && next.mapName.toLowerCase() === filtered[i].mapName.toLowerCase()) {
+				continue;
+			}
+			collapsed.push(filtered[i]);
+		}
+		if (collapsed.length >= expectedCount) {
+			filtered = collapsed;
+		}
+	}
+
+	// Next drop non-mappool warmups if count still exceeds expected series length
+	if (filtered.length > expectedCount) {
+		const poolOnly = filtered.filter((s) => Boolean(s.slot));
+		if (poolOnly.length >= expectedCount) {
+			filtered = poolOnly;
+		}
+	}
+
+	return filtered.map((s) => ({
+		...(s.slot ? { slot: s.slot } : {}),
+		scoreA: s.scoreA,
+		scoreB: s.scoreB,
+		...(s.winner ? { winner: s.winner } : {}),
+		...(isTeamFormat && s.playerScoresA.length > 0 ? { playerScoresA: s.playerScoresA } : {}),
+		...(isTeamFormat && s.playerScoresB.length > 0 ? { playerScoresB: s.playerScoresB } : {})
+	}));
+}
+
+async function enrichMatchesPass(
+	tournaments: Tournament[],
+	dataDir: string,
+	force: boolean
+): Promise<void> {
+	for (const t of tournaments) {
+		const linkedMatches = (t.matches ?? []).filter((m) => resolveMatchHistoryApiUrl(m.mpLink));
+		if (linkedMatches.length === 0) continue;
+
+		const editionPath = path.join(dataDir, 'overrides', `${t.slug}.json`);
+		const editionOverride = loadEditionOverrideFile(editionPath);
+		const matchPatches = { ...(editionOverride.matchPatches ?? {}) };
+
+		let fetched = 0;
+		let populated = 0;
+		let exactMatches = 0;
+		const mismatches: string[] = [];
+
+		for (const m of linkedMatches) {
+			const apiUrl = resolveMatchHistoryApiUrl(m.mpLink);
+			if (!apiUrl) continue;
+
+			const key = m.id ?? `${m.round}::${m.teamA}::${m.teamB}`;
+			const existingPatch = matchPatches[key];
+			if (!force && (existingPatch?.maps?.length ?? 0) > 0) {
+				const maps = existingPatch.maps!;
+				const wA = maps.filter((x) => x.winner === 'A').length;
+				const wB = maps.filter((x) => x.winner === 'B').length;
+				if (wA === m.scoreA && wB === m.scoreB && maps.length === m.scoreA + m.scoreB) {
+					exactMatches++;
+				} else {
+					mismatches.push(
+						`${key} (${m.teamA} ${m.scoreA}-${m.scoreB} ${m.teamB}: online=${wA}-${wB}, maps=${maps.length})`
+					);
+				}
+				continue;
+			}
+
+			const room = await fetchMatchHistoryRoom(apiUrl);
+			fetched++;
+			await sleep(1200);
+
+			if (!room) continue;
+			const maps = convertHistoryRoomToMaps(m, room, t);
+			if (maps.length === 0) continue;
+
+			matchPatches[key] = {
+				...(existingPatch ?? {}),
+				maps
+			};
+			populated++;
+
+			const wA = maps.filter((x) => x.winner === 'A').length;
+			const wB = maps.filter((x) => x.winner === 'B').length;
+			if (wA === m.scoreA && wB === m.scoreB && maps.length === m.scoreA + m.scoreB) {
+				exactMatches++;
+			} else {
+				mismatches.push(
+					`${key} (${m.teamA} ${m.scoreA}-${m.scoreB} ${m.teamB}: online=${wA}-${wB}, maps=${maps.length})`
+				);
+			}
+		}
+
+		if (populated > 0) {
+			const sortedPatches = Object.fromEntries(
+				Object.entries(matchPatches).sort(([a], [b]) =>
+					a.localeCompare(b, undefined, { numeric: true })
+				)
+			);
+			const nextOverride: TournamentEditionOverride = v.parse(TournamentEditionOverrideSchema, {
+				...editionOverride,
+				matchPatches: sortedPatches
+			});
+			writeJsonAtomic(editionPath, nextOverride);
+		}
+
+		console.log(
+			`Matches (${t.shortName}): ${linkedMatches.length} linked, ${fetched} fetched, ${populated} updated, ${exactMatches} exact vs sheet` +
+				(mismatches.length > 0 ? `, ${mismatches.length} mismatch(es)` : '')
+		);
+		for (const line of mismatches) {
+			console.log(`  ⚠ ${line}`);
+		}
+	}
+}
+
 async function main() {
 	const opts = parseCliArgs(process.argv.slice(2));
 	const rootDir = path.resolve(import.meta.dirname, '..');
@@ -629,7 +1125,7 @@ async function main() {
 	const entities = loadEntitiesFile(entitiesPath);
 	const enricher = new PlayerEnricher(dataDir);
 
-	if (!opts.mapsOnly) {
+	if (!opts.mapsOnly && !opts.matchesOnly) {
 		const pStats = await enrichPlayersPass(tournaments, entities, enricher, opts.force);
 		if (!entities.review) entities.review = {};
 		entities.review.unresolvedPlayers = pStats.unresolved;
@@ -638,7 +1134,7 @@ async function main() {
 		);
 	}
 
-	if (!opts.playersOnly) {
+	if (!opts.playersOnly && !opts.matchesOnly) {
 		const clientId = process.env.OSU_CLIENT_ID;
 		const clientSecret = process.env.OSU_CLIENT_SECRET;
 		if (!clientId || !clientSecret) {
@@ -654,9 +1150,15 @@ async function main() {
 		}
 	}
 
-	const validatedEntities = v.parse(TournamentEntitiesOverrideSchema, entities);
-	writeJsonAtomic(entitiesPath, validatedEntities);
-	console.log(`Saved overrides to ${path.relative(rootDir, entitiesPath)}`);
+	if (!opts.mapsOnly && !opts.playersOnly) {
+		await enrichMatchesPass(tournaments, dataDir, opts.force);
+	}
+
+	if (!opts.matchesOnly) {
+		const validatedEntities = v.parse(TournamentEntitiesOverrideSchema, entities);
+		writeJsonAtomic(entitiesPath, validatedEntities);
+		console.log(`Saved overrides to ${path.relative(rootDir, entitiesPath)}`);
+	}
 }
 
 main().catch((err) => {

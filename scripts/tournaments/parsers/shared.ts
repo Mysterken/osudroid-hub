@@ -39,7 +39,7 @@ export const ROUND_HEADINGS = [
 	'FINAL'
 ];
 
-export const SLOT_REGEX = /^(NM|HD|HR|DT|FM|PR|EZ|TB)\d*$/i;
+export const SLOT_REGEX = /^(NM|HD|HR|DT|FM|PR|EZ|TB)(\d+|S)?$/i;
 
 export function stripRankPrefix(raw: string): string {
 	return raw.replace(/^\d+\.\s*/, '').trim();
@@ -1067,6 +1067,9 @@ export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] 
 
 		const vodCell = cols.vod >= 0 ? row[cols.vod] : undefined;
 		const vodUrl = vodCell?.href && /^https?:\/\//i.test(vodCell.href) ? vodCell.href : undefined;
+		const roomCell = cols.room >= 0 ? row[cols.room] : undefined;
+		const mpLink =
+			roomCell?.href && /^https?:\/\//i.test(roomCell.href) ? roomCell.href : undefined;
 		const info = inferBracketAndRound(matchId, currentHeading, noText);
 
 		matches.push({
@@ -1093,7 +1096,8 @@ export function parseMultiSectionScheduleMatches(grid: Grid): TournamentMatch[] 
 			...(cols.comm >= 0 && cleanOpt(row[cols.comm]?.text)
 				? { commentator: cleanOpt(row[cols.comm]?.text) }
 				: {}),
-			...(vodUrl ? { vodUrl } : {})
+			...(vodUrl ? { vodUrl } : {}),
+			...(mpLink ? { mpLink } : {})
 		});
 	}
 
@@ -1115,6 +1119,7 @@ export function parseStackedMatchesGrid(
 		ref: number;
 		time: number;
 		mapStart: number;
+		mapStep: number;
 		ban: number;
 		result: number;
 	} | null = null;
@@ -1163,6 +1168,12 @@ export function parseStackedMatchesGrid(
 			const foundPlayerCol = lower.findIndex((c) => c.includes('player'));
 			const playerCol = foundPlayerCol !== -1 || teamCol !== -1 ? foundPlayerCol : matchCol + 1;
 			const mapStart = lower.findIndex((c) => c === '1st map' || c === 'pick' || c === 'map 1');
+			const mapSecond =
+				mapStart >= 0
+					? lower.findIndex((c, idx) => idx > mapStart && (c === '2nd map' || c === 'map 2'))
+					: -1;
+			const mapStep =
+				mapStart >= 0 && mapSecond > mapStart ? mapSecond - mapStart : rowsPerSide > 1 ? 3 : 2;
 			cols = {
 				match: matchCol,
 				team: teamCol,
@@ -1170,6 +1181,7 @@ export function parseStackedMatchesGrid(
 				ref: lower.findIndex((c) => c === 'referee' || c === 'ref'),
 				time: lower.findIndex((c) => c.includes('schedule') || c.includes('time')),
 				mapStart: mapStart >= 0 ? mapStart : 4,
+				mapStep,
 				ban: lower.findIndex((c) => c === 'ban'),
 				result: resCol
 			};
@@ -1212,7 +1224,7 @@ export function parseStackedMatchesGrid(
 		// Extract per-map picks & scores across cols.mapStart .. cols.ban
 		const maps: NonNullable<TournamentMatch['maps']> = [];
 		const endMapCol = cols.ban > cols.mapStart ? cols.ban : cols.result;
-		const step = rowsPerSide === 4 ? 3 : 2;
+		const step = cols.mapStep;
 
 		for (let c = cols.mapStart; c < endMapCol - 1; c += step) {
 			let slot = '';
@@ -1236,7 +1248,7 @@ export function parseStackedMatchesGrid(
 				}
 			}
 			const pickedBy = slot === 'TB' ? ('TB' as const) : pickedSide;
-			const scoreCol = rowsPerSide === 4 ? c + 2 : c + 1;
+			const scoreCol = step === 3 ? c + 2 : c + 1;
 			const valA = cleanScore(sideA[0][scoreCol]?.text ?? sideA[0][c + 1]?.text);
 			const valB = cleanScore(sideB[0][scoreCol]?.text ?? sideB[0][c + 1]?.text);
 
@@ -1251,8 +1263,8 @@ export function parseStackedMatchesGrid(
 						(entry): entry is { username: string; score: number } =>
 							Boolean(entry.username) && entry.score !== undefined
 					);
-				// In 2-row team layouts where only row 0 holds a single team-total cell, omit misleading 1-player scores.
-				if (rowsPerSide === 2 && list.length < 2) return [];
+				// In 2-row team layouts with stride 2 where only row 0 holds a team-total cell, omit misleading 1-player scores.
+				if (step === 2 && rowsPerSide === 2 && list.length < 2) return [];
 				return list;
 			};
 

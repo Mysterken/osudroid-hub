@@ -63,8 +63,10 @@ function enrichMatchesFromResultSheet(matches: TournamentMatch[], grid: Grid): T
 			const sB = parseScoreCell(rowB[c]?.text);
 			if (sA === undefined && sB === undefined) continue;
 
-			const pickDir = (grid[r + 2]?.[c]?.text ?? '').trim();
-			const slotCand = (grid[r + 2]?.[c + 1]?.text ?? '').trim().toUpperCase();
+			const pickDir = (grid[r + 2]?.[c]?.text ?? '').trim().toUpperCase();
+			const rawSlotCand = (grid[r + 2]?.[c + 1]?.text ?? '').trim().toUpperCase();
+			const slotCand = SLOT_REGEX.test(rawSlotCand) ? rawSlotCand : pickDir === 'TB' ? 'TB' : '';
+			if (!SLOT_REGEX.test(slotCand) && Math.max(sA ?? 0, sB ?? 0) < 100) continue;
 			let pickedBy: 'A' | 'B' | 'TB' | undefined;
 			if (SLOT_REGEX.test(slotCand)) {
 				if (slotCand === 'TB') pickedBy = 'TB';
