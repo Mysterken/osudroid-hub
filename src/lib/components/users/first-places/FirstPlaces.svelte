@@ -210,11 +210,17 @@
 									{fp.MapPP && fp.MapPP > 0 ? `${Math.round(fp.MapPP)}pp` : 'Unranked'}
 								</p>
 
-								{#if fp.Mods && fp.Mods.length > 0 && fp.Mods[0] !== 'NM'}
+								{#if Array.isArray(fp.Mods) && fp.Mods.length > 0 && fp.Mods[0] !== 'NM'}
 									<span
 										class="bg-[#2A2A2A] text-gray-300 border border-[#3C3C3C] px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider"
 									>
 										+{fp.Mods.map((m) => (typeof m === 'string' ? m : m.acronym)).join('')}
+									</span>
+								{:else if typeof fp.Mods === 'string' && fp.Mods && fp.Mods !== 'NM'}
+									<span
+										class="bg-[#2A2A2A] text-gray-300 border border-[#3C3C3C] px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider"
+									>
+										+{fp.Mods}
 									</span>
 								{/if}
 

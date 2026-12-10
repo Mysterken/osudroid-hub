@@ -956,7 +956,12 @@ export class PlayerAnalyticsScanner {
 			MapPerfect: perfect,
 			MapRank: mark || 'S',
 			MapScore: score,
-			Mods: mods || 'NM',
+			Mods:
+				Array.isArray(mods) && mods.length > 0
+					? mods
+					: typeof mods === 'string' && mods
+						? [mods]
+						: ['NM'],
 			PlayedDate: date ? new SvelteDate(date * 1000).toISOString() : '',
 			ScoreId: id,
 			SliderEndHit: sliderEndHit,
