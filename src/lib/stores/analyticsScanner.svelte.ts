@@ -295,6 +295,7 @@ export class PlayerAnalyticsScanner {
 		signal: AbortSignal
 	): Promise<Response> {
 		const limiter = this.rateLimiters[bucket];
+		let serverRetries = 0;
 
 		while (true) {
 			await this.enforceRateLimitDelay(bucket, signal);
@@ -310,6 +311,13 @@ export class PlayerAnalyticsScanner {
 			if (res.status === 429) {
 				limiter.remaining = 0;
 				limiter.nextRequestTime = Date.now() + (resetSeconds + 1) * 1000;
+				continue;
+			}
+
+			if (res.status >= 500 && serverRetries < 2) {
+				serverRetries++;
+				await new Promise((r) => setTimeout(r, serverRetries * 1000));
+				if (signal.aborted) throw new Error('Stopped by user');
 				continue;
 			}
 
@@ -669,10 +677,17 @@ export class PlayerAnalyticsScanner {
 			this.hashesChecked++;
 			if (!existingFirstHashes.has(confirmedHash)) {
 				const localBest = this.bestPlayByHash.get(confirmedHash);
-				const resolvedPlay = localBest
+				let resolvedPlay = localBest
 					? this.mapBeatmapScoreToApiPlay(localBest)
-					: (this.buildApiPlayFromSummary(confirmedHash, this.bestScores.get(confirmedHash)) ??
-						(await this.fetchFirstPlayFallback(confirmedHash, signal)));
+					: this.buildApiPlayFromSummary(confirmedHash, this.bestScores.get(confirmedHash));
+				if (!resolvedPlay) {
+					try {
+						resolvedPlay = await this.fetchFirstPlayFallback(confirmedHash, signal);
+					} catch (err) {
+						if (signal.aborted) throw err;
+						console.warn(`Failed to fetch confirmed #1 play for ${confirmedHash}`, err);
+					}
+				}
 				if (resolvedPlay) {
 					this.stats.firstPlaces.push(resolvedPlay);
 					existingFirstHashes.add(confirmedHash);
