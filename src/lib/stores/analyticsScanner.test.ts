@@ -84,6 +84,7 @@ describe('PlayerAnalyticsScanner', () => {
 			}
 			return new Response(JSON.stringify({ ok: true }), { status: 200 });
 		});
+		vi.stubGlobal('fetch', fetchMock);
 
 		const scanner = new PlayerAnalyticsScanner(42);
 		const top50: Play[] = [
@@ -160,6 +161,7 @@ describe('PlayerAnalyticsScanner', () => {
 			}
 			return new Response(JSON.stringify({ ok: true }), { status: 200 });
 		});
+		vi.stubGlobal('fetch', fetchMock);
 
 		const scanner = new PlayerAnalyticsScanner(42);
 		await scanner.start(false, 'deep');
@@ -173,5 +175,351 @@ describe('PlayerAnalyticsScanner', () => {
 			fetchMock.mock.calls.filter(([u]) => String(u).includes('/api2/game/leaderboard/'))
 		).toHaveLength(1);
 		expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/analytics/leaders')).toBe(true);
+	});
+
+	it('allows running a deep scan after a quick scan without wiping scraped history', async () => {
+		const firstHash = 'aaaa1111aaaa1111aaaa1111aaaa1111';
+		const secondHash = 'bbbb2222bbbb2222bbbb2222bbbb2222';
+
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.endsWith('/api/users/99/analytics')) {
+				return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
+			}
+			if (url.includes('/score-search') && url.includes('order=sid')) {
+				return new Response(
+					JSON.stringify([
+						{
+							id: 500,
+							hash: firstHash,
+							filename: 'Artist - Song [Diff].osu',
+							score: 1_000_000,
+							pp: 500,
+							mark: 'S',
+							combo: 300,
+							accuracy: 99,
+							perfect: 200,
+							geki: 100,
+							good: 2,
+							katu: 1,
+							bad: 0,
+							miss: 0,
+							mods: [],
+							date: 1_700_000_000
+						},
+						{
+							id: 499,
+							hash: secondHash,
+							filename: 'Artist - Song 2 [Diff].osu',
+							score: 500_000,
+							pp: 250,
+							mark: 'A',
+							combo: 150,
+							accuracy: 95,
+							perfect: 150,
+							geki: 50,
+							good: 10,
+							katu: 5,
+							bad: 1,
+							miss: 2,
+							mods: [],
+							date: 1_700_000_000
+						}
+					]),
+					{ status: 200 }
+				);
+			}
+			if (
+				url.includes('/score-search') &&
+				(url.includes('order=pp') || url.includes('order=date'))
+			) {
+				return new Response(JSON.stringify([]), { status: 200 });
+			}
+			if (url === '/api/analytics/prune-firsts') {
+				return new Response(
+					JSON.stringify({
+						confirmed: [],
+						skipped: [secondHash],
+						toVerify: [firstHash]
+					}),
+					{ status: 200 }
+				);
+			}
+			if (url.includes('/api2/game/leaderboard/')) {
+				return new Response(
+					JSON.stringify({
+						Top50Plays: [
+							{
+								ScoreId: 500,
+								Username: 'Player99',
+								MapTotalScore: 1_000_000,
+								MapCombo: 300,
+								MapRank: 'S',
+								MapAccuracy: 99,
+								MapPP: 500
+							}
+						]
+					}),
+					{ status: 200 }
+				);
+			}
+			return new Response(JSON.stringify({ ok: true }), { status: 200 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const scanner = new PlayerAnalyticsScanner(99);
+		await scanner.start(false, 'quick');
+		expect(scanner.status).toBe('done');
+		expect(scanner.mode).toBe('quick');
+		expect(scanner.stats.playCount).toBe(2);
+		expect(scanner.stats.firstPlaces).toHaveLength(0);
+
+		await scanner.start(false, 'deep');
+		expect(scanner.status).toBe('done');
+		expect(scanner.mode).toBe('deep');
+		expect(scanner.hashesChecked).toBe(2);
+		expect(scanner.stats.firstPlaces).toHaveLength(1);
+		expect(scanner.stats.firstPlaces[0].Hash).toBe(firstHash);
+	});
+
+	it('evicts sniped #1s on subsequent deep scans and chunks prune-firsts payloads over 5,000', async () => {
+		const snipedViaPrune = '1'.repeat(32);
+		const snipedViaLeaderboard = '2'.repeat(32);
+		const keptFirst = '3'.repeat(32);
+
+		const existingStats = {
+			playCount: 3,
+			maxCombo: 500,
+			maxComboPlay: null,
+			highestScore: null,
+			grades: { XH: 0, SH: 0, X: 0, S: 3, A: 0, B: 0, C: 0, D: 0 },
+			hits: { perfect: 300, geki: 100, good: 0, katu: 0, bad: 0, miss: 0 },
+			mods: {},
+			timeline: {},
+			ppTimeline: [],
+			mappers: {},
+			artists: {},
+			duplicateHashes: 0,
+			firstPlaces: [
+				{ Hash: snipedViaPrune, Filename: 'A', MapScore: 1000, MapPP: 200, ScoreId: 1 },
+				{ Hash: snipedViaLeaderboard, Filename: 'B', MapScore: 1000, MapPP: 200, ScoreId: 2 },
+				{ Hash: keptFirst, Filename: 'C', MapScore: 1000, MapPP: 200, ScoreId: 3 }
+			]
+		};
+
+		const pruneChunkSizes: number[] = [];
+
+		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.endsWith('/api/users/77/analytics')) {
+				if (init?.method === 'POST') {
+					return new Response(JSON.stringify({ ok: true }), { status: 200 });
+				}
+				return new Response(
+					JSON.stringify({
+						mode: 'deep',
+						stats: existingStats,
+						lastScoreId: 500,
+						pagesFetched: 1,
+						hashesTotal: 3,
+						hashesChecked: 3,
+						checkedHashes: [snipedViaPrune, snipedViaLeaderboard, keptFirst],
+						rawPpPlays: [],
+						bestScores: {
+							[snipedViaPrune]: { score: 1000, pp: 200, mark: 'S', id: 1 },
+							[snipedViaLeaderboard]: { score: 1000, pp: 200, mark: 'S', id: 2 },
+							[keptFirst]: { score: 1000, pp: 200, mark: 'S', id: 3 }
+						},
+						lastUpdated: 1_700_000_000
+					}),
+					{ status: 200 }
+				);
+			}
+			if (url.includes('/score-search')) {
+				return new Response(JSON.stringify([]), { status: 200 });
+			}
+			if (url === '/api/analytics/prune-firsts') {
+				const body = JSON.parse(String(init?.body ?? '{}')) as {
+					candidates: { hash: string; bestScore: number }[];
+				};
+				pruneChunkSizes.push(body.candidates.length);
+				if (body.candidates.length <= 3) {
+					return new Response(
+						JSON.stringify({
+							confirmed: [keptFirst],
+							skipped: [snipedViaPrune],
+							toVerify: [snipedViaLeaderboard]
+						}),
+						{ status: 200 }
+					);
+				}
+				return new Response(
+					JSON.stringify({
+						confirmed: [],
+						skipped: body.candidates.map((c) => c.hash),
+						toVerify: []
+					}),
+					{ status: 200 }
+				);
+			}
+			if (url.includes('/api2/game/leaderboard/')) {
+				return new Response(
+					JSON.stringify({
+						Top50Plays: [
+							{
+								ScoreId: 9999,
+								Username: 'Sniper',
+								MapTotalScore: 1500,
+								MapCombo: 400,
+								MapRank: 'S',
+								MapAccuracy: 99.5,
+								MapPP: 300
+							}
+						]
+					}),
+					{ status: 200 }
+				);
+			}
+			return new Response(JSON.stringify({ ok: true }), { status: 200 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const scanner = new PlayerAnalyticsScanner(77);
+		await scanner.start(false, 'deep');
+
+		expect(pruneChunkSizes[0]).toBe(3);
+		expect(scanner.stats.firstPlaces.map((fp) => fp.Hash)).toEqual([keptFirst]);
+
+		// Verify chunking when > 5,000 candidates are passed to pruneCandidates
+		pruneChunkSizes.length = 0;
+		const bulkCandidates = Array.from({ length: 5_200 }, (_, i) => ({
+			hash: i.toString(16).padStart(32, '0'),
+			bestScore: 100
+		}));
+		const bulkResult = await (
+			scanner as unknown as {
+				pruneCandidates: (
+					c: { hash: string; bestScore: number }[],
+					s: AbortSignal
+				) => Promise<{ confirmed: string[]; skipped: string[]; toVerify: string[] }>;
+			}
+		).pruneCandidates(bulkCandidates, new AbortController().signal);
+		expect(pruneChunkSizes).toEqual([5000, 200]);
+		expect(bulkResult.skipped).toHaveLength(5200);
+	});
+
+	it('filters candidates with rankedOnly and constructs #1s from summary metadata without extra requests', async () => {
+		const rankedSHash = 'aaaa0000aaaa0000aaaa0000aaaa0000';
+		const unrankedSHash = 'cccc0000cccc0000cccc0000cccc0000';
+
+		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.endsWith('/api/users/88/analytics')) {
+				if (init?.method === 'POST') {
+					return new Response(JSON.stringify({ ok: true }), { status: 200 });
+				}
+				return new Response(
+					JSON.stringify({
+						mode: 'quick',
+						stats: {
+							playCount: 3,
+							maxCombo: 400,
+							maxComboPlay: null,
+							highestScore: null,
+							grades: { XH: 0, SH: 0, X: 0, S: 2, A: 1, B: 0, C: 0, D: 0 },
+							hits: { perfect: 300, geki: 100, good: 0, katu: 0, bad: 0, miss: 0 },
+							mods: {},
+							timeline: {},
+							ppTimeline: [],
+							mappers: {},
+							artists: {},
+							duplicateHashes: 0,
+							firstPlaces: []
+						},
+						lastScoreId: 800,
+						pagesFetched: 1,
+						hashesTotal: 3,
+						hashesChecked: 0,
+						checkedHashes: [],
+						rawPpPlays: [],
+						bestScores: {
+							[rankedSHash]: {
+								score: 1_500_000,
+								pp: 350,
+								mark: 'S',
+								id: 801,
+								filename: 'Artist - Ranked S [Diff].osu',
+								date: 1_700_000_000,
+								accuracy: 0.992,
+								combo: 400,
+								mods: 'HD'
+							},
+							[unrankedSHash]: {
+								score: 1_100_000,
+								pp: 0,
+								mark: 'S',
+								id: 803,
+								filename: 'Artist - Unranked S [Diff].osu'
+							}
+						},
+						lastUpdated: 1_700_000_000
+					}),
+					{ status: 200 }
+				);
+			}
+			if (url.includes('/score-search')) {
+				return new Response(JSON.stringify([]), { status: 200 });
+			}
+			if (url === '/api/analytics/prune-firsts') {
+				const body = JSON.parse(String(init?.body ?? '{}')) as {
+					candidates: { hash: string }[];
+				};
+				return new Response(
+					JSON.stringify({
+						confirmed: [],
+						skipped: [],
+						toVerify: body.candidates.map((c) => c.hash)
+					}),
+					{ status: 200 }
+				);
+			}
+			if (url.includes('/api2/game/leaderboard/')) {
+				return new Response(
+					JSON.stringify({
+						Top50Plays: [
+							{
+								ScoreId: 801,
+								Username: 'Player88',
+								MapTotalScore: 1_500_000,
+								MapCombo: 400,
+								MapRank: 'S',
+								MapAccuracy: 0.992,
+								MapPP: 350
+							}
+						]
+					}),
+					{ status: 200 }
+				);
+			}
+			return new Response(JSON.stringify({ ok: true }), { status: 200 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const scanner = new PlayerAnalyticsScanner(88);
+		await scanner.start(false, 'deep', [], { rankedOnly: true });
+
+		// Only the ranked map was verified
+		expect(scanner.hashesChecked).toBe(1);
+		expect(scanner.stats.firstPlaces).toHaveLength(1);
+		expect(scanner.stats.firstPlaces[0].Hash).toBe(rankedSHash);
+		expect(scanner.stats.firstPlaces[0].Filename).toBe('Artist - Ranked S [Diff].osu');
+		expect(scanner.stats.firstPlaces[0].Mods).toEqual(['HD']);
+
+		// No extra order=score score-search request was made because metadata came from bestScores
+		expect(fetchMock.mock.calls.some(([u]) => String(u).includes('order=score'))).toBe(false);
+
+		// A follow-up unfiltered deep scan picks up the remaining unchecked unranked map
+		await scanner.start(false, 'deep', [], { rankedOnly: false });
+		expect(scanner.hashesChecked).toBe(2);
 	});
 });

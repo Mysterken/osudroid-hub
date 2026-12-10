@@ -130,7 +130,10 @@ export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): void {
 			checked_hashes_json, raw_pp_plays_json, best_scores_json, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(uid) DO UPDATE SET
-			mode = excluded.mode,
+			mode = CASE
+				WHEN player_analytics.mode = 'deep' AND excluded.hashes_checked >= player_analytics.hashes_checked THEN 'deep'
+				ELSE excluded.mode
+			END,
 			stats_json = excluded.stats_json,
 			last_score_id = CASE
 				WHEN excluded.last_score_id > player_analytics.last_score_id THEN excluded.last_score_id
@@ -142,7 +145,9 @@ export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): void {
 			checked_hashes_json = excluded.checked_hashes_json,
 			raw_pp_plays_json = excluded.raw_pp_plays_json,
 			best_scores_json = excluded.best_scores_json,
-			updated_at = excluded.updated_at`
+			updated_at = excluded.updated_at
+		WHERE excluded.last_score_id >= player_analytics.last_score_id
+			OR excluded.hashes_checked >= player_analytics.hashes_checked`
 	).run(
 		record.uid,
 		record.mode,

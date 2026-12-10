@@ -30,6 +30,10 @@
 	} = $props();
 
 	let open = $state(false);
+	let rankedOnly = $state(false);
+	let isScanning = $derived(
+		['scraping_profile', 'scanning_firsts', 'rate_limited'].includes(scanner.status)
+	);
 
 	// Global Request & ETA
 	let estimatedPages = $derived(Math.max(1, Math.ceil(totalPlayCount / 100)));
@@ -228,7 +232,7 @@
 					type="button"
 					onclick={() => {
 						open = true;
-						scanner.start(false, 'deep', top50Plays);
+						scanner.start(false, 'deep', top50Plays, { rankedOnly });
 					}}
 					class="btn preset-filled-primary-500 flex-1 xl:flex-none py-2 px-3 rounded-lg text-sm font-bold shadow-md shadow-pink-500/20 transition-all hover:scale-[1.02] flex items-center justify-center gap-1.5 whitespace-nowrap"
 					title="Verify unchecked #1 scores using shared leader cache"
@@ -241,7 +245,7 @@
 						type="button"
 						onclick={() => {
 							open = true;
-							scanner.start(true, 'deep', top50Plays);
+							scanner.start(true, 'deep', top50Plays, { rankedOnly });
 						}}
 						class="btn preset-tonal-surface p-2 rounded-lg text-gray-300 hover:text-white transition-colors shrink-0"
 						title="Reset cache and run full rescan from scratch"
@@ -357,6 +361,23 @@
 
 	<Collapsible.Content class="w-full p-6 pt-0 border-t border-[#3C3C3C]">
 		<div class="pt-6">
+			<div
+				class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-[#3C3C3C]/70 bg-[#252525]/70 px-3.5 py-2 text-xs text-gray-300"
+			>
+				<span class="font-semibold text-gray-400">Deep Scan Filters:</span>
+				<label class="inline-flex items-center gap-2 cursor-pointer select-none">
+					<input
+						type="checkbox"
+						bind:checked={rankedOnly}
+						disabled={isScanning}
+						class="checkbox h-3.5 w-3.5 rounded border-[#4A4A4A] bg-[#1E1E1E] text-pink-500 focus:ring-pink-500 disabled:opacity-50"
+					/>
+					<span>Ranked maps only</span>
+				</label>
+				<span class="text-[11px] text-gray-500 ml-auto hidden tablet-sm:inline">
+					Reduces #1 verification requests
+				</span>
+			</div>
 			{@render progressBar()}
 
 			{#if scanner.stats.playCount > 0}

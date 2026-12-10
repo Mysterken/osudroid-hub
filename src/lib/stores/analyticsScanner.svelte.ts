@@ -261,6 +261,9 @@ export class PlayerAnalyticsScanner {
 		this.status = 'idle';
 		this.rateLimitCountdown = 0;
 		this.saveState();
+		if (this.stats.playCount > 0) {
+			void this.saveSharedState();
+		}
 	}
 
 	private async enforceRateLimitDelay(bucket: RateLimitBucket, signal: AbortSignal): Promise<void> {
@@ -335,7 +338,7 @@ export class PlayerAnalyticsScanner {
 
 		await this.initialLoadPromise;
 
-		if (forceRestart) {
+		if (forceRestart || (mode === 'deep' && this.lastScoreId > 0 && this.bestScores.size === 0)) {
 			this.reset();
 		}
 
@@ -353,6 +356,7 @@ export class PlayerAnalyticsScanner {
 			this.buildPPTimeline(top50Plays);
 
 			if (this.mode === 'deep') {
+				void this.saveSharedState();
 				await this.verifyFirstPlaces(signal, options?.rankedOnly ?? false);
 			} else {
 				this.hashesTotal = this.bestScores.size;
@@ -448,30 +452,53 @@ export class PlayerAnalyticsScanner {
 		while (true) {
 			if (signal.aborted) return;
 
-			const res = await this.fetchWithRateLimit(
-				`${API_BASE_URL}/score-search?uid=${this.uid}&order=sid&page=${page}`,
-				'score-search',
-				signal
+			const limiter = this.rateLimiters['score-search'];
+			// Fetch page 0 alone first so small accounts (<100 plays) never over-fetch,
+			// then batch up to 3 concurrent pages when rate-limit headroom allows.
+			const batchSize =
+				page > 0 && Date.now() >= limiter.nextRequestTime && limiter.remaining > 4 ? 3 : 1;
+			const batchPages = Array.from({ length: batchSize }, (_, i) => page + i);
+
+			const results = await Promise.all(
+				batchPages.map(async (p) => {
+					const res = await this.fetchWithRateLimit(
+						`${API_BASE_URL}/score-search?uid=${this.uid}&order=sid&page=${p}`,
+						'score-search',
+						signal
+					);
+					const data: BeatmapScore[] = await res.json();
+					return { page: p, data: Array.isArray(data) ? data : [] };
+				})
 			);
-			const data: BeatmapScore[] = await res.json();
 
-			if (!Array.isArray(data) || !data.length) break;
+			let reachedEnd = false;
+			for (const { page: fetchedPage, data } of results) {
+				if (!data.length) {
+					reachedEnd = true;
+					break;
+				}
 
-			for (const play of data) {
-				if (play.id > this.lastScoreId) this.lastScoreId = play.id;
-				this.recordPlay(play);
+				for (const play of data) {
+					if (play.id > this.lastScoreId) this.lastScoreId = play.id;
+					this.recordPlay(play);
+				}
+
+				this.pagesFetched = fetchedPage + 1;
+				if (data.length < 100) {
+					reachedEnd = true;
+					break;
+				}
 			}
 
-			this.pagesFetched = page + 1;
-			if (this.pagesFetched % 5 === 0) {
+			if (this.pagesFetched > 0 && this.pagesFetched % 10 === 0) {
 				this.buildPPTimeline(this.lastTop50Plays);
 				this.saveState();
-				void this.saveSharedState();
 			} else {
 				this.saveState();
 			}
-			if (data.length < 100) break;
-			page++;
+
+			if (reachedEnd) break;
+			page += batchSize;
 		}
 	}
 
@@ -487,11 +514,19 @@ export class PlayerAnalyticsScanner {
 		}
 
 		if (!prevBest || play.score > prevBest.score) {
+			const parsedMods = Array.isArray(play.mods)
+				? playUtils.parseModsArray(play.mods).join('') || 'NM'
+				: prevBest?.mods;
 			this.bestScores.set(hash, {
 				score: play.score,
 				pp: play.pp ?? prevBest?.pp ?? 0,
 				mark: play.mark || prevBest?.mark || 'S',
-				id: play.id
+				id: play.id,
+				filename: play.filename || prevBest?.filename,
+				date: play.date ?? prevBest?.date,
+				accuracy: play.accuracy ?? prevBest?.accuracy,
+				combo: play.combo ?? prevBest?.combo,
+				mods: parsedMods
 			});
 			this.bestPlayByHash.set(hash, play);
 			// A new personal best score may have claimed #1 on this map
@@ -582,16 +617,44 @@ export class PlayerAnalyticsScanner {
 			candidates.push({ hash, bestScore: summary.score });
 		}
 
+		const existingFirstHashes = new SvelteSet(
+			this.stats.firstPlaces.map((fp) => fp.Hash?.toLowerCase()).filter((h): h is string => !!h)
+		);
+
+		// Re-check previously verified #1s via shared leader cache so sniped #1s are evicted
+		const existingFirstToRecheck: { hash: string; bestScore: number }[] = [];
+		for (const fp of this.stats.firstPlaces) {
+			const h = fp.Hash?.toLowerCase();
+			if (!h || !this.checkedHashes.has(h)) continue;
+			const bestScore = this.bestScores.get(h)?.score ?? fp.MapScore ?? 0;
+			existingFirstToRecheck.push({ hash: h, bestScore });
+		}
+
+		const staleFirstHashesToVerify: string[] = [];
+		if (existingFirstToRecheck.length > 0) {
+			const recheck = await this.pruneCandidates(existingFirstToRecheck, signal);
+			if (recheck.skipped.length > 0) {
+				const snipedSet = new SvelteSet(recheck.skipped);
+				this.stats.firstPlaces = this.stats.firstPlaces.filter(
+					(fp) => !snipedSet.has(fp.Hash?.toLowerCase() ?? '')
+				);
+				for (const sniped of recheck.skipped) {
+					existingFirstHashes.delete(sniped);
+				}
+			}
+			staleFirstHashesToVerify.push(...recheck.toVerify);
+		}
+
 		this.hashesTotal = this.checkedHashes.size + candidates.length;
 		this.hashesChecked = this.checkedHashes.size;
 		this.saveState();
 
-		if (candidates.length === 0) return;
+		if (candidates.length === 0 && staleFirstHashesToVerify.length === 0) return;
 
-		const pruned = await this.pruneCandidates(candidates, signal);
-		const existingFirstHashes = new SvelteSet(
-			this.stats.firstPlaces.map((fp) => fp.Hash?.toLowerCase()).filter((h): h is string => !!h)
-		);
+		const pruned =
+			candidates.length > 0
+				? await this.pruneCandidates(candidates, signal)
+				: { confirmed: [], skipped: [], toVerify: [] };
 
 		for (const skippedHash of pruned.skipped) {
 			this.checkedHashes.add(skippedHash);
@@ -600,13 +663,18 @@ export class PlayerAnalyticsScanner {
 		}
 
 		for (const confirmedHash of pruned.confirmed) {
+			if (signal.aborted) break;
 			this.checkedHashes.add(confirmedHash);
 			this.prunedCount++;
 			this.hashesChecked++;
 			if (!existingFirstHashes.has(confirmedHash)) {
 				const localBest = this.bestPlayByHash.get(confirmedHash);
-				if (localBest) {
-					this.stats.firstPlaces.push(this.mapBeatmapScoreToApiPlay(localBest));
+				const resolvedPlay = localBest
+					? this.mapBeatmapScoreToApiPlay(localBest)
+					: (this.buildApiPlayFromSummary(confirmedHash, this.bestScores.get(confirmedHash)) ??
+						(await this.fetchFirstPlayFallback(confirmedHash, signal)));
+				if (resolvedPlay) {
+					this.stats.firstPlaces.push(resolvedPlay);
 					existingFirstHashes.add(confirmedHash);
 				}
 			}
@@ -614,7 +682,7 @@ export class PlayerAnalyticsScanner {
 
 		this.saveState();
 
-		const toVerify = [...pruned.toVerify].sort((a, b) => {
+		const toVerify = [...staleFirstHashesToVerify, ...pruned.toVerify].sort((a, b) => {
 			const sa = this.bestScores.get(a);
 			const sb = this.bestScores.get(b);
 			const gradeDiff = gradePriority(sb?.mark ?? '') - gradePriority(sa?.mark ?? '');
@@ -661,6 +729,7 @@ export class PlayerAnalyticsScanner {
 		existingFirstHashes: SvelteSet<string>,
 		leaderBuffer: LeaderBufferEntry[]
 	): Promise<void> {
+		const wasAlreadyChecked = this.checkedHashes.has(hash);
 		try {
 			const res = await this.fetchWithRateLimit(
 				`${GAME_API_BASE_URL}/leaderboard/?hash=${encodeURIComponent(hash)}&type=score`,
@@ -687,11 +756,19 @@ export class PlayerAnalyticsScanner {
 				});
 
 				if (isFirst && !existingFirstHashes.has(hash)) {
-					const playData = localBest ?? (await this.fetchSingleBestScore(hash, signal));
-					if (playData) {
-						this.stats.firstPlaces.push(this.mapBeatmapScoreToApiPlay(playData));
+					const resolvedPlay = localBest
+						? this.mapBeatmapScoreToApiPlay(localBest)
+						: (this.buildApiPlayFromSummary(hash, bestSummary) ??
+							(await this.fetchFirstPlayFallback(hash, signal)));
+					if (resolvedPlay) {
+						this.stats.firstPlaces.push(resolvedPlay);
 						existingFirstHashes.add(hash);
 					}
+				} else if (!isFirst && existingFirstHashes.has(hash)) {
+					this.stats.firstPlaces = this.stats.firstPlaces.filter(
+						(fp) => fp.Hash?.toLowerCase() !== hash
+					);
+					existingFirstHashes.delete(hash);
 				}
 			}
 
@@ -699,7 +776,7 @@ export class PlayerAnalyticsScanner {
 		} catch (err) {
 			console.error(`Failed to check hash ${hash}`, err);
 		} finally {
-			this.hashesChecked++;
+			if (!wasAlreadyChecked) this.hashesChecked++;
 		}
 	}
 
@@ -720,24 +797,39 @@ export class PlayerAnalyticsScanner {
 		candidates: { hash: string; bestScore: number }[],
 		signal: AbortSignal
 	): Promise<PruneFirstsResponse> {
-		if (typeof fetch === 'undefined') {
+		if (typeof fetch === 'undefined' || candidates.length === 0) {
 			return { confirmed: [], skipped: [], toVerify: candidates.map((c) => c.hash) };
 		}
 
-		try {
-			const res = await fetch('/api/analytics/prune-firsts', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ uid: this.uid, candidates }),
-				signal
-			});
-			if (!res.ok) {
-				return { confirmed: [], skipped: [], toVerify: candidates.map((c) => c.hash) };
+		// Chunk below pruneFirstsBodySchema's 10,000 item limit
+		const CHUNK_SIZE = 5_000;
+		const confirmed: string[] = [];
+		const skipped: string[] = [];
+		const toVerify: string[] = [];
+
+		for (let i = 0; i < candidates.length; i += CHUNK_SIZE) {
+			const chunk = candidates.slice(i, i + CHUNK_SIZE);
+			try {
+				const res = await fetch('/api/analytics/prune-firsts', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ uid: this.uid, candidates: chunk }),
+					signal
+				});
+				if (!res.ok) {
+					toVerify.push(...chunk.map((c) => c.hash));
+					continue;
+				}
+				const data = (await res.json()) as PruneFirstsResponse;
+				confirmed.push(...data.confirmed);
+				skipped.push(...data.skipped);
+				toVerify.push(...data.toVerify);
+			} catch {
+				toVerify.push(...chunk.map((c) => c.hash));
 			}
-			return (await res.json()) as PruneFirstsResponse;
-		} catch {
-			return { confirmed: [], skipped: [], toVerify: candidates.map((c) => c.hash) };
 		}
+
+		return { confirmed, skipped, toVerify };
 	}
 
 	private async flushLeaders(leaders: LeaderBufferEntry[]): Promise<void> {
@@ -777,6 +869,38 @@ export class PlayerAnalyticsScanner {
 		} catch (err) {
 			console.warn('Failed to persist shared analytics snapshot', err);
 		}
+	}
+
+	private buildApiPlayFromSummary(hash: string, summary?: BestScoreSummary): ApiPlay | null {
+		if (!summary?.filename) return null;
+
+		return {
+			Hash: hash,
+			Filename: summary.filename,
+			MapAccuracy: summary.accuracy ?? 0,
+			MapBad: 0,
+			MapCombo: summary.combo ?? 0,
+			MapGeki: 0,
+			MapGood: 0,
+			MapKatu: 0,
+			MapMiss: 0,
+			MapPP: summary.pp,
+			MapPerfect: 0,
+			MapRank: summary.mark || 'S',
+			MapScore: summary.score,
+			Mods: [summary.mods || 'NM'],
+			PlayedDate: summary.date ? new SvelteDate(summary.date * 1000).toISOString() : '',
+			ScoreId: summary.id ?? 0,
+			SliderEndHit: 0,
+			SliderHeadHit: 0,
+			SliderRepeatHit: 0,
+			SliderTickHit: 0
+		};
+	}
+
+	private async fetchFirstPlayFallback(hash: string, signal: AbortSignal): Promise<ApiPlay | null> {
+		const score = await this.fetchSingleBestScore(hash, signal);
+		return score ? this.mapBeatmapScoreToApiPlay(score) : null;
 	}
 
 	private mapBeatmapScoreToApiPlay(top: BeatmapScore): ApiPlay {

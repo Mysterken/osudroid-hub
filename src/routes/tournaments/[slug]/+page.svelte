@@ -9,11 +9,11 @@
 	import MatchDetailModal from '#lib/components/tournaments/MatchDetailModal.svelte';
 	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { buildTournamentDetailSeo } from '#lib/utils/tournamentSeo.ts';
 	import { tick } from 'svelte';
-	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData } from './$types';
 	import type { Tournament, TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
 	import {
@@ -76,20 +76,16 @@
 
 	function syncMatchUrl(matchId?: string) {
 		if (typeof window === 'undefined' || !slug) return;
-		const nextParams = new SvelteURLSearchParams(page.url.search);
+		const nextUrl = new URL(page.url.href);
 		if (matchId) {
-			if (nextParams.get('match') === matchId) return;
-			nextParams.set('match', matchId);
+			if (nextUrl.searchParams.get('match') === matchId) return;
+			nextUrl.searchParams.set('match', matchId);
 		} else {
-			if (!nextParams.has('match')) return;
-			nextParams.delete('match');
+			if (!nextUrl.searchParams.has('match')) return;
+			nextUrl.searchParams.delete('match');
 		}
-		const qs = nextParams.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		goto(qs ? `${resolve(`tournaments/${slug}`)}?${qs}` : resolve(`tournaments/${slug}`), {
-			replaceState: !matchId,
-			reset: false
-		});
+		replaceState(nextUrl, page.state);
 	}
 
 	function openMatchModal(match: TournamentMatch, updateUrl = true) {

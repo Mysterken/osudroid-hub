@@ -113,7 +113,12 @@ const bestScoreSummarySchema = v.object({
 	score: v.pipe(v.number(), v.minValue(0)),
 	pp: v.pipe(v.number(), v.minValue(0)),
 	mark: v.pipe(v.string(), v.maxLength(8)),
-	id: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)))
+	id: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+	filename: v.optional(v.pipe(v.string(), v.maxLength(512))),
+	date: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+	accuracy: v.optional(v.pipe(v.number(), v.minValue(0))),
+	combo: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+	mods: v.optional(v.pipe(v.string(), v.maxLength(64)))
 });
 
 export const sharedAnalyticsSaveSchema = v.object({

@@ -132,4 +132,33 @@ describe('SQLite analyticsStore', () => {
 		expect(result.skipped).toEqual([skippedHash]);
 		expect(result.toVerify).toEqual([staleHash, unknownHash, tieVerifyHash]);
 	});
+
+	it('preserves deep mode during incremental quick sync and rejects stale overwrites', () => {
+		const deepRecord = makeSampleRecord(77);
+		saveSharedPlayerAnalytics(deepRecord);
+
+		// Quick incremental sync with equal/higher hashesChecked keeps mode = 'deep'
+		saveSharedPlayerAnalytics({
+			...deepRecord,
+			mode: 'quick',
+			lastScoreId: 9100,
+			hashesChecked: 10,
+			lastUpdated: 1767225900
+		});
+		const afterQuickSync = getSharedPlayerAnalytics(77);
+		expect(afterQuickSync?.mode).toBe('deep');
+		expect(afterQuickSync?.lastScoreId).toBe(9100);
+
+		// Completely stale write (both lastScoreId and hashesChecked lower) is ignored
+		saveSharedPlayerAnalytics({
+			...deepRecord,
+			mode: 'quick',
+			lastScoreId: 5000,
+			hashesChecked: 2,
+			lastUpdated: 1767226000
+		});
+		const afterStaleWrite = getSharedPlayerAnalytics(77);
+		expect(afterStaleWrite?.lastScoreId).toBe(9100);
+		expect(afterStaleWrite?.hashesChecked).toBe(10);
+	});
 });

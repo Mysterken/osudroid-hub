@@ -17,6 +17,11 @@ export type BestScoreSummary = {
 	pp: number;
 	mark: string;
 	id?: number;
+	filename?: string;
+	date?: number;
+	accuracy?: number;
+	combo?: number;
+	mods?: string;
 };
 
 export type AnalyticsStats = {
