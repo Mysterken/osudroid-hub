@@ -586,7 +586,7 @@
 										{#if code}
 											<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
 										{/if}
-										{#each entry.players as p (p.uid ?? p.username)}
+										{#each entry.players as p, idx (`${p.uid ?? 'nouid'}:${p.username}:${idx}`)}
 											{#if p.uid}
 												<a
 													href={resolve(`users/${p.uid}`)}
@@ -821,7 +821,7 @@
 															</p>
 														{/if}
 														<div class="flex flex-wrap items-center gap-3">
-															{#each entry.players as p (p.uid ?? p.username)}
+															{#each entry.players as p, idx (`${p.uid ?? 'nouid'}:${p.username}:${idx}`)}
 																{#if p.uid}
 																	<a
 																		href={resolve(`users/${p.uid}`)}
@@ -1076,7 +1076,7 @@
 								{group.role}
 							</h3>
 							<div class="flex flex-wrap gap-2">
-								{#each group.players as p (p.uid ?? p.username)}
+								{#each group.players as p, idx (`${p.uid ?? 'nouid'}:${p.username}:${idx}`)}
 									{@const staffHit = isStaffHighlighted(p.username)}
 									{#if p.uid}
 										<a

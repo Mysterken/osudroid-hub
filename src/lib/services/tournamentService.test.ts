@@ -332,4 +332,47 @@ describe('tournamentService', () => {
 		const fullCup = getTournamentBySlug('community-cup');
 		expect(fullCup?.category).toBe('unofficial');
 	});
+
+	it('indexes canonical usernames and aliases from entities.json for archive search', () => {
+		const overridesDir = path.join(tempDir, 'overrides');
+		fs.mkdirSync(overridesDir, { recursive: true });
+		fs.writeFileSync(
+			path.join(overridesDir, 'entities.json'),
+			JSON.stringify({
+				players: {
+					epreuwus: {
+						uid: 20346,
+						username: 'epreuwus',
+						aliases: ['apllous']
+					}
+				}
+			})
+		);
+		fs.writeFileSync(
+			path.join(tempDir, 'oddt-1.json'),
+			JSON.stringify({
+				slug: 'oddt-1',
+				name: 'osu!droid 1st Discord Tournament',
+				shortName: 'ODDT 1',
+				edition: 1,
+				year: 2017,
+				startDate: '2017-06-20',
+				format: '1v1',
+				status: 'completed',
+				standings: [
+					{
+						placement: '1st',
+						placementRank: 1,
+						players: [{ username: 'apllous' }]
+					}
+				]
+			})
+		);
+
+		const byCurrentName = listTournaments({ q: 'epreuwus' });
+		expect(byCurrentName.tournaments.map((t) => t.slug)).toEqual(['oddt-1']);
+
+		const byOldName = listTournaments({ q: 'apllous' });
+		expect(byOldName.tournaments.map((t) => t.slug)).toEqual(['oddt-1']);
+	});
 });

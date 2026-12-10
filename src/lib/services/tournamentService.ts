@@ -35,6 +35,7 @@ let tournamentsDir = process.env.TOURNAMENTS_DIR
 let cachedMtimeSignature = '';
 let cachedTournaments: Tournament[] = [];
 let cachedCatalog: CachedCatalog | null = null;
+let cachedUidToNames = new Map<number, string[]>();
 let lastScanAt = 0;
 
 /**
@@ -45,6 +46,7 @@ export function configureTournamentsDir(customDir: string): void {
 	cachedMtimeSignature = '';
 	cachedTournaments = [];
 	cachedCatalog = null;
+	cachedUidToNames.clear();
 	lastScanAt = 0;
 }
 
@@ -185,6 +187,18 @@ function loadAllTournaments(): Tournament[] {
 	cachedTournaments = parsed;
 	cachedMtimeSignature = signature;
 	cachedCatalog = null;
+	cachedUidToNames = new Map<number, string[]>();
+	if (entitiesOverride?.players) {
+		for (const entry of Object.values(entitiesOverride.players)) {
+			if (!entry.uid) continue;
+			const list = cachedUidToNames.get(entry.uid) ?? [];
+			if (entry.username) list.push(entry.username);
+			for (const alias of entry.aliases ?? []) {
+				list.push(alias);
+			}
+			cachedUidToNames.set(entry.uid, list);
+		}
+	}
 	lastScanAt = Date.now();
 	return cachedTournaments;
 }
@@ -218,9 +232,17 @@ function addTrimmed(target: Set<string>, value?: string): void {
 	if (trimmed) target.add(trimmed);
 }
 
-function addPlayerUsernames(target: Set<string>, players?: Array<{ username: string }>): void {
+function addPlayerUsernames(
+	target: Set<string>,
+	players?: Array<{ uid?: number; username: string }>
+): void {
 	for (const p of players ?? []) {
 		addTrimmed(target, p.username);
+		if (p.uid) {
+			for (const alias of cachedUidToNames.get(p.uid) ?? []) {
+				addTrimmed(target, alias);
+			}
+		}
 	}
 }
 

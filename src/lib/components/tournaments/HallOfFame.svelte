@@ -82,7 +82,7 @@
 
 		{#if isOpen}
 			<div class="grid grid-cols-1 tablet-sm:grid-cols-2 desktop-sm:grid-cols-4 gap-3">
-				{#each sortedEntries.slice(0, 8) as entry, idx (entry.uid ?? entry.username)}
+				{#each sortedEntries.slice(0, 8) as entry, idx (`${entry.uid ?? 'nouid'}:${entry.username}:${idx}`)}
 					<div
 						title="{entry.titles} titles · {entry.podiums} podiums · {entry.appearances} played · Best: {entry.bestPlacement}"
 						class="{idx >= 3 && !showAllMobile
