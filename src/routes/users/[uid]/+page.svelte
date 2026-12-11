@@ -201,8 +201,6 @@
 			user = loadedUser;
 
 			if (user?.Top50Plays) {
-				simulatedPP = playUtils.getSimulatedPerformancePoints(user.Top50Plays);
-
 				beatmaps.clear();
 				await fetchBeatmapsInRange(user.Top50Plays, 0, 5);
 				fetchBeatmapsInRange(user.Top50Plays, 5, 25).then((r) => void r);
@@ -218,6 +216,29 @@
 		if (topPlaysToShow === 25 && user?.Top50Plays) {
 			fetchBeatmapsInRange(user.Top50Plays, 25, 50);
 		}
+	});
+
+	$effect(() => {
+		const targetUid = user?.UserId;
+		const top50 = user?.Top50Plays;
+		const baseSimulated = top50 ? playUtils.getSimulatedPerformancePoints(top50) : 0;
+		simulatedPP = baseSimulated;
+
+		if (!targetUid || (user?.OverallPP ?? 0) > 0) return;
+
+		let cancelled = false;
+		fetch(`/api/users/${targetUid}/simulated-pp`)
+			.then((r) => (r.ok ? r.json() : null))
+			.then((res) => {
+				if (!cancelled && typeof res?.simulatedPP === 'number' && res.simulatedPP > baseSimulated) {
+					simulatedPP = res.simulatedPP;
+				}
+			})
+			.catch(() => {});
+
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	$effect(() => {

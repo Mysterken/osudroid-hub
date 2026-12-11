@@ -139,6 +139,49 @@ export async function fetchLeaderboardFromApi(
 	});
 }
 
+async function enrichScoreModsFromGameLeaderboard(
+	hash: string,
+	order: 'sid' | 'date' | 'score' | 'pp',
+	scores: BeatmapScore[]
+): Promise<BeatmapScore[]> {
+	try {
+		const type = order === 'pp' ? 'pp' : 'score';
+		const leaderboard = await fetchBeatmapLeaderboardFromGameApi(hash, type);
+		const modsByScoreId = new Map<number, BeatmapScore['mods']>();
+
+		for (const play of leaderboard.Top50Plays ?? []) {
+			if (Array.isArray(play.Mods)) {
+				modsByScoreId.set(play.ScoreId, play.Mods as BeatmapScore['mods']);
+			}
+		}
+
+		if (modsByScoreId.size === 0) return scores;
+
+		return scores.map((score) => {
+			if (score.mods != null) return score;
+			const mods = modsByScoreId.get(score.id);
+			return mods ? { ...score, mods } : score;
+		});
+	} catch (error) {
+		logger.warn({ error, hash }, '⚠️ Non-fatal error enriching beatmap score mods');
+		return scores;
+	}
+}
+
+function handleScoreSearchError(error: unknown, context: string): never {
+	if (isHttpError(error)) {
+		const status = error.status;
+		if (status === 404) {
+			logger.warn(`🔍 Scores not found for ${context}`);
+			throw new NotFoundError(`Scores not found for ${context}`);
+		}
+		logger.error({ error }, `❌ osu!droid API error`);
+		throw new ApiError(`osu!droid API request failed with status ${status}`);
+	}
+	logger.error({ error }, `❌ Unexpected error fetching scores for ${context}`);
+	throw new ApiError(`Unexpected error fetching scores for ${context}`);
+}
+
 export async function fetchBeatmapScoresFromApi(
 	hash: string,
 	order: 'sid' | 'date' | 'score' | 'pp' = 'score',
@@ -152,21 +195,36 @@ export async function fetchBeatmapScoresFromApi(
 			logger.debug(
 				`Fetching beatmap scores from osu!droid API: hash=${hash}, order=${order}, page=${page}`
 			);
-			return await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
+			const scores = await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
 				params: { hash, order, page }
 			});
-		} catch (error: unknown) {
-			if (isHttpError(error)) {
-				const status = error.status;
-				if (status === 404) {
-					logger.warn(`🔍 Beatmap scores not found for hash ${hash}`);
-					throw new NotFoundError(`Beatmap scores not found for hash ${hash}`);
-				}
-				logger.error({ error }, `❌ osu!droid API error`);
-				throw new ApiError(`osu!droid API request failed with status ${status}`);
+
+			if (page === 0 && scores.some((score) => score.mods == null)) {
+				return await enrichScoreModsFromGameLeaderboard(hash, order, scores);
 			}
-			logger.error({ error }, `❌ Unexpected error fetching beatmap scores for hash ${hash}`);
-			throw new ApiError(`Unexpected error fetching beatmap scores for hash ${hash}`);
+
+			return scores;
+		} catch (error: unknown) {
+			handleScoreSearchError(error, `hash ${hash}`);
+		}
+	});
+}
+
+export async function fetchUserTopScoresFromApi(
+	uid: string,
+	page: number = 0
+): Promise<BeatmapScore[]> {
+	const key = `osudroid:user:topscores:${uid}:page=${page}`;
+	const ttl = 15 * 60 * 1000; // 15 minutes
+
+	return wrapCache(key, ttl, async () => {
+		try {
+			logger.debug(`Fetching top scores from osu!droid API: uid=${uid}, page=${page}`);
+			return await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
+				params: { uid, order: 'pp', page }
+			});
+		} catch (error: unknown) {
+			handleScoreSearchError(error, `uid ${uid}`);
 		}
 	});
 }

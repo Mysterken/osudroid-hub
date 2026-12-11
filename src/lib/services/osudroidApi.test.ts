@@ -21,7 +21,8 @@ import {
 	fetchBeatmapScoresFromApi,
 	fetchLeaderboardFromApi,
 	fetchUserFromApi,
-	fetchUserFromApiByUsername
+	fetchUserFromApiByUsername,
+	fetchUserTopScoresFromApi
 } from './osudroidApi.ts';
 
 const sampleApiPlayer = {
@@ -116,6 +117,58 @@ describe('osudroidApi service', () => {
 		expect(httpMock.httpGetJson).toHaveBeenCalledWith(
 			'https://new.osudroid.moe/api2/game/leaderboard/',
 			{ params: { hash, type: 'score', uid: 42 } }
+		);
+	});
+
+	it('enriches null mods on page 0 from /api2/game/leaderboard/', async () => {
+		const hash = 'c'.repeat(32);
+		httpMock.httpGetJson
+			.mockResolvedValueOnce([
+				{ id: 101, score: 1000000, mods: null },
+				{ id: 102, score: 900000, mods: [{ acronym: 'EZ' }] }
+			])
+			.mockResolvedValueOnce({
+				MapHash: hash,
+				Type: 'score',
+				Top50Plays: [
+					{
+						Rank: 1,
+						ScoreId: 101,
+						Username: 'Player1',
+						Mods: [{ acronym: 'HD' }, { acronym: 'HR' }]
+					}
+				]
+			});
+
+		const scores = await fetchBeatmapScoresFromApi(hash, 'score', 0);
+		expect(scores).toEqual([
+			{ id: 101, score: 1000000, mods: [{ acronym: 'HD' }, { acronym: 'HR' }] },
+			{ id: 102, score: 900000, mods: [{ acronym: 'EZ' }] }
+		]);
+		expect(httpMock.httpGetJson).toHaveBeenCalledWith(
+			'https://new.osudroid.moe/api2/game/leaderboard/',
+			{ params: { hash, type: 'score', uid: undefined } }
+		);
+	});
+
+	it('falls back gracefully when game leaderboard mod enrichment fails', async () => {
+		const hash = 'd'.repeat(32);
+		httpMock.httpGetJson
+			.mockResolvedValueOnce([{ id: 201, score: 500000, mods: null }])
+			.mockRejectedValueOnce(new HttpError(503, 'Unavailable', 'https://api/503'));
+
+		const scores = await fetchBeatmapScoresFromApi(hash, 'pp', 0);
+		expect(scores).toEqual([{ id: 201, score: 500000, mods: null }]);
+	});
+
+	it('fetches user top scores sorted by pp from /score-search', async () => {
+		httpMock.httpGetJson.mockResolvedValueOnce([{ id: 301, hash: 'e'.repeat(32), pp: 450 }]);
+
+		const scores = await fetchUserTopScoresFromApi('33306', 0);
+		expect(scores).toEqual([{ id: 301, hash: 'e'.repeat(32), pp: 450 }]);
+		expect(httpMock.httpGetJson).toHaveBeenCalledWith(
+			'https://new.osudroid.moe/api2/frontend/score-search',
+			{ params: { uid: '33306', order: 'pp', page: 0 } }
 		);
 	});
 });

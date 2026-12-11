@@ -10,7 +10,8 @@ const leaderboardServiceMock = vi.hoisted(() => ({
 	getLeaderboard: vi.fn()
 }));
 const osudroidApiMock = vi.hoisted(() => ({
-	fetchBeatmapScoresFromApi: vi.fn()
+	fetchBeatmapScoresFromApi: vi.fn(),
+	fetchUserTopScoresFromApi: vi.fn()
 }));
 const fetchBeatmapsMock = vi.hoisted(() => ({
 	batchFetchBeatmaps: vi.fn()
@@ -51,6 +52,7 @@ import {
 	POST as postUserAnalytics
 } from './users/[id]/analytics/+server.ts';
 import { GET as getUserBadges } from './users/[id]/badges/+server.ts';
+import { GET as getUserSimulatedPp } from './users/[id]/simulated-pp/+server.ts';
 import { GET as getUserTournaments } from './users/[id]/tournaments/+server.ts';
 import { GET as getTournaments } from './tournaments/+server.ts';
 import { GET as getTournamentBySlug } from './tournaments/[slug]/+server.ts';
@@ -136,6 +138,26 @@ describe('API routes', () => {
 		expect(empty.status).toBe(200);
 		expect(await empty.json()).toEqual([]);
 		expect(osudroidApiMock.fetchBeatmapScoresFromApi).toHaveBeenCalledWith('a'.repeat(32), 'pp', 1);
+	});
+
+	it('GET /api/users/[id]/simulated-pp validates uid and deduplicates top 100 pp', async () => {
+		const bad = await getUserSimulatedPp({
+			params: { id: 'abc' }
+		} as Parameters<typeof getUserSimulatedPp>[0]);
+		expect(bad.status).toBe(400);
+
+		osudroidApiMock.fetchUserTopScoresFromApi.mockResolvedValueOnce([
+			{ hash: 'a'.repeat(32), pp: 400 },
+			{ hash: 'a'.repeat(32), pp: 350 },
+			{ hash: 'b'.repeat(32), pp: 300 }
+		]);
+		const ok = await getUserSimulatedPp({
+			params: { id: '33306' }
+		} as Parameters<typeof getUserSimulatedPp>[0]);
+		expect(ok.status).toBe(200);
+		const body = await ok.json();
+		expect(body.simulatedPP).toBeCloseTo(400 + 300 * 0.95, 4);
+		expect(osudroidApiMock.fetchUserTopScoresFromApi).toHaveBeenCalledWith('33306', 0);
 	});
 
 	it('POST /api/beatmaps validates JSON body and bounds lookups', async () => {
