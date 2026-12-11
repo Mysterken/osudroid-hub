@@ -63,6 +63,7 @@ export const TournamentEntitiesOverrideSchema = v.object({
 export const MatchPatchSchema = v.object({
 	scoreA: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
 	scoreB: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+	winner: v.optional(v.picklist(['A', 'B'])),
 	vodUrl: v.optional(v.string()),
 	mpLink: v.optional(v.string()),
 	referee: v.optional(v.string()),
@@ -300,6 +301,7 @@ function enrichPlayerScoresList(
 const MATCH_PATCH_FIELDS = [
 	'scoreA',
 	'scoreB',
+	'winner',
 	'vodUrl',
 	'mpLink',
 	'referee',

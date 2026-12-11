@@ -88,3 +88,18 @@ export function getStandingsEntityLabel(format?: TournamentFormat): string {
 	if (format === 'country') return 'Country';
 	return 'Team';
 }
+
+/**
+ * Resolves the match winner ('A' | 'B'), preferring an explicit `winner` field
+ * (for cumulative-score ties/upsets) and falling back to `scoreA` vs `scoreB`.
+ */
+export function getMatchWinner(match: {
+	scoreA: number;
+	scoreB: number;
+	winner?: 'A' | 'B';
+}): 'A' | 'B' | undefined {
+	if (match.winner) return match.winner;
+	if (match.scoreA > match.scoreB) return 'A';
+	if (match.scoreB > match.scoreA) return 'B';
+	return undefined;
+}

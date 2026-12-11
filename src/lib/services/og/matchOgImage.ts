@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import sharp from 'sharp';
+import { getMatchWinner } from '#lib/utils/tournamentFlags.ts';
 import type { Tournament, TournamentMatch, TournamentPlayer } from '#lib/models/tournament.ts';
 import { httpGetBuffer } from '#lib/utils/httpClient.ts';
 import logger from '#lib/utils/logger.ts';
@@ -191,9 +192,7 @@ function detectMatchOutcome(match: TournamentMatch): {
 		note.includes('default');
 
 	const hasPlayed = match.scoreA > 0 || match.scoreB > 0 || (match.maps?.length ?? 0) > 0;
-	let winnerSide: 'A' | 'B' | null = null;
-	if (match.scoreA > match.scoreB) winnerSide = 'A';
-	else if (match.scoreB > match.scoreA) winnerSide = 'B';
+	const winnerSide: 'A' | 'B' | null = getMatchWinner(match) ?? null;
 
 	let badgeLabel: 'WBD' | 'FF' | null = null;
 	if (isForfeit && (match.scoreA === 0 || match.scoreB === 0)) badgeLabel = 'FF';

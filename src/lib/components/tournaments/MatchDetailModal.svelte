@@ -6,7 +6,7 @@
 	} from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import TeamAvatar from './TeamAvatar.svelte';
-	import { resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
+	import { getMatchWinner, resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
 	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -40,8 +40,19 @@
 		expandedMapIndices.clear();
 	});
 
-	let aWon = $derived(match ? match.scoreA > match.scoreB : false);
-	let bWon = $derived(match ? match.scoreB > match.scoreA : false);
+	let matchWinner = $derived(match ? getMatchWinner(match) : undefined);
+	let aWon = $derived(matchWinner === 'A');
+	let bWon = $derived(matchWinner === 'B');
+	let cumulativeTotals = $derived.by(() => {
+		if (!match?.winner || !match.maps?.length) return null;
+		const pointsWinner =
+			match.scoreA > match.scoreB ? 'A' : match.scoreB > match.scoreA ? 'B' : null;
+		if (pointsWinner === match.winner) return null;
+		const totalA = match.maps.reduce((sum, m) => sum + (m.scoreA ?? 0), 0);
+		const totalB = match.maps.reduce((sum, m) => sum + (m.scoreB ?? 0), 0);
+		if (totalA === 0 && totalB === 0) return null;
+		return { totalA, totalB };
+	});
 
 	const sideAPlayers = $derived(
 		match?.playersA?.length
@@ -209,12 +220,19 @@
 						{/if}
 					</div>
 
-					<div
-						class="flex items-center justify-center gap-3 text-2xl phone-lg:text-3xl font-black px-2"
-					>
-						<span class={aWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreA}</span>
-						<span class="text-gray-600 text-xl">-</span>
-						<span class={bWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreB}</span>
+					<div class="flex flex-col items-center justify-center gap-1 px-2">
+						<div
+							class="flex items-center justify-center gap-3 text-2xl phone-lg:text-3xl font-black"
+						>
+							<span class={aWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreA}</span>
+							<span class="text-gray-600 text-xl">-</span>
+							<span class={bWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreB}</span>
+						</div>
+						{#if cumulativeTotals}
+							<span class="text-[11px] text-gray-400 font-medium whitespace-nowrap">
+								Total: {cumulativeTotals.totalA.toLocaleString()} – {cumulativeTotals.totalB.toLocaleString()}
+							</span>
+						{/if}
 					</div>
 
 					<div class="flex flex-col items-center text-center gap-2 min-w-0">

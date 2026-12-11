@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getStandingsEntityLabel, resolveTeamCountryDisplay } from './tournamentFlags.ts';
+import {
+	getMatchWinner,
+	getStandingsEntityLabel,
+	resolveTeamCountryDisplay
+} from './tournamentFlags.ts';
 
 describe('tournamentFlags', () => {
 	it('returns single flag and country name when all players share a country', () => {
@@ -55,5 +59,12 @@ describe('tournamentFlags', () => {
 		expect(getStandingsEntityLabel('2v2')).toBe('Team');
 		expect(getStandingsEntityLabel('team')).toBe('Team');
 		expect(getStandingsEntityLabel('country')).toBe('Country');
+	});
+
+	it('prefers explicit match winner over map-point counts for cumulative-score matches', () => {
+		expect(getMatchWinner({ scoreA: 3, scoreB: 4, winner: 'A' })).toBe('A');
+		expect(getMatchWinner({ scoreA: 5, scoreB: 5, winner: 'B' })).toBe('B');
+		expect(getMatchWinner({ scoreA: 4, scoreB: 1 })).toBe('A');
+		expect(getMatchWinner({ scoreA: 0, scoreB: 0 })).toBeUndefined();
 	});
 });

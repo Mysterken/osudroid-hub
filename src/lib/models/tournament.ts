@@ -115,6 +115,7 @@ export const TournamentMatchSchema = v.object({
 	countryB: v.optional(v.string()),
 	scoreA: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	scoreB: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	winner: v.optional(v.picklist(['A', 'B'])),
 	referee: v.optional(v.string()),
 	streamer: v.optional(v.string()),
 	commentator: v.optional(v.string()),

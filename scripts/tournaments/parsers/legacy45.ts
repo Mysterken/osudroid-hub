@@ -229,7 +229,7 @@ function compute4RowFinalScore(
 	maps: NonNullable<TournamentMatch['maps']>,
 	totalA: number,
 	totalB: number
-): { finalA: number; finalB: number } {
+): { finalA: number; finalB: number; winner?: 'A' | 'B' } {
 	if (maps.some((m) => (m.scoreA ?? 0) > 0 || (m.scoreB ?? 0) > 0)) {
 		const winsA = maps.filter((m) => m.winner === 'A').length;
 		const winsB = maps.filter((m) => m.winner === 'B').length;
@@ -237,9 +237,11 @@ function compute4RowFinalScore(
 			(totalA > 0 || totalB > 0) &&
 			totalA !== totalB &&
 			(winsA === winsB || totalA > totalB !== winsA > winsB);
-		return hasCumulativeTieOrUpset
-			? { finalA: totalA, finalB: totalB }
-			: { finalA: winsA, finalB: winsB };
+		return {
+			finalA: winsA,
+			finalB: winsB,
+			...(hasCumulativeTieOrUpset ? { winner: totalA > totalB ? 'A' : 'B' } : {})
+		};
 	}
 	if (totalA > 0 || totalB > 0) {
 		return { finalA: totalA > totalB ? 1 : 0, finalB: totalB > totalA ? 1 : 0 };
@@ -284,7 +286,7 @@ function parse4RowMatchBlock(
 	const info = isThird
 		? { round: '3rd Place Match', bracket: 'lower' as const }
 		: inferBracketAndRound(undefined, currentSection, matchId);
-	const { finalA, finalB } = compute4RowFinalScore(maps, totalA, totalB);
+	const { finalA, finalB, winner } = compute4RowFinalScore(maps, totalA, totalB);
 
 	return compact({
 		id: matchId,
@@ -295,6 +297,7 @@ function parse4RowMatchBlock(
 		teamB: `${players[2]} & ${players[3]}`,
 		scoreA: finalA,
 		scoreB: finalB,
+		...(winner ? { winner } : {}),
 		bansA: nonEmptyArr(parseBanSlot(sideRows[0][pickedCol - 1]?.text)),
 		bansB: nonEmptyArr(parseBanSlot(sideRows[2][pickedCol - 1]?.text)),
 		maps: nonEmptyArr(maps),

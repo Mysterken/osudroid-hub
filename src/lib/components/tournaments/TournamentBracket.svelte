@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
 	import TeamAvatar from './TeamAvatar.svelte';
-	import { resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
+	import { getMatchWinner, resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
 		ChevronLeftIcon,
@@ -106,8 +106,9 @@
 	function alignBracketColumns(cols: RoundColumn[]): RoundColumn[] {
 		const result = cols.map((c) => ({ round: c.round, matches: [...c.matches] }));
 		const getWinner = (m: TournamentMatch): string | null => {
-			if (m.scoreA > m.scoreB) return m.teamA.trim().toLowerCase();
-			if (m.scoreB > m.scoreA) return m.teamB.trim().toLowerCase();
+			const w = getMatchWinner(m);
+			if (w === 'A') return m.teamA.trim().toLowerCase();
+			if (w === 'B') return m.teamB.trim().toLowerCase();
 			return null;
 		};
 
@@ -271,8 +272,9 @@
 </script>
 
 {#snippet matchCard(m: TournamentMatch)}
-	{@const aWon = m.scoreA > m.scoreB}
-	{@const bWon = m.scoreB > m.scoreA}
+	{@const matchWinner = getMatchWinner(m)}
+	{@const aWon = matchWinner === 'A'}
+	{@const bWon = matchWinner === 'B'}
 	{@const playersA = m.playersA?.length
 		? m.playersA
 		: m.uidA
@@ -688,7 +690,7 @@
 								</td>
 								<td class="px-4 py-3 text-gray-300 whitespace-nowrap">{m.round}</td>
 								<td
-									class="px-4 py-3 text-right font-semibold {m.scoreA > m.scoreB
+									class="px-4 py-3 text-right font-semibold {getMatchWinner(m) === 'A'
 										? 'text-amber-300'
 										: 'text-white'}"
 								>
@@ -698,7 +700,7 @@
 									{m.scoreA} - {m.scoreB}
 								</td>
 								<td
-									class="px-4 py-3 text-left font-semibold {m.scoreB > m.scoreA
+									class="px-4 py-3 text-left font-semibold {getMatchWinner(m) === 'B'
 										? 'text-amber-300'
 										: 'text-white'}"
 								>
