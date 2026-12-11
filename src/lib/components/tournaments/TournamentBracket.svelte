@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
 	import TeamAvatar from './TeamAvatar.svelte';
+	import { resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
 		ChevronLeftIcon,
@@ -338,9 +339,9 @@
 					{#if playersA.length > 0}
 						<TeamAvatar players={playersA} teamName={m.teamA} size="xs" highlight={aWon} />
 					{/if}
-					{#if m.countryA}
-						<span class="fi fi-{m.countryA.toLowerCase()} rounded-xs shrink-0"></span>
-					{/if}
+					{#each resolveTeamCountryDisplay(playersA, m.countryA).codes as code (code)}
+						<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
+					{/each}
 					<span class="truncate {aWon ? 'font-bold text-white' : 'text-gray-300'}">{m.teamA}</span>
 				</span>
 				<span class="flex items-center gap-1 shrink-0">
@@ -364,9 +365,9 @@
 					{#if playersB.length > 0}
 						<TeamAvatar players={playersB} teamName={m.teamB} size="xs" highlight={bWon} />
 					{/if}
-					{#if m.countryB}
-						<span class="fi fi-{m.countryB.toLowerCase()} rounded-xs shrink-0"></span>
-					{/if}
+					{#each resolveTeamCountryDisplay(playersB, m.countryB).codes as code (code)}
+						<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
+					{/each}
 					<span class="truncate {bWon ? 'font-bold text-white' : 'text-gray-300'}">{m.teamB}</span>
 				</span>
 				<span class="flex items-center gap-1 shrink-0">

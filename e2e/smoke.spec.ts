@@ -597,7 +597,7 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await expect(page.locator('table tbody')).toContainText('Asore');
-		await page.getByRole('button', { name: 'Player / Team' }).click();
+		await page.getByRole('button', { name: 'Player', exact: true }).click();
 
 		await page.getByRole('button', { name: /Format, Scoring & Rules/ }).click();
 		await expect(page.getByText('Modified ScoreV2')).toBeVisible();

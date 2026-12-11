@@ -12,6 +12,10 @@
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { buildTournamentDetailSeo } from '#lib/utils/tournamentSeo.ts';
+	import {
+		getStandingsEntityLabel,
+		resolveTeamCountryDisplay
+	} from '#lib/utils/tournamentFlags.ts';
 	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData } from './$types';
@@ -171,8 +175,18 @@
 				const nameB = (b.teamName || b.players[0]?.username || '').toLowerCase();
 				cmp = nameA.localeCompare(nameB);
 			} else if (standingsSortCol === 'country') {
-				const cA = (a.country ?? a.countryCode ?? a.players[0]?.countryCode ?? 'zzz').toLowerCase();
-				const cB = (b.country ?? b.countryCode ?? b.players[0]?.countryCode ?? 'zzz').toLowerCase();
+				const cA = resolveTeamCountryDisplay(
+					a.players,
+					a.countryCode,
+					a.country,
+					tournament?.format
+				).label.toLowerCase();
+				const cB = resolveTeamCountryDisplay(
+					b.players,
+					b.countryCode,
+					b.country,
+					tournament?.format
+				).label.toLowerCase();
 				cmp = cA.localeCompare(cB);
 			} else if (standingsSortCol === 'seed') {
 				const sA = parseSeedNumber(a.seed);
@@ -559,8 +573,12 @@
 				<section class="grid grid-cols-1 tablet-sm:grid-cols-3 gap-4">
 					{#each podium as entry, idx (`podium-${idx}-${entry.placement}`)}
 						{@const style = podiumStyle(entry.placementRank ?? idx + 1)}
-						{@const primaryPlayer = entry.players[0]}
-						{@const code = entry.countryCode ?? primaryPlayer?.countryCode}
+						{@const countryInfo = resolveTeamCountryDisplay(
+							entry.players,
+							entry.countryCode,
+							entry.country,
+							tournament.format
+						)}
 						<div class="rounded-2xl border p-5 flex flex-col gap-3 {style.border}">
 							<div class="flex items-center justify-between">
 								<span class="px-2.5 py-1 rounded-lg text-xs font-bold {style.badge}">
@@ -583,9 +601,12 @@
 										</p>
 									{/if}
 									<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-										{#if code}
-											<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
-										{/if}
+										{#each countryInfo.codes as code (code)}
+											<span
+												class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"
+												title={countryInfo.tooltip}
+											></span>
+										{/each}
 										{#each entry.players as p, idx (`${p.uid ?? 'nouid'}:${p.username}:${idx}`)}
 											{#if p.uid}
 												<a
@@ -599,8 +620,10 @@
 											{/if}
 										{/each}
 									</div>
-									{#if entry.country || primaryPlayer?.country}
-										<p class="text-xs text-gray-400">{entry.country ?? primaryPlayer?.country}</p>
+									{#if countryInfo.label !== '—'}
+										<p class="text-xs text-gray-400" title={countryInfo.tooltip}>
+											{countryInfo.isMixed ? countryInfo.tooltip : countryInfo.label}
+										</p>
 									{/if}
 								</div>
 							</div>
@@ -732,7 +755,7 @@
 												onclick={() => toggleStandingsSort('name')}
 												class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
 											>
-												<span>Player / Team</span>
+												<span>{getStandingsEntityLabel(tournament.format)}</span>
 												{#if standingsSortCol === 'name'}
 													{#if standingsSortDir === 'asc'}
 														<ArrowUpIcon size={13} class="text-pink-400" />
@@ -788,7 +811,12 @@
 								</thead>
 								<tbody>
 									{#each filteredStandings as entry, i (`standing-${i}-${entry.placement}`)}
-										{@const code = entry.countryCode ?? entry.players[0]?.countryCode}
+										{@const countryInfo = resolveTeamCountryDisplay(
+											entry.players,
+											entry.countryCode,
+											entry.country,
+											tournament.format
+										)}
 										{@const highlighted = isStandingHighlighted(entry)}
 										<tr
 											data-highlight={highlighted ? 'true' : undefined}
@@ -842,14 +870,19 @@
 											</td>
 											<td
 												class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 text-gray-300 w-px whitespace-nowrap"
+												title={countryInfo.tooltip}
 											>
-												{#if code}
-													<span class="inline-flex items-center gap-2">
-														<span class="fi fi-{code.toLowerCase()} rounded-xs"></span>
-														<span>{entry.country ?? entry.players[0]?.country ?? code}</span>
+												{#if countryInfo.codes.length > 0}
+													<span class="inline-flex items-center gap-1.5">
+														<span class="inline-flex items-center gap-1 shrink-0">
+															{#each countryInfo.codes as code (code)}
+																<span class="fi fi-{code.toLowerCase()} rounded-xs"></span>
+															{/each}
+														</span>
+														<span>{countryInfo.label}</span>
 													</span>
 												{:else}
-													<span>{entry.country ?? entry.players[0]?.country ?? '—'}</span>
+													<span>{countryInfo.label}</span>
 												{/if}
 											</td>
 											<td

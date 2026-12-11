@@ -6,6 +6,7 @@
 	} from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import TeamAvatar from './TeamAvatar.svelte';
+	import { resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
 	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -168,9 +169,9 @@
 					<div class="flex flex-col items-center text-center gap-2 min-w-0">
 						<TeamAvatar players={sideAPlayers} teamName={match.teamA} size="lg" highlight={aWon} />
 						<div class="flex items-center gap-1.5 max-w-full">
-							{#if match.countryA}
-								<span class="fi fi-{match.countryA.toLowerCase()} rounded-xs shrink-0"></span>
-							{/if}
+							{#each resolveTeamCountryDisplay(sideAPlayers, match.countryA).codes as code (code)}
+								<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
+							{/each}
 							{#if match.uidA}
 								<a
 									href={resolve(`users/${match.uidA}`)}
@@ -219,9 +220,9 @@
 					<div class="flex flex-col items-center text-center gap-2 min-w-0">
 						<TeamAvatar players={sideBPlayers} teamName={match.teamB} size="lg" highlight={bWon} />
 						<div class="flex items-center gap-1.5 max-w-full">
-							{#if match.countryB}
-								<span class="fi fi-{match.countryB.toLowerCase()} rounded-xs shrink-0"></span>
-							{/if}
+							{#each resolveTeamCountryDisplay(sideBPlayers, match.countryB).codes as code (code)}
+								<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
+							{/each}
 							{#if match.uidB}
 								<a
 									href={resolve(`users/${match.uidB}`)}

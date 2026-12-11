@@ -10,6 +10,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { buildTournamentArchiveSeo } from '#lib/utils/tournamentSeo.ts';
+	import { resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		ExternalLinkIcon,
@@ -407,16 +408,21 @@
 							{#if tournament.podium.length > 0}
 								<div class="flex flex-col gap-1.5">
 									{#each tournament.podium as entry, idx (`${tournament.slug}-podium-${idx}`)}
-										{@const code = entry.countryCode ?? entry.players[0]?.countryCode}
+										{@const countryInfo = resolveTeamCountryDisplay(
+											entry.players,
+											entry.countryCode,
+											entry.country,
+											tournament.format
+										)}
 										<div class="flex items-center justify-between text-sm">
 											<span class="flex items-center gap-2 min-w-0">
 												<MedalIcon size={14} class="{podiumColor(idx)} shrink-0" />
 												<span class="font-bold {podiumColor(idx)} w-8 shrink-0">
 													{entry.placement}
 												</span>
-												{#if code}
+												{#each countryInfo.codes as code (code)}
 													<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
-												{/if}
+												{/each}
 												<span class="text-white font-medium truncate">
 													{entry.teamName
 														? `${entry.teamName} (${entry.players.map((p) => p.username).join(', ')})`
