@@ -1000,7 +1000,12 @@ function parseQualifierMapScores(
 		const slotRank = cellA.startsWith('#')
 			? Number(cellA.replace(/[^\d]/g, '')) || undefined
 			: undefined;
-		const scoreRaw = cellA.startsWith('#') ? cellB : cellA;
+		let scoreRaw = cellA;
+		if (cellA.startsWith('#')) {
+			scoreRaw = cellB;
+		} else if (/^-?\d+\.\d+$/.test(cellA) && /^\d[\d,]*$/.test(cellB)) {
+			scoreRaw = cellB;
+		}
 		const slotScore = Number(scoreRaw.replace(/[^\d]/g, '')) || undefined;
 		if (slotRank !== undefined || slotScore !== undefined) {
 			mapScores[slot] = {
@@ -1029,10 +1034,15 @@ function buildQualifierEntry(
 
 	const rawRank =
 		layout.rankCol >= 0 ? (row[layout.rankCol]?.text ?? '').replace(/[^\d]/g, '') : '';
-	const totalScore =
-		layout.totalCol >= 0 ? parseOptionalNumber(row[layout.totalCol]?.text, /[^\d.]/g) : undefined;
+	const rawTotal = layout.totalCol >= 0 ? (row[layout.totalCol]?.text ?? '').trim() : '';
+	const isDecimalTotalAsZSum = layout.zSumCol === -1 && /^-?\d+\.\d+$/.test(rawTotal);
+	const totalScore = isDecimalTotalAsZSum ? undefined : parseOptionalNumber(rawTotal, /[^\d.]/g);
 	const zSum =
-		layout.zSumCol >= 0 ? parseOptionalNumber(row[layout.zSumCol]?.text, /[^\d.-]/g) : undefined;
+		layout.zSumCol >= 0
+			? parseOptionalNumber(row[layout.zSumCol]?.text, /[^\d.-]/g)
+			: isDecimalTotalAsZSum
+				? parseOptionalNumber(rawTotal, /[^\d.-]/g)
+				: undefined;
 	const mapScores = parseQualifierMapScores(row, layout.slotCols);
 
 	return compact({
@@ -1846,6 +1856,64 @@ export function derivePlacementsFromMatches(
 		.sort((a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999));
 }
 
+function qualifierScoreFingerprint(entry: TournamentQualifierEntry): string | null {
+	if (!entry.mapScores) return null;
+	const pairs = Object.entries(entry.mapScores)
+		.filter(([, v]) => v.score !== undefined && v.score > 0)
+		.sort(([a], [b]) => a.localeCompare(b))
+		.slice(0, 3)
+		.map(([slot, v]) => `${slot}:${v.score}`);
+	return pairs.length > 0 ? pairs.join('|') : null;
+}
+
+function mergeTotalScoreQualifiers(
+	qualifiers: TournamentQualifierEntry[],
+	totalEntries: TournamentQualifierEntry[]
+): TournamentQualifierEntry[] {
+	const byUsername = new Map<string, TournamentQualifierEntry>();
+	const byFingerprint = new Map<string, TournamentQualifierEntry | null>();
+
+	for (const entry of totalEntries) {
+		byUsername.set(entry.username.trim().toLowerCase(), entry);
+		const fp = qualifierScoreFingerprint(entry);
+		if (fp) {
+			byFingerprint.set(fp, byFingerprint.has(fp) ? null : entry);
+		}
+	}
+
+	return qualifiers.map((entry) => {
+		const matched =
+			byUsername.get(entry.username.trim().toLowerCase()) ??
+			(() => {
+				const fp = qualifierScoreFingerprint(entry);
+				return fp ? (byFingerprint.get(fp) ?? undefined) : undefined;
+			})();
+
+		let mergedMapScores = entry.mapScores;
+		if (matched?.mapScores && entry.mapScores) {
+			mergedMapScores = { ...entry.mapScores };
+			for (const [slot, val] of Object.entries(mergedMapScores)) {
+				const totalMap = matched.mapScores[slot];
+				if (totalMap?.rank !== undefined && val.rank === undefined) {
+					mergedMapScores[slot] = { ...val, rank: totalMap.rank };
+				}
+			}
+		}
+
+		const computedSum = mergedMapScores
+			? Object.values(mergedMapScores).reduce((sum, v) => sum + (v.score ?? 0), 0)
+			: 0;
+		const resolvedTotal =
+			entry.totalScore ?? matched?.totalScore ?? (computedSum > 0 ? computedSum : undefined);
+
+		return compact({
+			...entry,
+			...(resolvedTotal !== undefined ? { totalScore: resolvedTotal } : {}),
+			...(mergedMapScores ? { mapScores: mergedMapScores } : {})
+		});
+	});
+}
+
 export async function parseStandardTabsEdition(
 	meta: ArchiveManifestEntry,
 	opts: { isTeam: boolean; derivePlacements?: boolean }
@@ -1864,6 +1932,7 @@ export async function parseStandardTabsEdition(
 		(t) => /qualifiers? results? \(indv/i.test(t.name) || /individual/i.test(t.name)
 	);
 	const teamQualsTab = tabs.find((t) => /^qualifiers? results?$/i.test(t.name));
+	const totalScoreQualsTab = tabs.find((t) => /qualifiers? results? \(total score\)/i.test(t.name));
 	const primaryQualsTab = indvQualsTab ?? teamQualsTab;
 
 	const info = infoTab
@@ -1895,9 +1964,15 @@ export async function parseStandardTabsEdition(
 		standings = derivePlacementsFromMatches(standings, matches);
 	}
 
-	const qualifiers = primaryQualsTab
+	let qualifiers = primaryQualsTab
 		? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, primaryQualsTab.gid))
 		: [];
+	if (totalScoreQualsTab && qualifiers.length > 0) {
+		const totalEntries = parseQualifiersGrid(
+			await fetchSheetGrid(meta.sheetId, totalScoreQualsTab.gid)
+		);
+		qualifiers = mergeTotalScoreQualifiers(qualifiers, totalEntries);
+	}
 	const teamQualifiers =
 		indvQualsTab && teamQualsTab && teamQualsTab.gid !== indvQualsTab.gid
 			? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, teamQualsTab.gid))

@@ -1,6 +1,7 @@
 import type { TournamentMatch } from '../../../src/lib/models/tournament.ts';
 import { parseStandardTabsEdition } from '../parsers/shared.ts';
-import type { ArchiveManifestEntry, EditionImporter } from '../types.ts';
+import { fetchSheetGrid, fetchSpreadsheetTabs } from '../sheetClient.ts';
+import type { ArchiveManifestEntry, EditionImporter, Grid } from '../types.ts';
 
 const meta: ArchiveManifestEntry = {
 	edition: 19,
@@ -11,7 +12,7 @@ const meta: ArchiveManifestEntry = {
 	startDate: '2026-12-01',
 	sheetId: '12WGhcifAkiZa5lUZd0vw9c76iYvWj-QMS81gk1NYVGs',
 	format: '1v1',
-	statusOverride: 'upcoming'
+	statusOverride: 'ongoing'
 };
 
 function makeEmptySlot(
@@ -67,14 +68,69 @@ function buildEmptyOddt19Bracket(): TournamentMatch[] {
 	return matches;
 }
 
+function parseScheduledPlayoffMatches(grid: Grid): TournamentMatch[] {
+	const matches: TournamentMatch[] = [];
+	let inPlayoffSection = false;
+	let player1Col = -1;
+	let player2Col = -1;
+
+	for (const row of grid) {
+		const texts = row.map((c) => c.text.trim());
+		const lower = texts.map((t) => t.toLowerCase());
+
+		if (texts.some((t) => /^play-?off$/i.test(t))) {
+			inPlayoffSection = true;
+			player1Col = -1;
+			player2Col = -1;
+			continue;
+		}
+		if (!inPlayoffSection) continue;
+
+		const p1Idx = lower.indexOf('player 1');
+		const p2Idx = lower.indexOf('player 2');
+		if (p1Idx !== -1 && p2Idx !== -1) {
+			player1Col = p1Idx;
+			player2Col = p2Idx;
+			continue;
+		}
+		if (player1Col === -1 || player2Col === -1) continue;
+
+		const teamA = texts[player1Col] ?? '';
+		const teamB = texts[player2Col] ?? '';
+		if (!teamA || !teamB || /^tbd$/i.test(teamA) || /^tbd$/i.test(teamB)) continue;
+
+		const id = `PO-${String(matches.length + 1).padStart(2, '0')}`;
+		matches.push({
+			id,
+			round: 'Play-Off',
+			bracket: 'upper',
+			teamA,
+			teamB,
+			scoreA: 0,
+			scoreB: 0
+		});
+	}
+
+	return matches;
+}
+
 export const oddt19: EditionImporter = {
 	meta,
 	async parse() {
 		const parsed = await parseStandardTabsEdition(meta, { isTeam: false });
+		if (parsed.matches && parsed.matches.length > 0) {
+			return parsed;
+		}
+
+		const tabs = await fetchSpreadsheetTabs(meta.sheetId);
+		const scheduleTab = tabs.find((t) => /^match schedule$/i.test(t.name));
+		const playoffMatches = scheduleTab
+			? parseScheduledPlayoffMatches(await fetchSheetGrid(meta.sheetId, scheduleTab.gid))
+			: [];
+
 		return {
 			...parsed,
-			matches:
-				parsed.matches && parsed.matches.length > 0 ? parsed.matches : buildEmptyOddt19Bracket()
+			matches: [...playoffMatches, ...buildEmptyOddt19Bracket()]
 		};
 	}
 };
