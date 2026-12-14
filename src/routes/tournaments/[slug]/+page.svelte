@@ -338,7 +338,11 @@
 	function isStandingHighlighted(entry: TournamentStanding): boolean {
 		if (!highlightedTarget) return false;
 		if (entry.teamName?.toLowerCase() === highlightedTarget) return true;
-		return entry.players.some((p) => p.username.toLowerCase() === highlightedTarget);
+		return entry.players.some(
+			(p) =>
+				p.username.toLowerCase() === highlightedTarget ||
+				findMatchedAlias(p.uid, p.username, highlightedTarget!) !== null
+		);
 	}
 
 	function isStaffHighlighted(username: string): boolean {
@@ -868,7 +872,7 @@
 																{@const matchedAlias = findMatchedAlias(
 																	p.uid,
 																	p.username,
-																	standingsSearch.trim().toLowerCase()
+																	standingsSearch.trim().toLowerCase() || highlightedTarget || ''
 																)}
 																<span class="inline-flex items-center gap-1.5">
 																	{#if p.uid}
