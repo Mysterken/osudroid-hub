@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { getMatchOgFingerprint } from './matchOgFingerprint.ts';
 import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
@@ -760,6 +760,7 @@ function buildMatchCacheKey(
 	match: TournamentMatch
 ): {
 	dir: string;
+	safeMatchId: string;
 	filePath: string;
 } {
 	const safeSlug = tournament.slug.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -767,34 +768,33 @@ function buildMatchCacheKey(
 		/[^a-zA-Z0-9_-]/g,
 		'_'
 	);
-	const fingerprint = createHash('sha1')
-		.update(
-			JSON.stringify({
-				v: 1,
-				t: tournament.shortName,
-				b: tournament.bannerUrl,
-				a: tournament.accentColor,
-				r: match.round,
-				tA: match.teamA,
-				tB: match.teamB,
-				sA: match.scoreA,
-				sB: match.scoreB,
-				uA: match.uidA,
-				uB: match.uidB,
-				pA: match.playersA?.map((p) => p.uid ?? p.username),
-				pB: match.playersB?.map((p) => p.uid ?? p.username),
-				m: match.maps?.length ?? 0,
-				n: match.note ?? ''
-			})
-		)
-		.digest('hex')
-		.slice(0, 10);
+	const fingerprint = getMatchOgFingerprint(tournament, match);
 
 	const dir = path.join(getOgCacheRoot(), 'tournaments', safeSlug);
 	return {
 		dir,
+		safeMatchId,
 		filePath: path.join(dir, `${safeMatchId}-${fingerprint}.png`)
 	};
+}
+
+async function pruneStaleMatchCache(
+	dir: string,
+	safeMatchId: string,
+	currentFilePath: string
+): Promise<void> {
+	try {
+		const currentBase = path.basename(currentFilePath);
+		const prefix = `${safeMatchId}-`;
+		const entries = await fs.promises.readdir(dir);
+		await Promise.all(
+			entries
+				.filter((name) => name.startsWith(prefix) && name.endsWith('.png') && name !== currentBase)
+				.map((name) => fs.promises.unlink(path.join(dir, name)).catch(() => undefined))
+		);
+	} catch {
+		// Ignore pruning failures
+	}
 }
 
 /**
@@ -804,7 +804,7 @@ export async function getOrRenderMatchOgImage(
 	tournament: Tournament,
 	match: TournamentMatch
 ): Promise<Buffer> {
-	const { dir, filePath } = buildMatchCacheKey(tournament, match);
+	const { dir, safeMatchId, filePath } = buildMatchCacheKey(tournament, match);
 
 	try {
 		return await fs.promises.readFile(filePath);
@@ -851,6 +851,7 @@ export async function getOrRenderMatchOgImage(
 		try {
 			await fs.promises.mkdir(dir, { recursive: true });
 			await fs.promises.writeFile(filePath, png);
+			await pruneStaleMatchCache(dir, safeMatchId, filePath);
 		} catch (err) {
 			logger.warn({ err, filePath }, 'Failed to persist match OG image cache');
 		}

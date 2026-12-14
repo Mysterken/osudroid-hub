@@ -78,5 +78,15 @@ describe('getOrRenderMatchOgImage', () => {
 		// Second call hits disk cache
 		const cachedPng = await getOrRenderMatchOgImage(sampleTournament, sampleMatch);
 		expect(cachedPng.equals(png)).toBe(true);
+
+		// Updating match score produces a new fingerprinted PNG and prunes the old one
+		const updatedMatch: TournamentMatch = { ...sampleMatch, scoreA: 9 };
+		const updatedPng = await getOrRenderMatchOgImage(sampleTournament, updatedMatch);
+		expect(updatedPng.equals(png)).toBe(false);
+
+		const updatedFiles = fs.readdirSync(cacheDir);
+		expect(updatedFiles.length).toBe(1);
+		expect(updatedFiles[0]).not.toBe(files[0]);
+		expect(updatedFiles[0]).toMatch(/^GF-1-[a-f0-9]+\.png$/);
 	});
 });

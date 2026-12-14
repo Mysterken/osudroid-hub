@@ -221,5 +221,6 @@ export const optionalUsernameQuerySchema = v.object({
 });
 
 export const matchOgQuerySchema = v.object({
-	match: v.pipe(v.string(), v.trim(), v.minLength(1, 'Match ID is required.'), v.maxLength(80))
+	match: v.pipe(v.string(), v.trim(), v.minLength(1, 'Match ID is required.'), v.maxLength(80)),
+	v: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(32)))
 });

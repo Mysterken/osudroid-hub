@@ -1,4 +1,5 @@
 import type { Tournament, TournamentMatch, TournamentSummary } from '#lib/models/tournament.ts';
+import { getMatchOgFingerprint } from '#lib/services/og/matchOgFingerprint.ts';
 
 export interface TournamentSeoMeta {
 	title: string;
@@ -79,7 +80,7 @@ function buildMatchSeoMeta(
 		? `${origin}/tournaments/${tournament.slug}?match=${encodeURIComponent(match.id)}`
 		: `${origin}/tournaments/${tournament.slug}`;
 	const ogImageUrl = match.id
-		? `${origin}/api/og/tournaments/${encodeURIComponent(tournament.slug)}?match=${encodeURIComponent(match.id)}`
+		? `${origin}/api/og/tournaments/${encodeURIComponent(tournament.slug)}?match=${encodeURIComponent(match.id)}&v=${getMatchOgFingerprint(tournament, match)}`
 		: tournament.bannerUrl;
 
 	const jsonLd = safeJsonLd({
