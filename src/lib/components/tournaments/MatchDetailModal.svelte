@@ -11,9 +11,11 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		CalendarIcon,
+		CheckIcon,
 		ChevronDownIcon,
 		ExternalLinkIcon,
 		HeadphonesIcon,
+		LinkIcon,
 		RadioIcon,
 		ShieldIcon,
 		SwordsIcon,
@@ -34,11 +36,27 @@
 	} = $props();
 
 	let expandedMapIndices = new SvelteSet<number>();
+	let copiedLink = $state(false);
 
 	$effect(() => {
 		void match;
 		expandedMapIndices.clear();
+		copiedLink = false;
 	});
+
+	async function copyMatchLink() {
+		if (!match?.id || typeof window === 'undefined' || !navigator.clipboard) return;
+		const url = `${window.location.origin}${window.location.pathname}?match=${encodeURIComponent(match.id)}`;
+		try {
+			await navigator.clipboard.writeText(url);
+			copiedLink = true;
+			setTimeout(() => {
+				copiedLink = false;
+			}, 2000);
+		} catch {
+			// Ignore clipboard failures in restricted contexts
+		}
+	}
 
 	let matchWinner = $derived(match ? getMatchWinner(match) : undefined);
 	let aWon = $derived(matchWinner === 'A');
@@ -163,14 +181,32 @@
 					</div>
 				</div>
 
-				<button
-					type="button"
-					onclick={() => dialog?.close()}
-					aria-label="Close match details"
-					class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#2F2F37] transition-colors"
-				>
-					<XIcon size={18} />
-				</button>
+				<div class="flex items-center gap-1.5 shrink-0">
+					{#if match.id}
+						<button
+							type="button"
+							onclick={copyMatchLink}
+							aria-label="Copy match link"
+							class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-300 hover:text-white bg-[#2B2B33] hover:bg-[#363640] border border-[#3E3E48] flex items-center gap-1.5 transition-colors cursor-pointer"
+						>
+							{#if copiedLink}
+								<CheckIcon size={13} class="text-emerald-400" />
+								<span class="text-emerald-300">Copied</span>
+							{:else}
+								<LinkIcon size={13} />
+								<span class="hidden phone-lg:inline">Copy Link</span>
+							{/if}
+						</button>
+					{/if}
+					<button
+						type="button"
+						onclick={() => dialog?.close()}
+						aria-label="Close match details"
+						class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#2F2F37] transition-colors"
+					>
+						<XIcon size={18} />
+					</button>
+				</div>
 			</header>
 
 			<div class="p-3.5 phone-lg:p-5 flex flex-col gap-4 phone-lg:gap-5">

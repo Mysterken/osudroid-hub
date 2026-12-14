@@ -188,7 +188,13 @@
 			'Staff',
 			(staffName) => `#staff=${encodeURIComponent(staffName)}`
 		);
-		appendCategoryHits(hits, idx?.maps ?? [], q, 'Map', () => '#mappools');
+		appendCategoryHits(
+			hits,
+			idx?.maps ?? [],
+			q,
+			'Map',
+			(mapLabel) => `#mappools=${encodeURIComponent(mapLabel)}`
+		);
 
 		return hits;
 	}

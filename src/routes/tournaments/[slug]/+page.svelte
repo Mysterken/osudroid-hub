@@ -9,7 +9,7 @@
 	import MatchDetailModal from '#lib/components/tournaments/MatchDetailModal.svelte';
 	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { buildTournamentDetailSeo } from '#lib/utils/tournamentSeo.ts';
 	import {
@@ -349,6 +349,14 @@
 		return Boolean(highlightedTarget && username.toLowerCase() === highlightedTarget);
 	}
 
+	function isQualifierHighlighted(entry: { uid?: number; username: string }): boolean {
+		if (!highlightedTarget) return false;
+		return (
+			entry.username.toLowerCase() === highlightedTarget ||
+			findMatchedAlias(entry.uid, entry.username, highlightedTarget) !== null
+		);
+	}
+
 	const HASH_TAB_MAP: Record<string, TabId> = {
 		staff: 'staff',
 		standings: 'standings',
@@ -369,10 +377,14 @@
 
 	function scrollToHighlighted(): void {
 		tick().then(() => {
-			const el = document.querySelector('[data-highlight="true"]');
-			if (el instanceof HTMLElement) {
-				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			}
+			requestAnimationFrame(() => {
+				requestAnimationFrame(() => {
+					const el = document.querySelector('[data-highlight="true"]');
+					if (el instanceof HTMLElement) {
+						el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					}
+				});
+			});
 		});
 	}
 
@@ -390,12 +402,23 @@
 		const mappedTab = HASH_TAB_MAP[key];
 		if (mappedTab) {
 			activeTab = mappedTab;
-			const supportsHighlight = key === 'staff' || key === 'standings' || key === 'player';
+			const supportsHighlight =
+				key === 'staff' ||
+				key === 'standings' ||
+				key === 'player' ||
+				key === 'qualifiers' ||
+				key === 'mappools';
 			highlightedTarget = supportsHighlight && val ? val.toLowerCase() : null;
 		}
 
 		if (val) scrollToHighlighted();
 	}
+
+	afterNavigate(({ to }) => {
+		if (to?.url.hash && highlightedTarget) {
+			scrollToHighlighted();
+		}
+	});
 
 	$effect(() => {
 		if (typeof document === 'undefined' || !tournament) return;
@@ -937,9 +960,13 @@
 					{/if}
 				</section>
 			{:else if activeTab === 'matches'}
-				<TournamentBracket matches={tournament.matches ?? []} onSelectMatch={openMatchModal} />
+				<TournamentBracket
+					matches={tournament.matches ?? []}
+					{uidAliases}
+					onSelectMatch={openMatchModal}
+				/>
 			{:else if activeTab === 'mappools'}
-				<TournamentMappools mappools={tournament.mappools ?? []} />
+				<TournamentMappools mappools={tournament.mappools ?? []} {highlightedTarget} />
 			{:else if activeTab === 'qualifiers'}
 				<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
 					<div
@@ -1058,9 +1085,15 @@
 									{@const matchedQualAlias = findMatchedAlias(
 										q.uid,
 										q.username,
-										qualifiersSearch.trim().toLowerCase()
+										qualifiersSearch.trim().toLowerCase() || highlightedTarget || ''
 									)}
-									<tr class="border-b border-gray-800 hover:bg-[#333333] transition-colors">
+									{@const qualHighlighted = isQualifierHighlighted(q)}
+									<tr
+										data-highlight={qualHighlighted ? 'true' : undefined}
+										class="border-b border-gray-800 transition-colors {qualHighlighted
+											? 'bg-pink-500/15 ring-1 ring-inset ring-pink-400/70'
+											: 'hover:bg-[#333333]'}"
+									>
 										<td class="px-4 py-2.5 font-bold text-pink-300 whitespace-nowrap">
 											#{q.rank}
 											{#if q.group}

@@ -14,22 +14,41 @@
 
 	let {
 		matches = [],
+		uidAliases = {},
 		onSelectMatch
 	}: {
 		matches: TournamentMatch[];
+		uidAliases?: Record<number, string[]>;
 		onSelectMatch: (match: TournamentMatch) => void;
 	} = $props();
 
 	let viewMode = $state<'bracket' | 'list'>('bracket');
 	let search = $state('');
 
+	function sideMatchesQuery(
+		q: string,
+		teamName: string,
+		uid?: number,
+		players?: Array<{ uid?: number; username: string }>
+	): boolean {
+		if (teamName.toLowerCase().includes(q)) return true;
+		if (uid && uidAliases[uid]?.some((a) => a.toLowerCase().includes(q))) return true;
+		return (
+			players?.some(
+				(p) =>
+					p.username.toLowerCase().includes(q) ||
+					(p.uid ? uidAliases[p.uid]?.some((a) => a.toLowerCase().includes(q)) : false)
+			) ?? false
+		);
+	}
+
 	let filteredMatches = $derived.by(() => {
 		const q = search.trim().toLowerCase();
 		if (!q) return matches;
 		return matches.filter(
 			(m) =>
-				m.teamA.toLowerCase().includes(q) ||
-				m.teamB.toLowerCase().includes(q) ||
+				sideMatchesQuery(q, m.teamA, m.uidA, m.playersA) ||
+				sideMatchesQuery(q, m.teamB, m.uidB, m.playersB) ||
 				m.round.toLowerCase().includes(q) ||
 				(m.id?.toLowerCase().includes(q) ?? false)
 		);

@@ -1,24 +1,58 @@
 <script lang="ts">
-	import type { TournamentMappoolRound } from '#lib/models/tournament.ts';
+	import type { TournamentMappoolMap, TournamentMappoolRound } from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { ChevronDownIcon, DownloadIcon, ExternalLinkIcon, StarIcon } from '@lucide/svelte';
+	import {
+		ChevronDownIcon,
+		DownloadIcon,
+		ExternalLinkIcon,
+		SearchIcon,
+		StarIcon
+	} from '@lucide/svelte';
 
-	let { mappools = [] }: { mappools: TournamentMappoolRound[] } = $props();
+	let {
+		mappools = [],
+		highlightedTarget = null
+	}: {
+		mappools: TournamentMappoolRound[];
+		highlightedTarget?: string | null;
+	} = $props();
 
 	let selectedRound = $state<string>('ALL');
 	let hasInteracted = $state(false);
 	let expandedRounds = new SvelteSet<string>();
+	let mapSearch = $state('');
 
-	let visibleRounds = $derived(
-		selectedRound === 'ALL' ? mappools : mappools.filter((r) => r.round === selectedRound)
-	);
+	function matchesMapQuery(map: TournamentMappoolMap, q: string): boolean {
+		if (!q) return false;
+		const label = [map.title, map.mapper ? `(${map.mapper})` : ''].filter(Boolean).join(' ');
+		return (
+			map.title.toLowerCase().includes(q) ||
+			map.slot.toLowerCase().includes(q) ||
+			(map.mapper?.toLowerCase().includes(q) ?? false) ||
+			(map.description?.toLowerCase().includes(q) ?? false) ||
+			label.toLowerCase().includes(q)
+		);
+	}
 
-	function isRoundOpen(roundName: string, idx: number): boolean {
-		if (selectedRound !== 'ALL') return true;
+	let visibleRounds = $derived.by(() => {
+		const base =
+			selectedRound === 'ALL' ? mappools : mappools.filter((r) => r.round === selectedRound);
+		const q = mapSearch.trim().toLowerCase();
+		if (!q) return base;
+		return base
+			.map((r) => ({ ...r, maps: r.maps.filter((m) => matchesMapQuery(m, q)) }))
+			.filter((r) => r.maps.length > 0);
+	});
+
+	function isRoundOpen(roundGroup: TournamentMappoolRound, idx: number): boolean {
+		if (selectedRound !== 'ALL' || mapSearch.trim()) return true;
+		if (highlightedTarget && roundGroup.maps.some((m) => matchesMapQuery(m, highlightedTarget))) {
+			return true;
+		}
 		if (!hasInteracted) return idx === 0;
-		return expandedRounds.has(roundName);
+		return expandedRounds.has(roundGroup.round);
 	}
 
 	function toggleRound(roundName: string) {
@@ -35,7 +69,7 @@
 	}
 
 	const allExpanded = $derived(
-		mappools.length > 0 && mappools.every((r, idx) => isRoundOpen(r.round, idx))
+		mappools.length > 0 && mappools.every((r, idx) => isRoundOpen(r, idx))
 	);
 
 	function toggleExpandAll() {
@@ -60,47 +94,74 @@
 </script>
 
 <div class="flex flex-col gap-5">
-	{#if mappools.length > 1}
+	{#if mappools.length > 0}
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<div class="flex flex-wrap gap-2">
-				<button
-					type="button"
-					onclick={() => (selectedRound = 'ALL')}
-					class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer {selectedRound ===
-					'ALL'
-						? 'bg-pink-600 text-white'
-						: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535] border border-[#3C3C3C]'}"
-				>
-					All Rounds ({mappools.length})
-				</button>
-				{#each mappools as r (r.round)}
+			{#if mappools.length > 1}
+				<div class="flex flex-wrap gap-2">
 					<button
 						type="button"
-						onclick={() => (selectedRound = r.round)}
+						onclick={() => (selectedRound = 'ALL')}
 						class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer {selectedRound ===
-						r.round
+						'ALL'
 							? 'bg-pink-600 text-white'
 							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535] border border-[#3C3C3C]'}"
 					>
-						{r.round} ({r.maps.length})
+						All Rounds ({mappools.length})
 					</button>
-				{/each}
-			</div>
-
-			{#if selectedRound === 'ALL'}
-				<button
-					type="button"
-					onclick={toggleExpandAll}
-					class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#2A2A2A] hover:bg-[#353535] text-gray-300 hover:text-white border border-[#3C3C3C] transition-colors cursor-pointer shrink-0"
-				>
-					{allExpanded ? 'Collapse All' : 'Expand All'}
-				</button>
+					{#each mappools as r (r.round)}
+						<button
+							type="button"
+							onclick={() => (selectedRound = r.round)}
+							class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer {selectedRound ===
+							r.round
+								? 'bg-pink-600 text-white'
+								: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535] border border-[#3C3C3C]'}"
+						>
+							{r.round} ({r.maps.length})
+						</button>
+					{/each}
+				</div>
+			{:else}
+				<div></div>
 			{/if}
+
+			<div class="flex items-center gap-2 ml-auto">
+				<div class="relative w-full tablet-sm:w-56">
+					<SearchIcon
+						size={14}
+						class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+					/>
+					<input
+						type="search"
+						bind:value={mapSearch}
+						placeholder="Filter map, slot, mapper..."
+						aria-label="Filter mappools"
+						class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#1C1C1C] border border-[#3B3B3B] text-xs text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
+					/>
+				</div>
+				{#if selectedRound === 'ALL' && mappools.length > 1 && !mapSearch.trim()}
+					<button
+						type="button"
+						onclick={toggleExpandAll}
+						class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#2A2A2A] hover:bg-[#353535] text-gray-300 hover:text-white border border-[#3C3C3C] transition-colors cursor-pointer shrink-0"
+					>
+						{allExpanded ? 'Collapse All' : 'Expand All'}
+					</button>
+				{/if}
+			</div>
+		</div>
+	{/if}
+
+	{#if visibleRounds.length === 0}
+		<div
+			class="bg-[#232329] border border-[#383842] rounded-2xl p-6 text-center text-sm text-gray-400"
+		>
+			No maps match "{mapSearch.trim()}".
 		</div>
 	{/if}
 
 	{#each visibleRounds as roundGroup, rIdx (roundGroup.round)}
-		{@const isOpen = isRoundOpen(roundGroup.round, rIdx)}
+		{@const isOpen = isRoundOpen(roundGroup, rIdx)}
 		<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
 			<header class="px-5 py-3.5 bg-[#1F1F24] flex flex-wrap items-center justify-between gap-3">
 				<button
@@ -146,8 +207,14 @@
 			{#if isOpen}
 				<div class="p-4 border-t border-[#383842] grid grid-cols-1 tablet-lg:grid-cols-2 gap-3">
 					{#each roundGroup.maps as map, idx (`${roundGroup.round}-${map.slot}-${idx}`)}
+						{@const isHighlighted = Boolean(
+							highlightedTarget && matchesMapQuery(map, highlightedTarget)
+						)}
 						<div
-							class="group relative rounded-xl overflow-hidden bg-[#1D1D22] border border-[#34343C] hover:border-pink-500/50 transition-colors flex flex-col justify-between p-4 min-h-[108px]"
+							data-highlight={isHighlighted ? 'true' : undefined}
+							class="group relative rounded-xl overflow-hidden transition-colors flex flex-col justify-between p-4 min-h-[108px] {isHighlighted
+								? 'bg-pink-500/10 border border-pink-400/80 ring-1 ring-pink-400/70'
+								: 'bg-[#1D1D22] border border-[#34343C] hover:border-pink-500/50'}"
 						>
 							{#if map.coverUrl || map.beatmapsetId}
 								<img
