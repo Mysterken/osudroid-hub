@@ -53,6 +53,16 @@
 				? data.tournament
 				: null
 	);
+	const uidAliases = $derived(data.uidAliases ?? {});
+
+	function findMatchedAlias(
+		uid: number | undefined,
+		username: string,
+		normalizedQuery: string
+	): string | null {
+		if (!normalizedQuery || !uid || username.toLowerCase().includes(normalizedQuery)) return null;
+		return uidAliases[uid]?.find((alias) => alias.toLowerCase().includes(normalizedQuery)) ?? null;
+	}
 	let activeTab = $state<TabId>('standings');
 	let standingsSearch = $state('');
 	let standingsSortCol = $state<StandingSortCol>('placement');
@@ -164,7 +174,11 @@
 						s.placement.toLowerCase().includes(q) ||
 						(s.teamName?.toLowerCase().includes(q) ?? false) ||
 						(s.country?.toLowerCase().includes(q) ?? false) ||
-						s.players.some((p) => p.username.toLowerCase().includes(q))
+						s.players.some(
+							(p) =>
+								p.username.toLowerCase().includes(q) ||
+								findMatchedAlias(p.uid, p.username, q) !== null
+						)
 				)
 			: [...list];
 
@@ -223,7 +237,8 @@
 			? list.filter(
 					(entry) =>
 						entry.username.toLowerCase().includes(q) ||
-						(entry.group?.toLowerCase().includes(q) ?? false)
+						(entry.group?.toLowerCase().includes(q) ?? false) ||
+						findMatchedAlias(entry.uid, entry.username, q) !== null
 				)
 			: [...list];
 
@@ -850,19 +865,31 @@
 														{/if}
 														<div class="flex flex-wrap items-center gap-3">
 															{#each entry.players as p, idx (`${p.uid ?? 'nouid'}:${p.username}:${idx}`)}
-																{#if p.uid}
-																	<a
-																		href={resolve(`users/${p.uid}`)}
-																		class="text-white font-medium hover:text-pink-300 hover:underline flex items-center gap-1.5"
-																	>
-																		{#if entry.players.length === 1}
-																			<TeamAvatar players={[p]} size="sm" />
-																		{/if}
-																		<span>{p.username}</span>
-																	</a>
-																{:else}
-																	<span class="text-white font-medium">{p.username}</span>
-																{/if}
+																{@const matchedAlias = findMatchedAlias(
+																	p.uid,
+																	p.username,
+																	standingsSearch.trim().toLowerCase()
+																)}
+																<span class="inline-flex items-center gap-1.5">
+																	{#if p.uid}
+																		<a
+																			href={resolve(`users/${p.uid}`)}
+																			class="text-white font-medium hover:text-pink-300 hover:underline flex items-center gap-1.5"
+																		>
+																			{#if entry.players.length === 1}
+																				<TeamAvatar players={[p]} size="sm" />
+																			{/if}
+																			<span>{p.username}</span>
+																		</a>
+																	{:else}
+																		<span class="text-white font-medium">{p.username}</span>
+																	{/if}
+																	{#if matchedAlias}
+																		<span class="text-[11px] text-gray-400 font-normal">
+																			aka {matchedAlias}
+																		</span>
+																	{/if}
+																</span>
 															{/each}
 														</div>
 													</div>
@@ -1024,6 +1051,11 @@
 							</thead>
 							<tbody>
 								{#each filteredQualifiers as q (q.rank + q.username)}
+									{@const matchedQualAlias = findMatchedAlias(
+										q.uid,
+										q.username,
+										qualifiersSearch.trim().toLowerCase()
+									)}
 									<tr class="border-b border-gray-800 hover:bg-[#333333] transition-colors">
 										<td class="px-4 py-2.5 font-bold text-pink-300 whitespace-nowrap">
 											#{q.rank}
@@ -1049,6 +1081,11 @@
 													</a>
 												{:else}
 													<span class="text-white font-medium">{q.username}</span>
+												{/if}
+												{#if matchedQualAlias}
+													<span class="text-[11px] text-gray-400 font-normal">
+														aka {matchedQualAlias}
+													</span>
 												{/if}
 											</span>
 										</td>

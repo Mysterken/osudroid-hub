@@ -6,6 +6,7 @@ import {
 	configureTournamentsDir,
 	getPlayerTournamentHistory,
 	getTournamentBySlug,
+	getTournamentUidAliases,
 	listTournaments
 } from './tournamentService.ts';
 
@@ -374,5 +375,11 @@ describe('tournamentService', () => {
 
 		const byOldName = listTournaments({ q: 'apllous' });
 		expect(byOldName.tournaments.map((t) => t.slug)).toEqual(['oddt-1']);
+
+		const loaded = getTournamentBySlug('oddt-1');
+		expect(loaded).not.toBeNull();
+		expect(getTournamentUidAliases(loaded!)).toEqual({
+			20346: ['epreuwus']
+		});
 	});
 });

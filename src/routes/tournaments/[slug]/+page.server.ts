@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getTournamentBySlug } from '#lib/services/tournamentService.ts';
+import { getTournamentBySlug, getTournamentUidAliases } from '#lib/services/tournamentService.ts';
 
 export const load: PageServerLoad = ({ params, url }) => {
 	const tournament = getTournamentBySlug(params.slug);
@@ -13,6 +13,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 	return {
 		tournament,
 		initialMatch,
+		uidAliases: tournament ? getTournamentUidAliases(tournament) : {},
 		origin: url.origin
 	};
 };

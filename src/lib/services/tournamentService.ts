@@ -511,6 +511,29 @@ export function getTournamentBySlug(slug: string): Tournament | null {
 	return bannerUrl && bannerUrl !== found.bannerUrl ? { ...found, bannerUrl } : found;
 }
 
+/**
+ * Return known historical/current aliases keyed by UID for players appearing in this tournament.
+ */
+export function getTournamentUidAliases(tournament: Tournament): Record<number, string[]> {
+	loadAllTournaments();
+	const result: Record<number, string[]> = {};
+	const collect = (players?: Array<{ uid?: number; username: string }>) => {
+		for (const p of players ?? []) {
+			if (!p.uid || result[p.uid]) continue;
+			const names = (cachedUidToNames.get(p.uid) ?? []).filter(
+				(name) => name.toLowerCase() !== p.username.toLowerCase()
+			);
+			if (names.length > 0) {
+				result[p.uid] = names;
+			}
+		}
+	};
+
+	for (const s of tournament.standings) collect(s.players);
+	collect(tournament.qualifiers);
+	return result;
+}
+
 export function getPlayerTournamentHistory(
 	uid: number,
 	username?: string
