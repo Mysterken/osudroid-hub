@@ -118,19 +118,32 @@ export const oddt19: EditionImporter = {
 	meta,
 	async parse() {
 		const parsed = await parseStandardTabsEdition(meta, { isTeam: false });
-		if (parsed.matches && parsed.matches.length > 0) {
-			return parsed;
-		}
+		const parsedMatches = parsed.matches ?? [];
 
 		const tabs = await fetchSpreadsheetTabs(meta.sheetId);
 		const scheduleTab = tabs.find((t) => /^match schedule$/i.test(t.name));
-		const playoffMatches = scheduleTab
+		const scheduledPlayoffs = scheduleTab
 			? parseScheduledPlayoffMatches(await fetchSheetGrid(meta.sheetId, scheduleTab.gid))
 			: [];
 
+		// Matches with results/details parsed from the sheet replace the schedule/bracket
+		// placeholders that share the same pairing; the rest of the bracket stays as TBD slots.
+		const pairKey = (a: string, b: string) => `${a.toLowerCase()}|${b.toLowerCase()}`;
+		const parsedByPair = new Map(parsedMatches.map((m) => [pairKey(m.teamA, m.teamB), m]));
+		const usedParsed = new Set<TournamentMatch>();
+		const playoffMatches = scheduledPlayoffs.map((slot) => {
+			const found = parsedByPair.get(pairKey(slot.teamA, slot.teamB));
+			if (!found) return slot;
+			usedParsed.add(found);
+			return { ...found, id: slot.id };
+		});
+		const extraParsed = parsedMatches.filter((m) => !usedParsed.has(m));
+		const parsedIds = new Set(extraParsed.map((m) => m.id));
+		const bracket = buildEmptyOddt19Bracket().filter((slot) => !parsedIds.has(slot.id));
+
 		return {
 			...parsed,
-			matches: [...playoffMatches, ...buildEmptyOddt19Bracket()]
+			matches: [...playoffMatches, ...extraParsed, ...bracket]
 		};
 	}
 };
