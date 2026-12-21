@@ -14,7 +14,7 @@ services:
       - caddy
     labels:
       caddy: odp.mysterken.com
-      caddy.reverse_proxy: "{{upstreams 3000}}"
+      caddy.reverse_proxy: '{{upstreams 3000}}'
     restart: unless-stopped
     mem_limit: 512m
 
