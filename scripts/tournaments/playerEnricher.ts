@@ -42,14 +42,17 @@ export class PlayerEnricher {
 
 	recordKnownPlayer(uid?: number, username?: string, countryCode?: string): void {
 		if (!uid || !username || !countryCode) return;
+		const normalizedCode = countryCode.toUpperCase();
+		if (normalizedCode === 'XX') return;
 		const keyUid = String(uid);
 		const keyName = username.trim().toLowerCase();
-		if (this.cache.byUid[keyUid]?.countryCode) return;
+		const existingCode = this.cache.byUid[keyUid]?.countryCode?.toUpperCase();
+		if (existingCode && existingCode !== 'XX') return;
 
 		const entry: PlayerCacheEntry = {
 			uid,
 			username: username.trim(),
-			countryCode: countryCode.toUpperCase(),
+			countryCode: normalizedCode,
 			fetchedAt: Date.now()
 		};
 		this.cache.byUid[keyUid] = entry;
@@ -94,10 +97,11 @@ export class PlayerEnricher {
 			};
 			if (!data.UserId || !data.Username) return null;
 
+			const region = data.Region ? data.Region.toUpperCase() : undefined;
 			const entry: PlayerCacheEntry = {
 				uid: data.UserId,
 				username: data.Username,
-				countryCode: data.Region ? data.Region.toUpperCase() : undefined,
+				countryCode: region && region !== 'XX' ? region : undefined,
 				fetchedAt: Date.now()
 			};
 			this.cache.byUid[String(entry.uid)] = entry;
@@ -136,7 +140,9 @@ export class PlayerEnricher {
 		const found = await this.resolvePlayerRecord(p.uid, p.username, fetchMissing);
 		if (!found) return;
 		if (!p.uid && found.uid) p.uid = found.uid;
-		if (!p.countryCode && found.countryCode) p.countryCode = found.countryCode;
+		if (!p.countryCode && found.countryCode && found.countryCode !== 'XX') {
+			p.countryCode = found.countryCode;
+		}
 		if (fetchMissing) {
 			await new Promise((r) => setTimeout(r, 150));
 		}
@@ -155,7 +161,9 @@ export class PlayerEnricher {
 		const found = await this.resolvePlayerRecord(match[uidKey], teamName, fetchMissing);
 		if (!found) return;
 		if (!match[uidKey]) match[uidKey] = found.uid;
-		if (!match[countryKey] && found.countryCode) match[countryKey] = found.countryCode;
+		if (!match[countryKey] && found.countryCode && found.countryCode !== 'XX') {
+			match[countryKey] = found.countryCode;
+		}
 	}
 
 	async enrichTournament(tournament: Tournament, fetchMissing: boolean): Promise<void> {

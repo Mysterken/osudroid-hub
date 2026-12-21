@@ -207,7 +207,7 @@ export function formatRoundTitle(raw: string): string {
 	return clean.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function matchHeadingInRow(texts: string[]): string | undefined {
+export function matchHeadingInRow(texts: string[]): string | undefined {
 	// Never mistake a beatmap row (contains osu.ppy.sh URL or decimal SR/AR values) for a round header
 	if (
 		texts.some((t) => /osu\.ppy\.sh/i.test(t)) ||
@@ -409,7 +409,7 @@ function resolveMappoolRowSlot(
 
 function parseNumAt(texts: string[], idx: number): number | undefined {
 	if (idx < 0) return undefined;
-	const val = Number.parseFloat((texts[idx] ?? '').replace(/[^\d.]/g, ''));
+	const val = Number.parseFloat((texts[idx] ?? '').replace(/[^\d.-]/g, ''));
 	return Number.isFinite(val) && val > 0 ? val : undefined;
 }
 
@@ -771,6 +771,7 @@ function cleanStaffUsername(raw: string): string {
 export function parseStaffGrid(grid: Grid) {
 	let roleCol = -1;
 	let nameCol = -1;
+	let fallbackCol = -1;
 	let headerRow = -1;
 
 	for (let r = 0; r < Math.min(grid.length, 10); r++) {
@@ -785,6 +786,7 @@ export function parseStaffGrid(grid: Grid) {
 			headerRow = r;
 			roleCol = foundRole;
 			nameCol = foundName !== -1 ? foundName : fallbackTag;
+			fallbackCol = foundName !== -1 && fallbackTag !== foundName ? fallbackTag : -1;
 			break;
 		}
 	}
@@ -794,7 +796,9 @@ export function parseStaffGrid(grid: Grid) {
 	const grouped = new Map<string, Map<string, { username: string }>>();
 	for (let r = headerRow + 1; r < grid.length; r++) {
 		const rawRole = (grid[r][roleCol]?.text ?? '').trim();
-		const username = cleanStaffUsername(grid[r][nameCol]?.text ?? '');
+		const primaryName = (grid[r][nameCol]?.text ?? '').trim();
+		const fallbackName = fallbackCol >= 0 ? (grid[r][fallbackCol]?.text ?? '').trim() : '';
+		const username = cleanStaffUsername(primaryName || fallbackName);
 		if (!rawRole || !username || /^(n\/a|none|-)$/i.test(username)) continue;
 
 		const roles = rawRole
@@ -1914,6 +1918,48 @@ function mergeTotalScoreQualifiers(
 	});
 }
 
+export function computeQualifierTotalsAndRanks(
+	qualifiers: TournamentQualifierEntry[]
+): TournamentQualifierEntry[] {
+	const scoresBySlot = new Map<string, number[]>();
+	for (const entry of qualifiers) {
+		for (const [slot, val] of Object.entries(entry.mapScores ?? {})) {
+			if (val.score !== undefined && val.score > 0) {
+				const list = scoresBySlot.get(slot) ?? [];
+				list.push(val.score);
+				scoresBySlot.set(slot, list);
+			}
+		}
+	}
+	for (const list of scoresBySlot.values()) {
+		list.sort((a, b) => b - a);
+	}
+
+	return qualifiers.map((entry) => {
+		if (!entry.mapScores) return entry;
+		const rankedMapScores: Record<string, { rank?: number; score?: number }> = {};
+		let totalScore = 0;
+		for (const [slot, val] of Object.entries(entry.mapScores)) {
+			if (val.score !== undefined && val.score > 0) {
+				totalScore += val.score;
+				const sorted = scoresBySlot.get(slot);
+				const computedRank = sorted ? sorted.indexOf(val.score) + 1 : undefined;
+				rankedMapScores[slot] = {
+					...(computedRank && computedRank > 0 ? { rank: computedRank } : {}),
+					score: val.score
+				};
+			} else {
+				rankedMapScores[slot] = val;
+			}
+		}
+		return compact({
+			...entry,
+			totalScore: totalScore > 0 ? totalScore : entry.totalScore,
+			mapScores: rankedMapScores
+		});
+	});
+}
+
 export async function parseStandardTabsEdition(
 	meta: ArchiveManifestEntry,
 	opts: { isTeam: boolean; derivePlacements?: boolean }
@@ -1931,9 +1977,12 @@ export async function parseStandardTabsEdition(
 	const indvQualsTab = tabs.find(
 		(t) => /qualifiers? results? \(indv/i.test(t.name) || /individual/i.test(t.name)
 	);
+	const correctedQualsTab = tabs.find((t) =>
+		/^\(?corrected\)?\s*qualifiers? results?$/i.test(t.name)
+	);
 	const teamQualsTab = tabs.find((t) => /^qualifiers? results?$/i.test(t.name));
 	const totalScoreQualsTab = tabs.find((t) => /qualifiers? results? \(total score\)/i.test(t.name));
-	const primaryQualsTab = indvQualsTab ?? teamQualsTab;
+	const primaryQualsTab = indvQualsTab ?? correctedQualsTab ?? teamQualsTab;
 
 	const info = infoTab
 		? parseInfoGrid(await fetchSheetGrid(meta.sheetId, infoTab.gid), sheetUrl)
@@ -1967,7 +2016,9 @@ export async function parseStandardTabsEdition(
 	let qualifiers = primaryQualsTab
 		? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, primaryQualsTab.gid))
 		: [];
-	if (totalScoreQualsTab && qualifiers.length > 0) {
+	if (primaryQualsTab && primaryQualsTab === correctedQualsTab && qualifiers.length > 0) {
+		qualifiers = computeQualifierTotalsAndRanks(qualifiers);
+	} else if (totalScoreQualsTab && qualifiers.length > 0) {
 		const totalEntries = parseQualifiersGrid(
 			await fetchSheetGrid(meta.sheetId, totalScoreQualsTab.gid)
 		);
