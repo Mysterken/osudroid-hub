@@ -1,13 +1,10 @@
 {
 	"name": "osudroid-hub-devcontainer",
-	"image": "mcr.microsoft.com/devcontainers/typescript-node:22",
-	"postCreateCommand": "corepack enable && pnpm install",
+	"image": "mcr.microsoft.com/devcontainers/typescript-node:26",
+	"postCreateCommand": "npm install -g pnpm@12.30.1 && pnpm install",
 	"forwardPorts": [5173],
 	"remoteUser": "node",
 	"features": {
-		"ghcr.io/devcontainers/features/node:1": {
-			"version": "22"
-		},
 		"ghcr.io/devcontainers/features/git:1": {}
 	},
 	"mounts": ["source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached"]
