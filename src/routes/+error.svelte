@@ -10,44 +10,48 @@
 	let message = page.error?.message || 'An unexpected error occurred.';
 </script>
 
-<SearchBar />
+<div class="flex min-h-dvh flex-col">
+	<SearchBar />
 
-<ContentLayout>
-	<div
-		class="
+	<div class="flex grow flex-col *:w-full *:grow">
+		<ContentLayout>
+			<div
+				class="
 			flex flex-col items-center justify-center text-center px-4
-			min-h-page
+			grow
 			w-full
 		"
-	>
-		<AlertCircleIcon class="size-16 text-red-500 mb-6" />
+			>
+				<AlertCircleIcon class="size-16 text-red-500 mb-6" />
 
-		<!-- Status Code -->
-		<h1 class="text-6xl font-extrabold text-white mb-4 animate-fade-in">
-			{status}
-		</h1>
+				<!-- Status Code -->
+				<h1 class="text-6xl font-extrabold text-white mb-4 animate-fade-in">
+					{status}
+				</h1>
 
-		<!-- Title -->
-		<h2 class="text-2xl font-semibold text-gray-300 mb-2 animate-fade-in delay-100">
-			{status === 404 ? 'Page Not Found' : 'Something went wrong'}
-		</h2>
+				<!-- Title -->
+				<h2 class="text-2xl font-semibold text-gray-300 mb-2 animate-fade-in delay-100">
+					{status === 404 ? 'Page Not Found' : 'Something went wrong'}
+				</h2>
 
-		<!-- Message -->
-		<p class="text-gray-400 mb-6 max-w-md animate-fade-in delay-200">
-			{message}
-		</p>
+				<!-- Message -->
+				<p class="text-gray-400 mb-6 max-w-md animate-fade-in delay-200">
+					{message}
+				</p>
 
-		<a
-			href={resolve('/')}
-			data-sveltekit-preload-data
-			class="mt-4 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition"
-		>
-			Back to Home
-		</a>
+				<a
+					href={resolve('/')}
+					data-sveltekit-preload-data
+					class="mt-4 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition"
+				>
+					Back to Home
+				</a>
+			</div>
+		</ContentLayout>
 	</div>
-</ContentLayout>
 
-<Footer />
+	<Footer />
+</div>
 
 <style>
 	@keyframes fade-in {
