@@ -1,8 +1,8 @@
-FROM node:24-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
-RUN corepack enable
+RUN npm install -g pnpm@10.11.1
 
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
