@@ -3,7 +3,7 @@
 	"private": true,
 	"version": "1.3.0",
 	"type": "module",
-	"packageManager": "pnpm@10.11.1",
+	"packageManager": "pnpm@12.30.1",
 	"engines": {
 		"node": ">=22.17.0"
 	},
@@ -71,10 +71,5 @@
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
-	},
-	"pnpm": {
-		"overrides": {
-			"css-what": ">=8.1.0"
-		}
 	}
 }
