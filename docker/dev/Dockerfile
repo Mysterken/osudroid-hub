@@ -4,7 +4,7 @@ WORKDIR /app
 
 RUN npm install -g pnpm@12.30.1
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .

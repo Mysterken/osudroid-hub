@@ -1,5 +1,5 @@
 import { httpGetText } from '#lib/utils/httpClient.ts';
-import * as cheerio from 'cheerio';
+import { parse, type HTMLElement } from 'node-html-parser';
 import { parsePlayerFromScraper } from '#lib/models/player.ts';
 import { NotFoundError, ScraperError } from '#lib/services/errors/userErrors.ts';
 import { wrapCache } from '#lib/services/cache.ts';
@@ -12,19 +12,25 @@ export async function scrapeUserData(uid: string) {
 	return wrapCache(`osudroid:scraper:uid:${uid}`, SCRAPER_CACHE_TTL_MS, async () => {
 		try {
 			const html = await httpGetText(OSUDROID_PROFILE_URL, { params: { uid } });
-			const $ = cheerio.load(html);
+			const root = parse(html);
+			const textOf = (nodes: Array<HTMLElement | null | undefined>) =>
+				nodes.map((node) => node?.text ?? '').join('');
+			const select = (selector: string) => root.querySelectorAll(selector);
 
 			// Check if user does not exist
-			if ($('main.content-wrapper').text().includes('User not found.')) {
+			// The not-found page has stray closing tags that make node-html-parser drop <main>, so check the whole document
+			if (root.text.includes('User not found.')) {
 				logger.warn(`🔍 User ${uid} not found in scraper.`);
 				throw new NotFoundError(`User ${uid} not found in scraper`);
 			}
 
-			const slideshows = $('#slideshow');
-			const tablesTr = $('table tr');
+			const slideshows = select('#slideshow');
+			const tablesTr = select('table tr');
 
-			const topPlays = slideshows.first().parent().next().find('li');
-			const recentPlays = slideshows.eq(1).first().parent().next().find('li');
+			const playsAfter = (slideshow: HTMLElement | undefined) =>
+				slideshow?.parentNode?.nextElementSibling?.querySelectorAll('li') ?? [];
+			const topPlays = playsAfter(slideshows[0]);
+			const recentPlays = playsAfter(slideshows[1]);
 
 			const getMapRank = (imageSource: string | undefined): string => {
 				const match = imageSource?.match(/ranking-(\w+)\.png/);
@@ -42,63 +48,47 @@ export async function scrapeUserData(uid: string) {
 				throw new Error('Invalid hash string format');
 			};
 
-			const parsePlays = (plays: ReturnType<cheerio.CheerioAPI>) =>
-				plays
-					.map((_i, el) => ({
-						rank: getMapRank($(el).find('img').attr('src')),
-						title: $(el).find('strong').text(),
-						date: $(el).find('small').text().split(' / ')[0].trim(),
-						pp: parseInt($(el).find('small').text().split(' / ')[1].replace('pp: ', '').trim()),
-						score: parseInt(
-							$(el)
-								.find('small')
-								.text()
-								.split(' / ')[2]
-								.replace('score: ', '')
-								.replace(/,/g, '')
+			const parsePlays = (plays: HTMLElement[]) =>
+				plays.map((el) => {
+					const smalls = el.querySelectorAll('small');
+					const fields = textOf(smalls).split(' / ');
+					return {
+						rank: getMapRank(el.querySelector('img')?.getAttribute('src')),
+						title: textOf(el.querySelectorAll('strong')),
+						date: fields[0].trim(),
+						pp: parseInt(fields[1].replace('pp: ', '').trim()),
+						score: parseInt(fields[2].replace('score: ', '').replace(/,/g, '').trim()),
+						mod: fields[3].replace('mod: ', '').trim(),
+						combo: parseInt(fields[4].replace('combo: ', '').replace(' x', '').trim()),
+						accuracy: parseFloat(fields[5].replace('accuracy: ', '').replace('%', '').trim()),
+						miss: parseInt(
+							textOf(smalls.map((small) => small.nextElementSibling))
+								.replace('miss: ', '')
 								.trim()
 						),
-						mod: $(el).find('small').text().split(' / ')[3].replace('mod: ', '').trim(),
-						combo: parseInt(
-							$(el)
-								.find('small')
-								.text()
-								.split(' / ')[4]
-								.replace('combo: ', '')
-								.replace(' x', '')
-								.trim()
-						),
-						accuracy: parseFloat(
-							$(el)
-								.find('small')
-								.text()
-								.split(' / ')[5]
-								.replace('accuracy: ', '')
-								.replace('%', '')
-								.trim()
-						),
-						miss: parseInt($(el).find('small').next().text().replace('miss: ', '').trim()),
-						hash: getHashValue($(el).find('span#statics').text())
-					}))
-					.get();
+						hash: getHashValue(textOf(el.querySelectorAll('span#statics')))
+					};
+				});
 
 			const topPlaysData = parsePlays(topPlays);
 			const recentPlaysData = parsePlays(recentPlays);
 
+			const cell = (row: number) => textOf([tablesTr[row]?.querySelectorAll('td')[1]]);
+
 			const returnData = {
 				uid: parseInt(uid),
-				username: $('.topnav a').first().text(),
-				location: $('p:contains("Location:") a').text().trim(),
+				username: textOf([select('.topnav a')[0]]),
+				location: textOf(select('p:contains("Location:") a')).trim(),
 				scoreRank: parseInt(
-					$('.topnav p:contains("Score Rank:") a').text().replace('#', '').trim()
+					textOf(select('.topnav p:contains("Score Rank:") a')).replace('#', '').trim()
 				),
-				ppRank: parseInt($('.topnav p:contains("PP Rank:") a').text().replace('#', '').trim()),
-				rankedScore: parseInt(tablesTr.eq(0).find('td').eq(1).text().replace(/,/g, '').trim()),
-				performancePoints: parseInt(
-					tablesTr.eq(1).find('td').eq(1).text().replace(/,/g, '').trim()
+				ppRank: parseInt(
+					textOf(select('.topnav p:contains("PP Rank:") a')).replace('#', '').trim()
 				),
-				hitAccuracy: parseFloat(tablesTr.eq(2).find('td').eq(1).text().replace('%', '').trim()),
-				playcount: parseInt(tablesTr.eq(3).find('td').eq(1).text().replace(/,/g, '').trim()),
+				rankedScore: parseInt(cell(0).replace(/,/g, '').trim()),
+				performancePoints: parseInt(cell(1).replace(/,/g, '').trim()),
+				hitAccuracy: parseFloat(cell(2).replace('%', '').trim()),
+				playcount: parseInt(cell(3).replace(/,/g, '').trim()),
 				topPlays: topPlaysData,
 				recentPlays: recentPlaysData
 			};

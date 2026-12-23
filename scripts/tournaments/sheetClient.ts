@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { parse } from 'node-html-parser';
 import type { Cell, Grid, SheetTab } from './types.ts';
 
 export async function fetchText(url: string): Promise<string> {
@@ -47,25 +47,21 @@ export function extractHtmlHyperlinks(html: string): {
 	byText: Map<string, string[]>;
 	allLinks: Array<{ text: string; href: string }>;
 } {
-	const $ = cheerio.load(html);
+	const root = parse(html);
 	const byText = new Map<string, string[]>();
 	const allLinks: Array<{ text: string; href: string }> = [];
 
-	$('table.waffle tbody tr td a[href]').each((_, el) => {
-		const $a = $(el);
-		const href = unwrapGoogleUrl($a.attr('href'));
-		if (!href) return;
-		const text = $a
-			.text()
-			.replace(/[\u200B-\u200D\uFEFF\u202F]/g, ' ')
-			.trim();
+	for (const anchor of root.querySelectorAll('table.waffle tbody tr td a[href]')) {
+		const href = unwrapGoogleUrl(anchor.getAttribute('href'));
+		if (!href) continue;
+		const text = anchor.text.replace(/[\u200B-\u200D\uFEFF\u202F]/g, ' ').trim();
 		allLinks.push({ text, href });
 		if (text) {
 			const list = byText.get(text) ?? [];
 			if (!list.includes(href)) list.push(href);
 			byText.set(text, list);
 		}
-	});
+	}
 
 	return { byText, allLinks };
 }
