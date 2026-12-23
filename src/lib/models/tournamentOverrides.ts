@@ -69,6 +69,10 @@ export const MatchPatchSchema = v.object({
 	referee: v.optional(v.string()),
 	streamer: v.optional(v.string()),
 	commentator: v.optional(v.string()),
+	bansA: v.optional(v.array(v.string())),
+	bansB: v.optional(v.array(v.string())),
+	picksA: v.optional(v.array(v.string())),
+	picksB: v.optional(v.array(v.string())),
 	maps: v.optional(v.array(TournamentMatchMapScoreSchema)),
 	resultType: v.optional(v.picklist(['normal', 'wbd', 'forfeit', 'dq'])),
 	note: v.optional(v.string())
@@ -307,6 +311,10 @@ const MATCH_PATCH_FIELDS = [
 	'referee',
 	'streamer',
 	'commentator',
+	'bansA',
+	'bansB',
+	'picksA',
+	'picksB',
 	'resultType',
 	'note'
 ] as const;

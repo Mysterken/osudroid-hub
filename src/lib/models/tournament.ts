@@ -85,7 +85,20 @@ export const TournamentMappoolRoundSchema = v.object({
 export const TournamentMatchPlayerScoreSchema = v.object({
 	uid: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	username: v.pipe(v.string(), v.trim(), v.minLength(1)),
-	score: v.number()
+	score: v.number(),
+	rank: v.optional(v.string()),
+	mods: v.optional(v.array(v.string())),
+	accuracy: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(100))),
+	maxCombo: v.optional(v.number()),
+	pp: v.optional(v.number()),
+	great: v.optional(v.number()),
+	ok: v.optional(v.number()),
+	meh: v.optional(v.number()),
+	miss: v.optional(v.number()),
+	sliderTicks: v.optional(v.number()),
+	sliderTicksMax: v.optional(v.number()),
+	sliderEnds: v.optional(v.number()),
+	sliderEndsMax: v.optional(v.number())
 });
 
 export const TournamentMatchMapScoreSchema = v.object({
@@ -175,6 +188,7 @@ export const TournamentSchema = v.object({
 	teamQualifiers: v.optional(v.array(TournamentQualifierEntrySchema), [])
 });
 
+export type TournamentMatchPlayerScore = v.InferOutput<typeof TournamentMatchPlayerScoreSchema>;
 export type TournamentPlayer = v.InferOutput<typeof TournamentPlayerSchema>;
 export type TournamentMappoolMap = v.InferOutput<typeof TournamentMappoolMapSchema>;
 export type TournamentFormat = v.InferOutput<typeof TournamentFormatSchema>;

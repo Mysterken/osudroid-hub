@@ -2,7 +2,8 @@
 	import type {
 		TournamentMatch,
 		TournamentMappoolMap,
-		TournamentMappoolRound
+		TournamentMappoolRound,
+		TournamentMatchPlayerScore
 	} from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import TeamAvatar from './TeamAvatar.svelte';
@@ -129,6 +130,44 @@
 		}
 	}
 </script>
+
+{#snippet playerScore(ps: TournamentMatchPlayerScore)}
+	<div class="flex flex-col gap-0.5 text-gray-300">
+		<div class="flex items-center justify-between gap-2">
+			{#if ps.uid}
+				<a href={resolve(`users/${ps.uid}`)} class="hover:text-pink-300 truncate">
+					{ps.username}
+				</a>
+			{:else}
+				<span class="truncate">{ps.username}</span>
+			{/if}
+			<span class="font-mono tabular-nums text-gray-200">{ps.score.toLocaleString()}</span>
+		</div>
+		{#if ps.accuracy !== undefined}
+			<p class="tabular-nums text-gray-400">
+				{[
+					ps.rank,
+					ps.mods?.join(' '),
+					`${ps.accuracy.toFixed(2)}%`,
+					ps.maxCombo !== undefined ? `${ps.maxCombo.toLocaleString()}x` : undefined,
+					ps.pp !== undefined ? `${ps.pp}pp` : undefined
+				]
+					.filter(Boolean)
+					.join(' · ')}
+			</p>
+		{/if}
+		{#if ps.great !== undefined}
+			<p class="tabular-nums text-gray-400">
+				Great {ps.great} · OK {ps.ok} · Meh {ps.meh} · Miss {ps.miss}
+			</p>
+		{/if}
+		{#if ps.sliderTicks !== undefined}
+			<p class="tabular-nums text-gray-400">
+				Slider ticks {ps.sliderTicks}/{ps.sliderTicksMax} · ends {ps.sliderEnds}/{ps.sliderEndsMax}
+			</p>
+		{/if}
+	</div>
+{/snippet}
 
 <dialog
 	bind:this={dialog}
@@ -531,21 +570,7 @@
 																{match.teamA}
 															</p>
 															{#each m.playerScoresA ?? [] as ps, psi (`psa-${psi}-${ps.username}`)}
-																<div class="flex items-center justify-between gap-2 text-gray-300">
-																	{#if ps.uid}
-																		<a
-																			href={resolve(`users/${ps.uid}`)}
-																			class="hover:text-pink-300 truncate"
-																		>
-																			{ps.username}
-																		</a>
-																	{:else}
-																		<span class="truncate">{ps.username}</span>
-																	{/if}
-																	<span class="font-mono tabular-nums text-gray-200">
-																		{ps.score.toLocaleString()}
-																	</span>
-																</div>
+																{@render playerScore(ps)}
 															{/each}
 														</div>
 														<div class="space-y-1">
@@ -555,21 +580,7 @@
 																{match.teamB}
 															</p>
 															{#each m.playerScoresB ?? [] as ps, psi (`psb-${psi}-${ps.username}`)}
-																<div class="flex items-center justify-between gap-2 text-gray-300">
-																	{#if ps.uid}
-																		<a
-																			href={resolve(`users/${ps.uid}`)}
-																			class="hover:text-pink-300 truncate"
-																		>
-																			{ps.username}
-																		</a>
-																	{:else}
-																		<span class="truncate">{ps.username}</span>
-																	{/if}
-																	<span class="font-mono tabular-nums text-gray-200">
-																		{ps.score.toLocaleString()}
-																	</span>
-																</div>
+																{@render playerScore(ps)}
 															{/each}
 														</div>
 													</div>
