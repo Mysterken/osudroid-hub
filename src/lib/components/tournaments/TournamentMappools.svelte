@@ -2,6 +2,7 @@
 	import type { TournamentMappoolMap, TournamentMappoolRound } from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import { resolve } from '$app/paths';
+	import { roundSlug } from '#lib/utils/tournamentUrl.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		ChevronDownIcon,
@@ -13,13 +14,20 @@
 
 	let {
 		mappools = [],
+		round = null,
+		roundHref,
 		highlightedTarget = null
 	}: {
 		mappools: TournamentMappoolRound[];
+		/** Slug of the selected round, or null for all rounds. */
+		round?: string | null;
+		roundHref: (round: string | null) => string;
 		highlightedTarget?: string | null;
 	} = $props();
 
-	let selectedRound = $state<string>('ALL');
+	const selectedRound = $derived(
+		mappools.find((r) => round && roundSlug(r.round) === round)?.round ?? 'ALL'
+	);
 	let hasInteracted = $state(false);
 	let expandedRounds = new SvelteSet<string>();
 	let mapSearch = $state('');
@@ -93,32 +101,33 @@
 	}
 </script>
 
+{#snippet roundLink(slug: string | null, label: string, active: boolean)}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -->
+	<a
+		href={roundHref(slug)}
+		aria-current={active ? 'true' : undefined}
+		data-sveltekit-reset="false"
+		class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors {active
+			? 'bg-pink-600 text-white'
+			: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535] border border-[#3C3C3C]'}"
+	>
+		{label}
+	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{/snippet}
+
 <div class="flex flex-col gap-5">
 	{#if mappools.length > 0}
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			{#if mappools.length > 1}
 				<div class="flex flex-wrap gap-2">
-					<button
-						type="button"
-						onclick={() => (selectedRound = 'ALL')}
-						class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer {selectedRound ===
-						'ALL'
-							? 'bg-pink-600 text-white'
-							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535] border border-[#3C3C3C]'}"
-					>
-						All Rounds ({mappools.length})
-					</button>
+					{@render roundLink(null, `All Rounds (${mappools.length})`, selectedRound === 'ALL')}
 					{#each mappools as r (r.round)}
-						<button
-							type="button"
-							onclick={() => (selectedRound = r.round)}
-							class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer {selectedRound ===
-							r.round
-								? 'bg-pink-600 text-white'
-								: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535] border border-[#3C3C3C]'}"
-						>
-							{r.round} ({r.maps.length})
-						</button>
+						{@render roundLink(
+							roundSlug(r.round),
+							`${r.round} (${r.maps.length})`,
+							selectedRound === r.round
+						)}
 					{/each}
 				</div>
 			{:else}

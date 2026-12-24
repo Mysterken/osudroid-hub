@@ -34,13 +34,11 @@
 
 	function resolveTournamentHref(href: string): string {
 		const raw = href.slice('/tournaments/'.length);
-		const hashIdx = raw.indexOf('#');
-		if (hashIdx === -1) {
+		const suffixIdx = raw.search(/[?#]/);
+		if (suffixIdx === -1) {
 			return resolve(`tournaments/${raw}`);
 		}
-		const slugPart = raw.slice(0, hashIdx);
-		const hashPart = raw.slice(hashIdx);
-		return `${resolve(`tournaments/${slugPart}`)}${hashPart}`;
+		return `${resolve(`tournaments/${raw.slice(0, suffixIdx)}`)}${raw.slice(suffixIdx)}`;
 	}
 </script>
 

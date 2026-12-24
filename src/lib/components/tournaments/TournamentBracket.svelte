@@ -2,6 +2,8 @@
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
 	import TeamAvatar from './TeamAvatar.svelte';
 	import { getMatchWinner, resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
+	import { roundSlug } from '#lib/utils/tournamentUrl.ts';
+	import { onDestroy, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
 		ChevronLeftIcon,
@@ -15,14 +17,25 @@
 	let {
 		matches = [],
 		uidAliases = {},
-		onSelectMatch
+		viewMode = 'bracket',
+		round = null,
+		bracketHref,
+		listHref,
+		onSelectMatch,
+		onRoundChange
 	}: {
 		matches: TournamentMatch[];
 		uidAliases?: Record<number, string[]>;
+		viewMode?: 'bracket' | 'list';
+		/** Slug of the round to bring into view. */
+		round?: string | null;
+		bracketHref: string;
+		listHref: string;
 		onSelectMatch: (match: TournamentMatch) => void;
+		/** Called with a round slug once the mobile bracket settles on another round. */
+		onRoundChange: (round: string) => void;
 	} = $props();
 
-	let viewMode = $state<'bracket' | 'list'>('bracket');
 	let search = $state('');
 
 	function sideMatchesQuery(
@@ -210,8 +223,10 @@
 	);
 
 	// Track active round index per bracket section for Google-style mobile tabs + swipe
-	let upperActiveIdx = $state(0);
-	let lowerActiveIdx = $state(0);
+	const indexOfRound = (columns: RoundColumn[]) =>
+		columns.findIndex((c) => round && roundSlug(c.round) === round);
+	let upperActiveIdx = $state(untrack(() => Math.max(0, indexOfRound(upperAndGrandFinalRounds))));
+	let lowerActiveIdx = $state(untrack(() => Math.max(0, indexOfRound(lowerRounds))));
 	let upperTrackEl = $state<HTMLElement | null>(null);
 	let lowerTrackEl = $state<HTMLElement | null>(null);
 
@@ -255,6 +270,39 @@
 
 		if (isUpper) upperActiveIdx = bestIdx;
 		else lowerActiveIdx = bestIdx;
+	}
+
+	let settleTimer: ReturnType<typeof setTimeout> | undefined;
+	let reportedRound: string | null = null;
+	onDestroy(() => clearTimeout(settleTimer));
+
+	function reportRoundWhenSettled(columns: RoundColumn[], isUpper: boolean): void {
+		clearTimeout(settleTimer);
+		settleTimer = setTimeout(() => {
+			const active = columns[isUpper ? upperActiveIdx : lowerActiveIdx];
+			const slug = active ? roundSlug(active.round) : null;
+			if (!slug || slug === round) return;
+			reportedRound = slug;
+			onRoundChange(slug);
+		}, 200);
+	}
+
+	function selectMatch(match: TournamentMatch): void {
+		clearTimeout(settleTimer);
+		onSelectMatch(match);
+	}
+
+	/** Bring the round from the URL into view, unless it came from the user's own swipe. */
+	function showRound(columns: () => RoundColumn[], isUpper: boolean) {
+		return (track: HTMLElement) => {
+			if (!round || round === reportedRound) return;
+			const idx = untrack(() => indexOfRound(columns()));
+			const col = track.querySelector<HTMLElement>(`[data-round-col="${idx}"]`);
+			if (!col) return;
+			if (isUpper) upperActiveIdx = idx;
+			else lowerActiveIdx = idx;
+			track.scrollTo({ left: col.offsetLeft - track.offsetLeft, behavior: 'instant' });
+		};
 	}
 
 	function buildConnectorPaths(leftCount: number, rightCount: number): string[] {
@@ -306,7 +354,7 @@
 			: []}
 	<button
 		type="button"
-		onclick={() => onSelectMatch(m)}
+		onclick={() => selectMatch(m)}
 		class="w-full text-left bg-[#1C1C21] hover:bg-[#25252D] border border-[#34343D] hover:border-pink-500/60 rounded-xl overflow-hidden transition-colors cursor-pointer shadow-sm"
 	>
 		<div
@@ -487,7 +535,11 @@
 						else lowerTrackEl = el;
 					}
 				}
-				onscroll={(e) => handleTrackScroll(e.currentTarget, columns.length, isUpper)}
+				{@attach showRound(() => columns, isUpper)}
+				onscroll={(e) => {
+					handleTrackScroll(e.currentTarget, columns.length, isUpper);
+					reportRoundWhenSettled(columns, isUpper);
+				}}
 				class="flex tablet-sm:hidden overflow-x-auto snap-x snap-mandatory pb-2 scroll-smooth"
 			>
 				{#each columns as col, idx (col.round)}
@@ -531,9 +583,12 @@
 			</div>
 
 			<!-- Desktop: full multi-round bracket tree with SVG connectors -->
-			<div class="hidden tablet-sm:flex overflow-x-auto pb-2">
+			<div
+				{@attach showRound(() => columns, isUpper)}
+				class="hidden tablet-sm:flex overflow-x-auto pb-2"
+			>
 				{#each columns as col, idx (col.round)}
-					<div class="w-60 shrink-0 flex flex-col">
+					<div data-round-col={idx} class="w-60 shrink-0 flex flex-col">
 						<div
 							class="px-3 py-1.5 mb-3 rounded-lg bg-[#18181D] border border-[#32323A] text-xs font-bold text-white flex items-center justify-between"
 						>
@@ -596,28 +651,32 @@
 		</div>
 
 		<div class="flex items-center gap-2">
-			<button
-				type="button"
-				onclick={() => (viewMode = 'bracket')}
-				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer {viewMode ===
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a
+				href={bracketHref}
+				aria-current={viewMode === 'bracket' ? 'true' : undefined}
+				data-sveltekit-reset="false"
+				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors {viewMode ===
 				'bracket'
 					? 'bg-pink-600 text-white'
 					: 'bg-[#1D1D1D] text-gray-300 hover:bg-[#333333]'}"
 			>
 				<LayoutGridIcon size={14} />
 				Interactive Bracket
-			</button>
-			<button
-				type="button"
-				onclick={() => (viewMode = 'list')}
-				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer {viewMode ===
+			</a>
+			<a
+				href={listHref}
+				aria-current={viewMode === 'list' ? 'true' : undefined}
+				data-sveltekit-reset="false"
+				class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors {viewMode ===
 				'list'
 					? 'bg-pink-600 text-white'
 					: 'bg-[#1D1D1D] text-gray-300 hover:bg-[#333333]'}"
 			>
 				<ListIcon size={14} />
 				Match List
-			</button>
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	</div>
 
@@ -672,7 +731,7 @@
 					<tbody>
 						{#each filteredMatches as m, i (`list-${m.id ?? i}-${m.teamA}-${m.teamB}`)}
 							<tr
-								onclick={() => onSelectMatch(m)}
+								onclick={() => selectMatch(m)}
 								class="border-b border-gray-800 hover:bg-[#333333] cursor-pointer transition-colors"
 							>
 								<td class="px-4 py-3 font-bold text-pink-300 whitespace-nowrap">

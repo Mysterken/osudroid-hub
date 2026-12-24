@@ -1,0 +1,203 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Served from e2e/fixtures/tournaments, so these pages are server-rendered with real data
+test.use({ baseURL: 'http://127.0.0.1:4174' });
+
+const CUP = '/tournaments/url-cup';
+
+const currentPath = (page: Page) => {
+	const url = new URL(page.url());
+	return url.pathname + url.search + url.hash;
+};
+const expectPath = (page: Page, path: string) => expect.poll(() => currentPath(page)).toBe(path);
+const tab = (page: Page, name: string) =>
+	page.getByRole('navigation', { name: 'Tournament sections' }).getByRole('link', { name });
+const expectTab = (page: Page, name: string) =>
+	expect(tab(page, name)).toHaveAttribute('aria-current', 'page');
+const openMatch = (page: Page, id: string) =>
+	page.locator('button:visible', { hasText: id }).first().click();
+
+const SECTIONS = [
+	{ query: '', tab: 'Standings', text: 'Final Standings' },
+	{ query: '?tab=matches', tab: 'Bracket', text: 'Upper Bracket &amp; Finals' },
+	{ query: '?tab=matches&view=list', tab: 'Bracket', text: 'Referee</th>' },
+	{ query: '?tab=mappools', tab: 'Mappools', text: 'All Rounds (3)' },
+	{ query: '?tab=mappools&round=round-of-32', tab: 'Mappools', text: 'Round of 32 Song' },
+	{ query: '?tab=qualifiers', tab: 'Qualifiers', text: 'SoloSeed' },
+	{ query: '?tab=qualifiers&view=team', tab: 'Qualifiers', text: 'Team Seed' },
+	{ query: '?tab=staff', tab: 'Staff', text: 'RefOne' }
+];
+
+for (const section of SECTIONS) {
+	test(`direct load and reload of "${section.query}" is server-rendered`, async ({
+		page,
+		request
+	}) => {
+		const html = await (await request.get(CUP + section.query)).text();
+		expect(html).toContain(section.text);
+		if (section.tab !== 'Standings') expect(html).not.toContain('Final Standings');
+
+		await page.goto(CUP + section.query);
+		await expectTab(page, section.tab);
+		await page.reload();
+		await expectTab(page, section.tab);
+		expect(currentPath(page)).toBe(CUP + section.query);
+	});
+}
+
+test('switching tabs updates the URL, keeps scroll, and works with back and forward', async ({
+	page
+}) => {
+	const dataRequests: string[] = [];
+	page.on('request', (r) => {
+		if (r.url().includes('__data.json')) dataRequests.push(r.url());
+	});
+	await page.goto(CUP);
+	await tab(page, 'Mappools').scrollIntoViewIfNeeded();
+	await page.evaluate(() => window.scrollTo(0, 120));
+
+	await tab(page, 'Mappools').click();
+	await expectPath(page, `${CUP}?tab=mappools`);
+	expect(await page.evaluate(() => window.scrollY)).toBe(120);
+	await page.getByRole('link', { name: 'Round of 32 (1)' }).click();
+	await expectPath(page, `${CUP}?tab=mappools&round=round-of-32`);
+	await expect(page.getByText('Round of 32 Song')).toBeVisible();
+	await tab(page, 'Qualifiers').click();
+	await expectPath(page, `${CUP}?tab=qualifiers`);
+	await page.getByRole('link', { name: 'Team (1)' }).click();
+	await expectPath(page, `${CUP}?tab=qualifiers&view=team`);
+
+	await page.goBack();
+	await expect(page.getByText('SoloSeed')).toBeVisible();
+	await page.goBack();
+	await expectTab(page, 'Mappools');
+	await expect(page.getByText('Round of 32 Song')).toBeVisible();
+	await page.goForward();
+	await expectTab(page, 'Qualifiers');
+	await tab(page, 'Standings').click();
+	await expectPath(page, CUP);
+	await expectTab(page, 'Standings');
+	expect(dataRequests).toEqual([]);
+});
+
+const CLOSERS: Record<string, (page: Page) => Promise<unknown>> = {
+	'close button': (page) => page.getByRole('button', { name: 'Close match details' }).click(),
+	Escape: (page) => page.keyboard.press('Escape'),
+	backdrop: (page) => page.mouse.click(5, 5),
+	'browser Back': (page) => page.goBack()
+};
+
+for (const [name, close] of Object.entries(CLOSERS)) {
+	test(`closing a match with ${name} restores the previous URL in one step`, async ({ page }) => {
+		await page.goto('/tournaments');
+		await page.goto(CUP);
+		await tab(page, 'Bracket').click();
+		await page.getByRole('link', { name: 'Match List' }).click();
+		await page.getByRole('cell', { name: 'GF-1' }).click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await expectPath(page, `${CUP}?tab=matches&view=list&match=GF-1`);
+		await expect(page).toHaveTitle(/^GF-1/);
+
+		await close(page);
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await expectPath(page, `${CUP}?tab=matches&view=list`);
+		await expect(page).toHaveTitle(/^URL Test Cup/);
+
+		await page.goForward();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await close(page);
+		await expectPath(page, `${CUP}?tab=matches&view=list`);
+		await page.goBack();
+		await expectPath(page, `${CUP}?tab=matches`);
+		await page.goBack();
+		await expectPath(page, CUP);
+		await page.goBack();
+		await expectPath(page, '/tournaments');
+	});
+}
+
+for (const [link, afterClose] of [
+	['?match=GF-1', '?tab=matches'],
+	['?tab=mappools&match=GF-1', '?tab=mappools'],
+	['#match=GF-1', '?tab=matches']
+]) {
+	test(`match opened from direct link ${link} closes in place`, async ({ page }) => {
+		await page.goto('/changelog');
+		await page.goto(CUP + link);
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await expectPath(page, CUP + afterClose);
+		await page.reload();
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await page.goBack();
+		await expectPath(page, '/changelog');
+	});
+}
+
+test('closing after a reload still returns to the entry before the match', async ({ page }) => {
+	await page.goto(CUP);
+	await tab(page, 'Bracket').click();
+	await openMatch(page, 'GF-1');
+	await expectPath(page, `${CUP}?tab=matches&match=GF-1`);
+	await page.reload();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expectPath(page, `${CUP}?tab=matches`);
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await page.goBack();
+	await expectPath(page, CUP);
+});
+
+test('a localized path is kept when switching tabs and closing a match', async ({ page }) => {
+	await page.goto(`/fr${CUP}`);
+	await tab(page, 'Bracket').click();
+	await expectPath(page, `/fr${CUP}?tab=matches`);
+	await openMatch(page, 'GF-1');
+	await expectPath(page, `/fr${CUP}?tab=matches&match=GF-1`);
+	await page.keyboard.press('Escape');
+	await expectPath(page, `/fr${CUP}?tab=matches`);
+});
+
+test('older fragment links still select and highlight', async ({ page }) => {
+	await page.goto(`${CUP}#staff=RefOne`);
+	await expectTab(page, 'Staff');
+	await expect(page.locator('[data-highlight="true"]')).toHaveText(/RefOne/);
+	await tab(page, 'Standings').click();
+	await expectPath(page, CUP);
+	await expectTab(page, 'Standings');
+
+	await page.goto('about:blank');
+	await page.goto(`${CUP}#standings=Player28`);
+	await expect(page.locator('[data-highlight="true"]')).toBeInViewport();
+});
+
+test.describe('mobile', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+	test('bracket rounds are addressable and back closes the match', async ({ page }) => {
+		await page.goto(`${CUP}?tab=matches&round=grand-finals`);
+		const round = (name: string) => page.getByRole('tab', { name, exact: true });
+		await expect(round('Grand Finals')).toHaveAttribute('aria-selected', 'true');
+		// The bracket sits below the fold, so only its horizontal position matters here
+		const card = page.locator('button:visible', { hasText: 'GF-1' }).first();
+		await expect
+			.poll(async () => {
+				const box = await card.boundingBox();
+				return box !== null && box.x >= 0 && box.x + box.width <= 390;
+			})
+			.toBe(true);
+
+		await round('L. Finals').click();
+		await expectPath(page, `${CUP}?tab=matches&round=losers-finals`);
+		await round('Semi Finals').click();
+		await expectPath(page, `${CUP}?tab=matches&round=semifinals`);
+		await expect(round('Semi Finals')).toHaveAttribute('aria-selected', 'true');
+
+		await openMatch(page, 'SF-1');
+		await expectPath(page, `${CUP}?tab=matches&round=semifinals&match=SF-1`);
+		await page.goBack();
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await expectPath(page, `${CUP}?tab=matches&round=semifinals`);
+	});
+});

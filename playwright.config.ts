@@ -20,11 +20,20 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'] }
 		}
 	],
-	webServer: {
-		command:
-			'pnpm run build && PORT=4173 HOST=127.0.0.1 TOURNAMENTS_DIR=.svelte-kit/e2e-empty-tournaments node build',
-		url: 'http://127.0.0.1:4173/api/health',
-		reuseExistingServer: !process.env.CI,
-		timeout: 120_000
-	}
+	// Started in order: the second server reuses the build made by the first
+	webServer: [
+		{
+			command:
+				'pnpm run build && PORT=4173 HOST=127.0.0.1 TOURNAMENTS_DIR=.svelte-kit/e2e-empty-tournaments node build',
+			url: 'http://127.0.0.1:4173/api/health',
+			reuseExistingServer: !process.env.CI,
+			timeout: 120_000
+		},
+		{
+			command: 'PORT=4174 HOST=127.0.0.1 TOURNAMENTS_DIR=e2e/fixtures/tournaments node build',
+			url: 'http://127.0.0.1:4174/api/health',
+			reuseExistingServer: !process.env.CI,
+			timeout: 30_000
+		}
+	]
 });

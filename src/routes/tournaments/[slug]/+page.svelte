@@ -9,14 +9,19 @@
 	import MatchDetailModal from '#lib/components/tournaments/MatchDetailModal.svelte';
 	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
 	import { page } from '$app/state';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { buildTournamentDetailSeo } from '#lib/utils/tournamentSeo.ts';
+	import {
+		buildTournamentSearch,
+		parseTournamentUrl,
+		type TournamentTab
+	} from '#lib/utils/tournamentUrl.ts';
 	import {
 		getStandingsEntityLabel,
 		resolveTeamCountryDisplay
 	} from '#lib/utils/tournamentFlags.ts';
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData } from './$types';
 	import type { Tournament, TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
@@ -36,7 +41,6 @@
 		TrophyIcon
 	} from '@lucide/svelte';
 
-	type TabId = 'standings' | 'matches' | 'mappools' | 'qualifiers' | 'staff';
 	type StandingSortCol = 'placement' | 'name' | 'country' | 'seed';
 
 	let { data }: { data: PageData } = $props();
@@ -46,12 +50,9 @@
 	let isLoading = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let clientTournament = $state<Tournament | null>(null);
+	const serverTournament = $derived(data.tournament?.slug === slug ? data.tournament : null);
 	const tournament = $derived(
-		clientTournament?.slug === slug
-			? clientTournament
-			: data.tournament?.slug === slug
-				? data.tournament
-				: null
+		clientTournament?.slug === slug ? clientTournament : serverTournament
 	);
 	const uidAliases = $derived(data.uidAliases ?? {});
 
@@ -63,74 +64,96 @@
 		if (!normalizedQuery || !uid || username.toLowerCase().includes(normalizedQuery)) return null;
 		return uidAliases[uid]?.find((alias) => alias.toLowerCase().includes(normalizedQuery)) ?? null;
 	}
-	let activeTab = $state<TabId>('standings');
+
+	// The server never sees the fragment, so apply it only once mounted to match the SSR markup.
+	let mounted = $state(false);
+	onMount(() => {
+		mounted = true;
+	});
+
+	// Everything the URL can select is derived from it, so reloads and back/forward just work.
+	const view = $derived(
+		tournament
+			? parseTournamentUrl(tournament, page.url.searchParams, mounted ? page.url.hash : '')
+			: null
+	);
+	const activeTab = $derived(view?.tab ?? 'standings');
+	const selectedMatch = $derived(view?.match ?? null);
+	const qualifierView = $derived(view?.qualifiersView ?? 'individual');
+	const highlightedTarget = $derived(view?.highlight ?? null);
+
+	function viewHref(params: Parameters<typeof buildTournamentSearch>[1]): string {
+		// The current path, not resolve(), so localized paths such as /fr/... stay as they are
+		return `${page.url.pathname}${buildTournamentSearch(page.url.searchParams, params)}`;
+	}
+
 	let standingsSearch = $state('');
 	let standingsSortCol = $state<StandingSortCol>('placement');
 	let standingsSortDir = $state<'asc' | 'desc'>('asc');
 
 	let qualifiersSearch = $state('');
-	let qualifierView = $state<'individual' | 'team'>('individual');
 	let qualSortKey = $state<string>('seed');
 	let qualSortDir = $state<'asc' | 'desc'>('asc');
 
 	let rulesOpen = $state(false);
-	let highlightedTarget = $state<string | null>(null);
 
-	let selectedMatch = $state<TournamentMatch | null>(null);
 	let matchDialog: HTMLDialogElement | undefined = $state();
 
 	$effect(() => {
 		void slug;
-		qualifierView = 'individual';
 		qualSortKey = 'seed';
 		qualSortDir = 'asc';
 		standingsSortCol = 'placement';
 		standingsSortDir = 'asc';
 	});
 
-	function syncMatchUrl(matchId?: string) {
-		if (typeof window === 'undefined' || !slug) return;
-		const nextUrl = new URL(page.url.href);
-		if (matchId) {
-			if (nextUrl.searchParams.get('match') === matchId) return;
-			nextUrl.searchParams.set('match', matchId);
-		} else {
-			if (!nextUrl.searchParams.has('match')) return;
-			nextUrl.searchParams.delete('match');
-		}
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		replaceState(nextUrl, page.state);
+	/** URL of the current tab and sub-tab, with the given parts changed. */
+	function currentViewHref(params: { round?: string | null; match?: string | null }): string {
+		const url = page.url.searchParams;
+		return viewHref({
+			tab: activeTab,
+			view: url.get('view'),
+			round: url.get('round'),
+			match: selectedMatch?.id,
+			...params
+		});
 	}
 
-	function openMatchModal(match: TournamentMatch, updateUrl = true) {
-		selectedMatch = match;
-		if (matchDialog && !matchDialog.open) {
-			matchDialog.showModal();
-		}
-		if (updateUrl && match.id) {
-			syncMatchUrl(match.id);
-		}
+	function openMatch(match: TournamentMatch) {
+		if (!match.id) return;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, only the query changes
+		goto(currentViewHref({ match: match.id }), {
+			reset: false,
+			state: { openedMatch: true },
+			persistState: true
+		});
 	}
 
 	function handleMatchModalClose() {
-		selectedMatch = null;
-		syncMatchUrl();
+		// Back/forward already changed the URL and closed the dialog
+		if (!selectedMatch || matchDialog?.open) return;
+		if (page.state.openedMatch) {
+			// Undo the entry openMatch() added
+			history.back();
+		} else {
+			// Opened from a direct link: the previous entry may be another site
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, only the query changes
+			goto(currentViewHref({ match: null }), { replace: true, reset: false });
+		}
+	}
+
+	function handleBracketRoundChange(round: string) {
+		if (activeTab !== 'matches' || selectedMatch) return;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, only the query changes
+		goto(currentViewHref({ round }), { replace: true, reset: false });
 	}
 
 	$effect(() => {
-		if (typeof document === 'undefined' || !tournament) return;
-		const matchParam = page.url.searchParams.get('match')?.trim();
-		if (!matchParam) return;
-		const found = (tournament.matches ?? []).find(
-			(m) => m.id?.toLowerCase() === matchParam.toLowerCase()
-		);
-		if (!found) return;
-		activeTab = 'matches';
-		selectedMatch = found;
-		if (matchDialog && !matchDialog.open) {
-			tick().then(() => {
-				if (matchDialog && !matchDialog.open) matchDialog.showModal();
-			});
+		if (!matchDialog) return;
+		if (selectedMatch) {
+			if (!matchDialog.open) matchDialog.showModal();
+		} else if (matchDialog.open) {
+			matchDialog.close();
 		}
 	});
 
@@ -296,7 +319,7 @@
 		const targetSlug = slug;
 		if (!targetSlug) return;
 
-		if (data.tournament?.slug === targetSlug) {
+		if (serverTournament) {
 			isLoading = false;
 			errorMessage = null;
 			return;
@@ -306,7 +329,6 @@
 		isLoading = true;
 		errorMessage = null;
 		clientTournament = null;
-		activeTab = 'standings';
 
 		fetch(`/api/tournaments/${encodeURIComponent(targetSlug)}`)
 			.then(async (res) => {
@@ -357,24 +379,6 @@
 		);
 	}
 
-	const HASH_TAB_MAP: Record<string, TabId> = {
-		staff: 'staff',
-		standings: 'standings',
-		player: 'standings',
-		matches: 'matches',
-		mappools: 'mappools',
-		qualifiers: 'qualifiers'
-	};
-
-	function parseHashFragment(rawHash: string): { key: string; val: string } {
-		const eqIdx = rawHash.indexOf('=');
-		if (eqIdx === -1) return { key: rawHash.toLowerCase(), val: '' };
-		return {
-			key: rawHash.slice(0, eqIdx).toLowerCase(),
-			val: decodeURIComponent(rawHash.slice(eqIdx + 1)).trim()
-		};
-	}
-
 	function scrollToHighlighted(): void {
 		tick().then(() => {
 			requestAnimationFrame(() => {
@@ -388,32 +392,6 @@
 		});
 	}
 
-	function applyHashNavigation(key: string, val: string): void {
-		if (key === 'match' && val) {
-			activeTab = 'matches';
-			highlightedTarget = null;
-			const found = (tournament?.matches ?? []).find(
-				(m) => m.id?.toLowerCase() === val.toLowerCase()
-			);
-			if (found) tick().then(() => openMatchModal(found));
-			return;
-		}
-
-		const mappedTab = HASH_TAB_MAP[key];
-		if (mappedTab) {
-			activeTab = mappedTab;
-			const supportsHighlight =
-				key === 'staff' ||
-				key === 'standings' ||
-				key === 'player' ||
-				key === 'qualifiers' ||
-				key === 'mappools';
-			highlightedTarget = supportsHighlight && val ? val.toLowerCase() : null;
-		}
-
-		if (val) scrollToHighlighted();
-	}
-
 	afterNavigate(({ to }) => {
 		if (to?.url.hash && highlightedTarget) {
 			scrollToHighlighted();
@@ -421,14 +399,7 @@
 	});
 
 	$effect(() => {
-		if (typeof document === 'undefined' || !tournament) return;
-		const rawHash = page.url.hash.replace(/^#/, '');
-		if (!rawHash) {
-			highlightedTarget = null;
-			return;
-		}
-		const { key, val } = parseHashFragment(rawHash);
-		applyHashNavigation(key, val);
+		if (highlightedTarget) scrollToHighlighted();
 	});
 
 	function podiumStyle(rank: number): { border: string; badge: string; label: string } {
@@ -461,10 +432,9 @@
 		if (rank <= 8) return 'bg-pink-500/15 text-pink-300 border-pink-500/30';
 		return 'bg-[#1C1C1C] text-gray-300 border-[#3C3C3C]';
 	}
-	const seoMatch = $derived(selectedMatch ?? data.initialMatch ?? null);
 	const seo = $derived(
 		tournament
-			? buildTournamentDetailSeo(tournament, data.origin ?? page.url.origin, seoMatch)
+			? buildTournamentDetailSeo(tournament, data.origin ?? page.url.origin, selectedMatch)
 			: null
 	);
 </script>
@@ -495,6 +465,36 @@
 		<title>Tournament - osu!droid Hub</title>
 	{/if}
 </svelte:head>
+
+{#snippet tabLink(tab: TournamentTab, label: string)}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -->
+	<a
+		href={viewHref({ tab })}
+		aria-current={activeTab === tab ? 'page' : undefined}
+		data-sveltekit-reset="false"
+		class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab === tab
+			? 'bg-pink-600 text-white'
+			: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
+	>
+		{label}
+	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{/snippet}
+
+{#snippet qualifierViewLink(view: 'individual' | 'team', label: string)}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -->
+	<a
+		href={viewHref({ tab: 'qualifiers', view: view === 'team' ? view : null })}
+		aria-current={qualifierView === view ? 'true' : undefined}
+		data-sveltekit-reset="false"
+		class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors {qualifierView === view
+			? 'bg-pink-600 text-white'
+			: 'text-gray-400 hover:text-white'}"
+	>
+		{label}
+	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{/snippet}
 
 <SearchBar />
 
@@ -674,66 +674,24 @@
 				</section>
 			{/if}
 
-			<div class="flex flex-wrap gap-2 border-b border-[#3C3C3C] pb-3">
-				<button
-					type="button"
-					onclick={() => (activeTab = 'standings')}
-					class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab ===
-					'standings'
-						? 'bg-pink-600 text-white'
-						: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
-				>
-					Standings ({tournament.standings.length})
-				</button>
+			<nav
+				aria-label="Tournament sections"
+				class="flex flex-wrap gap-2 border-b border-[#3C3C3C] pb-3"
+			>
+				{@render tabLink('standings', `Standings (${tournament.standings.length})`)}
 				{#if (tournament.matches?.length ?? 0) > 0}
-					<button
-						type="button"
-						onclick={() => (activeTab = 'matches')}
-						class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab ===
-						'matches'
-							? 'bg-pink-600 text-white'
-							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
-					>
-						Bracket & Matches ({tournament.matches?.length ?? 0})
-					</button>
+					{@render tabLink('matches', `Bracket & Matches (${tournament.matches?.length ?? 0})`)}
 				{/if}
 				{#if (tournament.mappools?.length ?? 0) > 0}
-					<button
-						type="button"
-						onclick={() => (activeTab = 'mappools')}
-						class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab ===
-						'mappools'
-							? 'bg-pink-600 text-white'
-							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
-					>
-						Mappools ({totalMaps})
-					</button>
+					{@render tabLink('mappools', `Mappools (${totalMaps})`)}
 				{/if}
 				{#if hasIndvQualifiers || hasTeamQualifiers}
-					<button
-						type="button"
-						onclick={() => (activeTab = 'qualifiers')}
-						class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab ===
-						'qualifiers'
-							? 'bg-pink-600 text-white'
-							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
-					>
-						Qualifiers ({activeQualifiers.length})
-					</button>
+					{@render tabLink('qualifiers', `Qualifiers (${activeQualifiers.length})`)}
 				{/if}
 				{#if (tournament.staff?.length ?? 0) > 0}
-					<button
-						type="button"
-						onclick={() => (activeTab = 'staff')}
-						class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors {activeTab ===
-						'staff'
-							? 'bg-pink-600 text-white'
-							: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#343434]'}"
-					>
-						Staff ({totalStaff})
-					</button>
+					{@render tabLink('staff', `Staff (${totalStaff})`)}
 				{/if}
-			</div>
+			</nav>
 
 			{#if activeTab === 'standings'}
 				<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
@@ -963,10 +921,20 @@
 				<TournamentBracket
 					matches={tournament.matches ?? []}
 					{uidAliases}
-					onSelectMatch={openMatchModal}
+					viewMode={view?.matchesView}
+					round={view?.round}
+					bracketHref={viewHref({ tab: 'matches' })}
+					listHref={viewHref({ tab: 'matches', view: 'list' })}
+					onSelectMatch={openMatch}
+					onRoundChange={handleBracketRoundChange}
 				/>
 			{:else if activeTab === 'mappools'}
-				<TournamentMappools mappools={tournament.mappools ?? []} {highlightedTarget} />
+				<TournamentMappools
+					mappools={tournament.mappools ?? []}
+					round={view?.round}
+					roundHref={(round) => viewHref({ tab: 'mappools', round })}
+					{highlightedTarget}
+				/>
 			{:else if activeTab === 'qualifiers'}
 				<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
 					<div
@@ -978,26 +946,14 @@
 								<div
 									class="flex items-center gap-1 bg-[#1D1D1D] border border-[#353535] rounded-lg p-0.5"
 								>
-									<button
-										type="button"
-										onclick={() => (qualifierView = 'individual')}
-										class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer {qualifierView ===
-										'individual'
-											? 'bg-pink-600 text-white'
-											: 'text-gray-400 hover:text-white'}"
-									>
-										Individual ({tournament.qualifiers?.length ?? 0})
-									</button>
-									<button
-										type="button"
-										onclick={() => (qualifierView = 'team')}
-										class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer {qualifierView ===
-										'team'
-											? 'bg-pink-600 text-white'
-											: 'text-gray-400 hover:text-white'}"
-									>
-										Team ({tournament.teamQualifiers?.length ?? 0})
-									</button>
+									{@render qualifierViewLink(
+										'individual',
+										`Individual (${tournament.qualifiers?.length ?? 0})`
+									)}
+									{@render qualifierViewLink(
+										'team',
+										`Team (${tournament.teamQualifiers?.length ?? 0})`
+									)}
 								</div>
 							{/if}
 						</div>

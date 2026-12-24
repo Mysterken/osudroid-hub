@@ -157,7 +157,7 @@ function buildPlayerTournamentBadge(
 function buildStaffTournamentBadge(
 	entry: TournamentHistoryEntry,
 	roles: string[],
-	staffHash: string
+	staffSuffix: string
 ): ProfileBadge {
 	const isMulti = roles.length > 1;
 	const primaryRole = roles[0] ?? 'Staff';
@@ -176,7 +176,7 @@ function buildStaffTournamentBadge(
 		accentColor: isSponsorOnly ? '#34d399' : '#a78bfa',
 		icon: isSponsorOnly ? 'heart' : 'shield',
 		awardedAt: entry.endDate ?? entry.startDate,
-		href: `/tournaments/${entry.slug}${staffHash}`
+		href: `/tournaments/${entry.slug}${staffSuffix}`
 	};
 }
 
@@ -213,7 +213,7 @@ export function getPlayerBadges(
 	};
 
 	const standingsHash = username ? `#standings=${encodeURIComponent(username)}` : '';
-	const staffHash = username ? `#staff=${encodeURIComponent(username)}` : '';
+	const staffSuffix = `?tab=staff${username ? `#staff=${encodeURIComponent(username)}` : ''}`;
 
 	const staffBySlug = new Map<string, { entry: TournamentHistoryEntry; roles: string[] }>();
 
@@ -232,7 +232,7 @@ export function getPlayerBadges(
 	}
 
 	for (const { entry, roles } of staffBySlug.values()) {
-		pushUnique(buildStaffTournamentBadge(entry, roles, staffHash));
+		pushUnique(buildStaffTournamentBadge(entry, roles, staffSuffix));
 	}
 
 	for (const roleBadge of buildRoleBadges(flags)) {

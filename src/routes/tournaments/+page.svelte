@@ -131,7 +131,7 @@
 		};
 	});
 
-	type SearchHit = { kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; hash: string };
+	type SearchHit = { kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; suffix: string };
 
 	function collectMatchingPlayers(t: TournamentSummary, q: string): SvelteSet<string> {
 		const matched = new SvelteSet<string>();
@@ -151,12 +151,12 @@
 		items: Iterable<string>,
 		q: string,
 		kind: SearchHit['kind'],
-		toHash: (item: string) => string
+		toSuffix: (item: string) => string
 	): void {
 		for (const item of items) {
 			if (hits.length >= 3) break;
 			if (item.toLowerCase().includes(q)) {
-				hits.push({ kind, label: item, hash: toHash(item) });
+				hits.push({ kind, label: item, suffix: toSuffix(item) });
 			}
 		}
 	}
@@ -186,14 +186,14 @@
 			idx?.staff ?? [],
 			q,
 			'Staff',
-			(staffName) => `#staff=${encodeURIComponent(staffName)}`
+			(staffName) => `?tab=staff#staff=${encodeURIComponent(staffName)}`
 		);
 		appendCategoryHits(
 			hits,
 			idx?.maps ?? [],
 			q,
 			'Map',
-			(mapLabel) => `#mappools=${encodeURIComponent(mapLabel)}`
+			(mapLabel) => `?tab=mappools#mappools=${encodeURIComponent(mapLabel)}`
 		);
 
 		return hits;
@@ -453,7 +453,7 @@
 										{#each hits as hit (`${tournament.slug}-${hit.kind}-${hit.label}`)}
 											<!-- eslint-disable svelte/no-navigation-without-resolve -->
 											<a
-												href={`${resolve(`tournaments/${tournament.slug}`)}${hit.hash}`}
+												href={`${resolve(`tournaments/${tournament.slug}`)}${hit.suffix}`}
 												class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/30 text-[11px] text-pink-200 max-w-full transition-colors"
 											>
 												<!-- eslint-enable svelte/no-navigation-without-resolve -->

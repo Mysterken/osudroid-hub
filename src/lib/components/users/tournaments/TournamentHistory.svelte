@@ -31,7 +31,9 @@
 	function buildEntryHref(entry: PlayerTournamentEntry): string {
 		const base = resolve(`tournaments/${entry.slug}`);
 		const target = username ? `=${encodeURIComponent(username)}` : '';
-		return entry.kind === 'staff' ? `${base}#staff${target}` : `${base}#standings${target}`;
+		return entry.kind === 'staff'
+			? `${base}?tab=staff#staff${target}`
+			: `${base}#standings${target}`;
 	}
 
 	function placementBadgeClasses(entry: PlayerTournamentEntry): string {
