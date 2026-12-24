@@ -25,14 +25,52 @@ The full schema is in `src/lib/models/medal.ts`. Every `name` and `description` 
 `id` values are what the database stores: never reuse one for a different medal. Changing a rule
 does not take away medals already earned. `"secret": true` hides a medal until it is earned.
 
-A rule is a list of conditions that must all hold. Each has a `metric`, an `op` (`>=`, `<=`, `==`,
-`in`, `includes`) and a `value`. Unknown data never satisfies a condition.
+A rule is a list of conditions that must all hold. Each has a `metric`, an `op` and a `value`.
+Unknown data never satisfies a condition.
 
-| `type`       | Checked against                          | Metrics                                                                                                               |
-| ------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `player`     | a player's totals                        | `playcount`, `rankedScore`, `pp`, `globalRank`, `countryRank`, `accuracy` (0-100), `accountAgeDays`, `daysSinceLogin` |
-| `score`      | one score that must meet every condition | `combo`, `score`, `pp`, `accuracy` (0-100), `miss`, `grade`, `mods`, `speed`, `mapRank`, `monthDay` (`MM-DD`, UTC)    |
-| `tournament` | the official tournament files            | `editions`, `wins`, `podiums`, `bestPlacement`, `staffed`, `qualifiers`, `matchScores`, `flawlessMatchScores`         |
+| `op`       | Holds when                                                                |
+| ---------- | ------------------------------------------------------------------------- |
+| `>=`, `<=` | the number is at least, or at most, `value`                               |
+| `==`       | equal to `value` (text is case-sensitive)                                 |
+| `in`       | one of the listed values                                                  |
+| `includes` | a list holds all of `value`; text contains it, ignoring case              |
+| `any`      | a list holds at least one of `value`                                      |
+| `excludes` | a list holds none of `value`                                              |
+| `only`     | a list holds exactly `value` (for `mods`, replay-version markers ignored) |
+
+| `type`       | Checked against                          | Metrics                                                                                                                                                          |
+| ------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `player`     | a player's totals                        | `playcount`, `rankedScore`, `pp`, `globalRank`, `countryRank`, `accuracy` (0-100), `accountAgeDays`, `daysSinceLogin`                                            |
+| `score`      | one score that must meet every condition | `combo`, `score`, `pp`, `accuracy` (0-100), `miss`, `perfect` (300s), `good` (100s), `bad` (50s), `grade`, `mods`, `speed`, `mapRank`, `monthDay` (`MM-DD`, UTC) |
+| `tournament` | the official tournament files            | `editions`, `wins`, `podiums`, `bestPlacement`, `staffed`, `qualifiers`, `matchScores`, `flawlessMatchScores`                                                    |
+
+Score metrics about the map, read from its MD5 and its "Artist - Title (Mapper) [Difficulty]" name:
+`map` (MD5), `artist`, `title`, `mapper`, `difficulty`, `name` ("Artist - Title"). Also `minute` (of
+the hour, UTC), `accuracyTail` (93.45% gives 345) and `comboShort`, the combo missing from the
+highest one, which needs `"maxCombo": { "<md5>": 1234 }` beside the conditions.
+
+For example, a full combo of one made-up map:
+
+```json
+{
+	"type": "score",
+	"all": [
+		{ "metric": "map", "op": "in", "value": ["0123456789abcdef0123456789abcdef"] },
+		{ "metric": "miss", "op": "==", "value": 0 },
+		{ "metric": "comboShort", "op": "<=", "value": 0 }
+	],
+	"maxCombo": { "0123456789abcdef0123456789abcdef": 1234 }
+}
+```
+
+Rules over several scores:
+
+| `type`     | Fields                                 | Awarded for                                                            |
+| ---------- | -------------------------------------- | ---------------------------------------------------------------------- |
+| `collect`  | `all`, `count`, `equal` (`accuracy`)   | qualifying scores on `count` different maps, remembered between visits |
+| `sequence` | `steps`: a list of condition lists     | one score per step, in date order, within one response                 |
+| `streak`   | `count`, `same` (`artist` or `mapper`) | consecutive recent plays on different songs                            |
+| `gap`      | `days`, `minPlaycount`                 | a recent play following a break of that length                         |
 
 Checks a single condition cannot express are built in: `"type": "builtin"` with a `check` and, for
 some, `params`. `src/lib/models/medal.ts` lists them.

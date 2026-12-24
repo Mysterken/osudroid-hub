@@ -7,19 +7,43 @@ import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
 import type { ApiLeaderboardPlayer } from '#lib/services/osudroidApi.ts';
 import logger from '#lib/utils/logger.ts';
 import { getMedalSet } from './definitions.ts';
-import { evaluateMedals, type Facts, type ScoreFact } from './evaluate.ts';
-import { saveAwards } from './store.ts';
+import {
+	collectSightings,
+	completeCollection,
+	evaluateMedals,
+	type Award,
+	type Facts,
+	type ScoreFact
+} from './evaluate.ts';
+import { saveAwards, saveSightings } from './store.ts';
 
 const DAY_MS = 86_400_000;
+
+/** Awards for medals collected over several visits. */
+function collected(medals: MedalDefinition[], uid: number, facts: Facts): Award[] {
+	const sightings = collectSightings(medals, facts);
+	if (!sightings.length) return [];
+	const seen = saveSightings(uid, sightings);
+	return medals.flatMap(
+		(medal) =>
+			completeCollection(
+				medal,
+				seen.filter((s) => s.id === medal.id)
+			) ?? []
+	);
+}
 
 function record(build: () => Facts[]): void {
 	try {
 		const medals: MedalDefinition[] | undefined = getMedalSet()?.medals;
 		if (!medals?.length) return;
 		saveAwards(
-			build().flatMap((facts) =>
-				facts.uid ? [{ uid: facts.uid, awards: evaluateMedals(medals, facts) }] : []
-			)
+			build().flatMap((facts) => {
+				const { uid } = facts;
+				if (!uid) return [];
+				const awards = [...evaluateMedals(medals, facts), ...collected(medals, uid, facts)];
+				return [{ uid, awards }];
+			})
 		);
 	} catch (err) {
 		logger.warn({ err }, '⚠️ Could not record medals');
@@ -70,6 +94,8 @@ interface ProfilePlay {
 	MapBad?: number;
 	PlayedDate?: string;
 	Mods?: unknown;
+	MapHash?: string;
+	Filename?: string;
 }
 
 interface Profile {
@@ -102,6 +128,8 @@ function fromPlay(play: ProfilePlay): ScoreFact[] {
 			perfect: play.MapPerfect,
 			good: play.MapGood,
 			bad: play.MapBad,
+			map: play.MapHash,
+			filename: play.Filename,
 			...readMods(play.Mods)
 		}
 	];
@@ -120,6 +148,8 @@ function fromRow(row: BeatmapScore): ScoreFact {
 		perfect: row.perfect,
 		good: row.good,
 		bad: row.bad,
+		map: row.hash,
+		filename: row.filename,
 		...readMods(row.mods)
 	};
 }
@@ -129,6 +159,7 @@ export function observeProfile(profile: Profile): void {
 	record(() => {
 		const plays = [...(profile.Top50Plays ?? []), ...(profile.Last50Scores ?? [])];
 		const unique = [...new Map(plays.map((p) => [p.ScoreId, p])).values()];
+		const recent = new Set(profile.Last50Scores?.map((p) => p.ScoreId));
 		// Inactive players come back with 0 PP and a meaningless accuracy
 		const active = Boolean(profile.OverallPP);
 		return [
@@ -144,7 +175,9 @@ export function observeProfile(profile: Profile): void {
 					accountAgeDays: daysSince(profile.Registered),
 					daysSinceLogin: daysSince(profile.LastLogin)
 				},
-				scores: unique.flatMap(fromPlay)
+				scores: unique
+					.flatMap(fromPlay)
+					.map((fact) => ({ ...fact, recent: recent.has(fact.scoreId) }))
 			}
 		];
 	});

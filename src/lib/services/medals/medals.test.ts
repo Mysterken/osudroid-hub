@@ -180,6 +180,23 @@ describe('medal system', () => {
 		expect(getStoredMedals(3).map((s) => s.medalId)).toEqual(['home']);
 	});
 
+	it('remembers a collection between visits', () => {
+		const maps = ['a'.repeat(32), 'b'.repeat(32)];
+		write([
+			def('both', {
+				type: 'collect',
+				all: [{ metric: 'map', op: 'in', value: maps }],
+				count: 2
+			})
+		]);
+		const row = (hash: string, date: number) => ({ id: date, uid: 9, date, hash, mods: null });
+
+		observeBeatmapScores([row(maps[0], 100)] as never, 'score', 0);
+		expect(getStoredMedals(9)).toEqual([]);
+		observeBeatmapScores([row(maps[1], 200)] as never, 'score', 0);
+		expect(getStoredMedals(9)).toMatchObject([{ medalId: 'both', achievedAt: 200 }]);
+	});
+
 	it('never throws into the caller', () => {
 		write([def('a', plays(1))]);
 		configureMedalsDbPath(dir); // a directory cannot be opened as a database

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ChevronRightIcon } from '@lucide/svelte';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import Footer from '#lib/components/layouts/Footer.svelte';
@@ -8,6 +9,9 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import type { PageProps } from './$types';
+
+	/** Above this many medals the categories start folded. */
+	const OPEN_UP_TO = 60;
 
 	let { data }: PageProps = $props();
 	const view = $derived(data.medals);
@@ -45,16 +49,29 @@
 
 	{#each view.categories as category (category.id)}
 		{#if category.medals.length}
-			<section aria-labelledby="medals-{category.id}">
-				<h2 id="medals-{category.id}" class="mb-2 px-3 text-lg font-bold text-white tablet-sm:px-0">
-					{category.name}
-				</h2>
+			<!-- A large set starts folded, so the category list fits on a phone screen -->
+			<details open={view.total <= OPEN_UP_TO} class="group">
+				<summary
+					class="flex cursor-pointer list-none items-center gap-2 px-3 py-2 tablet-sm:px-0 [&::-webkit-details-marker]:hidden"
+				>
+					<ChevronRightIcon
+						size={18}
+						class="shrink-0 text-pink-400 transition-transform group-open:rotate-90"
+						aria-hidden="true"
+					/>
+					<h2 class="text-lg font-bold text-white">{category.name}</h2>
+					<span class="ml-auto text-sm text-gray-300">
+						{data.uid === null
+							? category.medals.length
+							: `${category.medals.filter((medal) => medal.earned).length}/${category.medals.length}`}
+					</span>
+				</summary>
 				<ul class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2 px-3 tablet-sm:px-0">
 					{#each category.medals as medal (medal.id)}
 						<li><MedalCard {medal} showState={data.uid !== null} /></li>
 					{/each}
 				</ul>
-			</section>
+			</details>
 		{/if}
 	{/each}
 </ContentLayout>

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Medals (`/medals`):** players collect medals from their plays, ranks and tournament results. A profile card shows the latest ones, and `/medals?uid=…` lists every medal with what a player has earned and by when. Available in English and French.
 - Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), without extra requests to osu!droid. A locked medal may simply not have been seen yet.
+- Medal rules can look at the map played (hash, artist, title, mapper, difficulty), combine or exclude mods, count several maps over time and follow recent plays. On a large set the medal categories start folded.
 - **Bring your own medals:** each deployment supplies its medal file and icons, reloaded on change. See `examples/medals/README.md`. Earned medals are stored in `data/medals.db`.
 
 ### Fixed

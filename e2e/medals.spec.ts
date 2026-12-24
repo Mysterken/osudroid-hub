@@ -19,6 +19,16 @@ test.describe('medals', () => {
 		await expect(icon).toHaveJSProperty('naturalWidth', 64);
 	});
 
+	test('a category can be folded away', async ({ page }) => {
+		await page.goto(`${BASE}/medals`);
+
+		const secret = page.getByRole('heading', { name: 'Secret medal' });
+		const category = page.locator('details').filter({ has: secret });
+		await expect(secret).toBeVisible();
+		await category.locator('summary').click();
+		await expect(secret).toBeHidden();
+	});
+
 	test('a player sees earned and locked medals, with a date for earned ones', async ({ page }) => {
 		await page.goto(`${BASE}/medals?uid=${PLAYER}`);
 

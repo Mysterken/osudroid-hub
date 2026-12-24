@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Award } from './evaluate.ts';
+import type { Award, Sighting } from './evaluate.ts';
 
 export interface StoredMedal {
 	medalId: string;
@@ -42,6 +42,15 @@ function getDb(): DatabaseSync {
 			score_id INTEGER,
 			PRIMARY KEY (uid, medal_id)
 		) WITHOUT ROWID;
+		CREATE TABLE IF NOT EXISTS medal_progress (
+			uid INTEGER NOT NULL,
+			medal_id TEXT NOT NULL,
+			map TEXT NOT NULL,
+			value INTEGER NOT NULL,
+			date INTEGER NOT NULL,
+			score_id INTEGER NOT NULL,
+			PRIMARY KEY (uid, medal_id, map, value)
+		) WITHOUT ROWID;
 	`);
 	db = opened;
 	return db;
@@ -74,6 +83,28 @@ export function saveAwards(entries: Array<{ uid: number; awards: Award[] }>): vo
 		database.exec('ROLLBACK');
 		throw error;
 	}
+}
+
+/** Remember sightings and return everything seen so far for the medals they concern. */
+export function saveSightings(uid: number, sightings: Sighting[]): Sighting[] {
+	const database = getDb();
+	const insert = database.prepare(
+		`INSERT INTO medal_progress (uid, medal_id, map, value, date, score_id)
+		 VALUES (?, ?, ?, ?, ?, ?)
+		 ON CONFLICT (uid, medal_id, map, value) DO UPDATE SET
+			date = excluded.date, score_id = excluded.score_id
+		 WHERE excluded.date < medal_progress.date`
+	);
+	for (const { id, map, value, date, scoreId } of sightings) {
+		insert.run(uid, id, map, value, date, scoreId);
+	}
+	const select = database.prepare(
+		`SELECT medal_id AS id, map, value, date, score_id AS scoreId
+		 FROM medal_progress WHERE uid = ? AND medal_id = ?`
+	);
+	return [...new Set(sightings.map((s) => s.id))].flatMap(
+		(id) => select.all(uid, id) as unknown as Sighting[]
+	);
 }
 
 export function getStoredMedals(uid: number): StoredMedal[] {

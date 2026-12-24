@@ -29,6 +29,22 @@ export interface ScoreFact {
 	perfect?: number;
 	good?: number;
 	bad?: number;
+	/** MD5 of the map. */
+	map?: string;
+	/** "Artist - Title (Mapper) [Difficulty]". */
+	filename?: string;
+	/** Listed among the player's recent plays. */
+	recent?: boolean;
+}
+
+/** A qualifying score counting towards a `collect` medal. */
+export interface Sighting {
+	id: string;
+	map: string;
+	/** The value that must be shared across maps, or 0. */
+	value: number;
+	date: number;
+	scoreId: number;
 }
 
 export interface TournamentFact {
@@ -55,25 +71,76 @@ export interface Award {
 }
 
 type Condition = Extract<MedalRule, { type: 'score' | 'player' | 'tournament' }>['all'][number];
+type ScoreCondition = Extract<MedalRule, { type: 'score' }>['all'][number];
+type MaxCombos = Record<string, number>;
+
+/** Markers upstream lists among the mods that do not change how a map plays. */
+const notAMod = /^RV\d+$/;
 
 function holds(actual: unknown, { op, value }: Condition): boolean {
 	if (actual === undefined) return false;
 	if (op === 'in') return Array.isArray(value) && value.includes(actual as string);
-	if (op === 'includes') {
-		const wanted = Array.isArray(value) ? value : [String(value)];
-		return Array.isArray(actual) && wanted.every((item) => actual.includes(item));
-	}
 	if (op === '==') return actual === value;
-	if (typeof actual !== 'number' || typeof value !== 'number') return false;
-	return op === '>=' ? actual >= value : actual <= value;
+	if (op === '>=' || op === '<=') {
+		if (typeof actual !== 'number' || typeof value !== 'number') return false;
+		return op === '>=' ? actual >= value : actual <= value;
+	}
+	const wanted = Array.isArray(value) ? value : [String(value)];
+	if (typeof actual === 'string') {
+		const text = actual.toLowerCase();
+		return op === 'includes' && wanted.every((part) => text.includes(part.toLowerCase()));
+	}
+	if (!Array.isArray(actual)) return false;
+	const has = (item: string) => actual.includes(item);
+	switch (op) {
+		case 'includes':
+			return wanted.every(has);
+		case 'any':
+			return wanted.some(has);
+		case 'excludes':
+			return !wanted.some(has);
+		case 'only': {
+			const mods = actual.filter((mod) => !notAMod.test(String(mod)));
+			return mods.length === wanted.length && wanted.every(has);
+		}
+	}
 }
 
 const monthDay = (unix: number) => new Date(unix * 1000).toISOString().slice(5, 10);
 
-function scoreValue(score: ScoreFact, metric: string): unknown {
-	if (metric === 'monthDay') return monthDay(score.date);
-	return score[metric as keyof ScoreFact];
+function nameParts(filename = '') {
+	const match = /^(.+?) - (.+) \((.+?)\) \[(.*)\]$/.exec(filename);
+	if (!match) return {};
+	const [, artist, title, mapper, difficulty] = match;
+	return { artist, title, mapper, difficulty, name: `${artist} - ${title}` };
 }
+
+function scoreValue(score: ScoreFact, metric: string, maxCombo?: MaxCombos): unknown {
+	switch (metric) {
+		case 'monthDay':
+			return monthDay(score.date);
+		case 'minute':
+			return new Date(score.date * 1000).getUTCMinutes();
+		case 'accuracyTail':
+			// The last digit before the point and both decimals: 93.45% gives 345
+			return score.accuracy === undefined ? undefined : Math.round(score.accuracy * 100) % 1000;
+		case 'comboShort': {
+			const max = score.map ? maxCombo?.[score.map] : undefined;
+			return max === undefined || score.combo === undefined ? undefined : max - score.combo;
+		}
+		case 'artist':
+		case 'title':
+		case 'mapper':
+		case 'difficulty':
+		case 'name':
+			return nameParts(score.filename)[metric];
+		default:
+			return score[metric as keyof ScoreFact];
+	}
+}
+
+const meets = (score: ScoreFact, all: ScoreCondition[], maxCombo?: MaxCombos) =>
+	all.every((c) => holds(scoreValue(score, c.metric, maxCombo), c));
 
 function tournamentTotals(facts: TournamentFact[]) {
 	const slugs = (keep: (f: TournamentFact) => boolean) =>
@@ -110,9 +177,23 @@ function applyRule(rule: MedalRule, facts: Facts, scores: ScoreFact[]): Omit<Awa
 			return rule.all.every((c) => holds(player[c.metric], c)) ? {} : null;
 		}
 		case 'score':
-			return (
-				firstScore(scores, (s) => rule.all.every((c) => holds(scoreValue(s, c.metric), c))) ?? null
-			);
+			return firstScore(scores, (s) => meets(s, rule.all, rule.maxCombo)) ?? null;
+		case 'sequence': {
+			let step = 0;
+			const last = scores.find((s) => meets(s, rule.steps[step]) && ++step === rule.steps.length);
+			return last ? { achievedAt: last.date, scoreId: last.scoreId } : null;
+		}
+		case 'streak':
+			return applyStreak(rule, scores) ?? null;
+		case 'gap': {
+			if ((facts.player?.playcount ?? 0) < rule.minPlaycount) return null;
+			const recent = scores.filter((s) => s.recent);
+			const back = recent.find((s, i) => i > 0 && s.date - recent[i - 1].date >= rule.days * 86400);
+			return back ? { achievedAt: back.date, scoreId: back.scoreId } : null;
+		}
+		// Needs what earlier visits saw: see `collectSightings` and `completeCollection`
+		case 'collect':
+			return null;
 		case 'tournament': {
 			// The date is that of the record which first made every condition true
 			const records = [...(facts.tournament ?? [])].sort((a, b) => a.date - b.date);
@@ -126,6 +207,24 @@ function applyRule(rule: MedalRule, facts: Facts, scores: ScoreFact[]): Omit<Awa
 		}
 		case 'builtin':
 			return applyBuiltin(rule, facts, scores) ?? null;
+	}
+}
+
+function applyStreak(
+	rule: Extract<MedalRule, { type: 'streak' }>,
+	scores: ScoreFact[]
+): Omit<Award, 'id'> | undefined {
+	let run: string[] = [];
+	let current: string | undefined;
+	for (const score of scores.filter((s) => s.recent)) {
+		const parts = nameParts(score.filename);
+		const by = parts[rule.same];
+		const song = parts.name ?? '';
+		if (by === undefined) run = [];
+		else if (by !== current || run.includes(song)) run = [song];
+		else run.push(song);
+		current = by;
+		if (run.length >= rule.count) return { achievedAt: score.date, scoreId: score.scoreId };
 	}
 }
 
@@ -168,4 +267,31 @@ export function evaluateMedals(medals: MedalDefinition[], facts: Facts): Award[]
 		const award = applyRule(medal.rule, facts, scores);
 		return award ? [{ id: medal.id, ...award }] : [];
 	});
+}
+
+/** The scores among `facts` that count towards a `collect` medal. */
+export function collectSightings(medals: MedalDefinition[], facts: Facts): Sighting[] {
+	return medals.flatMap(({ id, rule }) => {
+		if (rule.type !== 'collect') return [];
+		return (facts.scores ?? []).flatMap((score) => {
+			const shared = rule.equal ? score[rule.equal] : 0;
+			if (!score.map || shared === undefined || !meets(score, rule.all)) return [];
+			const { map, date, scoreId } = score;
+			return [{ id, map, value: Math.round(shared * 100), date, scoreId }];
+		});
+	});
+}
+
+/** The award for a `collect` medal, once enough maps have been seen. */
+export function completeCollection(medal: MedalDefinition, seen: Sighting[]): Award | undefined {
+	const { rule, id } = medal;
+	if (rule.type !== 'collect') return undefined;
+	const groups = new Map<number, Map<string, number>>();
+	for (const { map, value, date } of [...seen].sort((a, b) => a.date - b.date)) {
+		const maps = groups.get(value) ?? new Map<string, number>();
+		groups.set(value, maps);
+		if (maps.has(map)) continue;
+		maps.set(map, date);
+		if (maps.size >= rule.count) return { id, achievedAt: date };
+	}
 }

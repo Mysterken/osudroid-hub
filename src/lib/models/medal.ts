@@ -13,7 +13,7 @@ const localizedText = v.object({
 function condition<const M extends readonly string[]>(metrics: M) {
 	return v.object({
 		metric: v.picklist(metrics),
-		op: v.picklist(['>=', '<=', '==', 'in', 'includes']),
+		op: v.picklist(['>=', '<=', '==', 'in', 'includes', 'any', 'only', 'excludes']),
 		value: v.union([v.number(), v.string(), v.array(v.string())])
 	});
 }
@@ -39,12 +39,28 @@ const scoreMetrics = [
 	'pp',
 	'accuracy',
 	'miss',
+	'perfect',
+	'good',
+	'bad',
 	'grade',
 	'mods',
 	'speed',
 	'mapRank',
-	'monthDay'
+	'monthDay',
+	'minute',
+	'accuracyTail',
+	'comboShort',
+	'map',
+	'artist',
+	'title',
+	'mapper',
+	'difficulty',
+	'name'
 ] as const;
+
+const count = v.pipe(v.number(), v.integer(), v.minValue(1));
+/** Highest combo of each map, by MD5: what `comboShort` is measured against. */
+const maxCombos = v.optional(v.record(v.string(), count));
 
 const tournamentMetrics = [
 	'editions',
@@ -59,7 +75,28 @@ const tournamentMetrics = [
 
 const ruleSchema = v.variant('type', [
 	v.object({ type: v.literal('player'), all: conditions(playerMetrics) }),
-	v.object({ type: v.literal('score'), all: conditions(scoreMetrics) }),
+	v.object({ type: v.literal('score'), all: conditions(scoreMetrics), maxCombo: maxCombos }),
+	/** Qualifying scores on several different maps, remembered from one visit to the next. */
+	v.object({
+		type: v.literal('collect'),
+		all: conditions(scoreMetrics),
+		count,
+		/** The maps counted must also share this value. */
+		equal: v.optional(v.picklist(['accuracy']))
+	}),
+	/** One score per step, each set after the one before. */
+	v.object({
+		type: v.literal('sequence'),
+		steps: v.pipe(v.array(conditions(scoreMetrics)), v.minLength(2))
+	}),
+	/** Consecutive recent plays, on different songs, by one artist or mapper. */
+	v.object({ type: v.literal('streak'), count, same: v.picklist(['artist', 'mapper']) }),
+	/** A recent play following a long break. */
+	v.object({
+		type: v.literal('gap'),
+		days: v.pipe(v.number(), v.minValue(1)),
+		minPlaycount: v.optional(count, 1)
+	}),
 	v.object({ type: v.literal('tournament'), all: conditions(tournamentMetrics) }),
 	v.variant('check', [
 		v.object({ type: v.literal('builtin'), check: v.literal('combo-matches-uid') }),
