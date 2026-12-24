@@ -6,9 +6,15 @@
 	import { AlertCircleIcon } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 
-	let status = page.status;
-	let message = page.error?.message || 'An unexpected error occurred.';
+	const status = $derived(page.status);
+	const title = $derived(status === 404 ? 'Page Not Found' : 'Something went wrong');
+	const message = $derived(page.error?.message || 'An unexpected error occurred.');
 </script>
+
+<svelte:head>
+	<title>{title} - osu!droid Hub</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
 
 <div class="flex min-h-dvh flex-col">
 	<SearchBar />
@@ -31,7 +37,7 @@
 
 				<!-- Title -->
 				<h2 class="text-2xl font-semibold text-gray-300 mb-2 animate-fade-in delay-100">
-					{status === 404 ? 'Page Not Found' : 'Something went wrong'}
+					{title}
 				</h2>
 
 				<!-- Message -->
