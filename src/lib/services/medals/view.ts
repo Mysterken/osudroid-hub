@@ -1,0 +1,63 @@
+import type { MedalPageView, MedalView } from '#lib/models/medal.ts';
+import type { Locale } from '#lib/paraglide/runtime.js';
+import logger from '#lib/utils/logger.ts';
+import { getMedalSet } from './definitions.ts';
+import { evaluateMedals } from './evaluate.ts';
+import { getStoredMedals, type StoredMedal } from './store.ts';
+import { getTournamentFacts } from './tournamentFacts.ts';
+
+/** Stored awards plus tournament medals, which are worked out from the files every time. */
+function earnedBy(uid: number): Map<
+	string,
+	Omit<StoredMedal, 'medalId' | 'firstSeenAt'> & {
+		firstSeenAt: number | null;
+	}
+> {
+	const earned = new Map<string, { achievedAt: number | null; firstSeenAt: number | null }>();
+	try {
+		for (const { medalId, ...dates } of getStoredMedals(uid)) earned.set(medalId, dates);
+	} catch (err) {
+		logger.warn({ err }, '⚠️ Could not read stored medals');
+	}
+	try {
+		const tournament = (getMedalSet()?.medals ?? []).filter((m) => m.rule.type === 'tournament');
+		for (const award of evaluateMedals(tournament, { uid, tournament: getTournamentFacts(uid) })) {
+			earned.set(award.id, { achievedAt: award.achievedAt || null, firstSeenAt: null });
+		}
+	} catch (err) {
+		logger.warn({ err }, '⚠️ Could not work out tournament medals');
+	}
+	return earned;
+}
+
+/** Every medal in one language, marked with what `uid` has earned. */
+export function getMedalView(uid: number | null, locale: Locale): MedalPageView {
+	const set = getMedalSet();
+	if (!set) return { enabled: false, categories: [], earnedCount: 0, total: 0 };
+
+	const earned = uid === null ? new Map() : earnedBy(uid);
+	let earnedCount = 0;
+
+	const toView = (medal: (typeof set.medals)[number]): MedalView => {
+		const dates = earned.get(medal.id);
+		if (dates) earnedCount++;
+		const hidden = medal.secret && !dates;
+		return {
+			id: medal.id,
+			name: hidden ? null : medal.name[locale],
+			description: hidden ? null : medal.description[locale],
+			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
+			earned: Boolean(dates),
+			achievedAt: dates?.achievedAt ?? null,
+			firstSeenAt: dates?.firstSeenAt ?? null
+		};
+	};
+
+	const categories = set.categories.map((category) => ({
+		id: category.id,
+		name: category.name[locale],
+		medals: set.medals.filter((m) => m.category === category.id).map(toView)
+	}));
+
+	return { enabled: true, categories, earnedCount, total: set.medals.length };
+}

@@ -1,0 +1,46 @@
+{
+	"categories": [
+		{ "id": "getting-started", "name": { "en": "Getting started", "fr": "Premiers pas" } },
+		{ "id": "events", "name": { "en": "Events", "fr": "Évènements" } }
+	],
+	"medals": [
+		{
+			"id": "example-first-hundred",
+			"category": "getting-started",
+			"name": { "en": "Example: warming up", "fr": "Exemple : échauffement" },
+			"description": { "en": "Play 100 times.", "fr": "Jouer 100 parties." },
+			"icon": "example-circle.svg",
+			"rule": { "type": "player", "all": [{ "metric": "playcount", "op": ">=", "value": 100 }] }
+		},
+		{
+			"id": "example-combo",
+			"category": "getting-started",
+			"name": { "en": "Example: chain of 100", "fr": "Exemple : série de 100" },
+			"description": { "en": "Reach a 100 combo.", "fr": "Atteindre un combo de 100." },
+			"icon": "example-square.svg",
+			"rule": { "type": "score", "all": [{ "metric": "combo", "op": ">=", "value": 100 }] }
+		},
+		{
+			"id": "example-secret",
+			"category": "getting-started",
+			"name": { "en": "Example: hidden one", "fr": "Exemple : la cachée" },
+			"description": {
+				"en": "A score of exactly 1,234,567.",
+				"fr": "Un score d'exactement 1 234 567."
+			},
+			"secret": true,
+			"rule": { "type": "score", "all": [{ "metric": "score", "op": "==", "value": 1234567 }] }
+		},
+		{
+			"id": "example-entrant",
+			"category": "events",
+			"name": { "en": "Example: took part", "fr": "Exemple : participation" },
+			"description": {
+				"en": "Appear in an official tournament.",
+				"fr": "Apparaître dans un tournoi officiel."
+			},
+			"icon": "example-circle.svg",
+			"rule": { "type": "tournament", "all": [{ "metric": "editions", "op": ">=", "value": 1 }] }
+		}
+	]
+}

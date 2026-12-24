@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { LoaderCircle, MedalIcon, Search, TrophyIcon } from '@lucide/svelte';
+	import { AwardIcon, LoaderCircle, MedalIcon, Search, TrophyIcon } from '@lucide/svelte';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { goto } from '$app/navigation';
 	import { toaster } from '#lib/utils/toaster.ts';
@@ -213,6 +213,15 @@
 		>
 			<MedalIcon size={18} class="tablet-sm:hidden" />
 			<span class="hidden tablet-sm:inline">{m.tournaments()}</span>
+		</a>
+
+		<a
+			href={localHref('/medals')}
+			class="flex items-center justify-center tablet-sm:px-3.5 size-10 tablet-sm:size-auto tablet-sm:py-2 bg-[#3C3C3C] hover:bg-[#4A4A4A] text-white font-semibold rounded-[10px] transition-colors whitespace-nowrap shrink-0"
+			aria-label={m.medals()}
+		>
+			<AwardIcon size={18} class="tablet-sm:hidden" />
+			<span class="hidden tablet-sm:inline">{m.medals()}</span>
 		</a>
 
 		<a

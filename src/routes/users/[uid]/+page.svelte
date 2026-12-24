@@ -30,6 +30,7 @@
 	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 	import { buildRoleBadges, type ProfileBadge } from '#lib/models/badge.ts';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
+	import ProfileMedals from '#lib/components/users/medals/ProfileMedals.svelte';
 
 	import { getLocale } from '#lib/paraglide/runtime.js';
 
@@ -356,6 +357,7 @@
 					/>
 					<ProfileBadges badges={allBadges} />
 				</div>
+				<ProfileMedals uid={user.UserId} />
 				{#if scanner}
 					<AnalyticsDashboard
 						{scanner}
@@ -413,6 +415,7 @@
 				/>
 				<ProfileBadges badges={allBadges} />
 			</div>
+			<ProfileMedals uid={user.UserId} />
 			{#if scanner}
 				<AnalyticsDashboard
 					{scanner}

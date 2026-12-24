@@ -28,4 +28,6 @@ extend-ignore-re = [
     '1[A-Za-z0-9_-]{35,}',
     '2\(ND\)|st\|nd\|rd\|th|2ND\b',
     'viet nam',
+    # French in the example medal set and its test
+    'Exemple',
 ]

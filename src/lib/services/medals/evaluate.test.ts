@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import type { MedalDefinition } from '#lib/models/medal.ts';
+import { evaluateMedals, type ScoreFact } from './evaluate.ts';
+
+function medal(id: string, rule: MedalDefinition['rule']): MedalDefinition {
+	const text = { en: id, fr: id };
+	return { id, category: 'c', name: text, description: text, secret: false, rule };
+}
+
+const score = (over: Partial<ScoreFact> = {}): ScoreFact => ({
+	scoreId: 1,
+	date: 1_700_000_000,
+	combo: 100,
+	...over
+});
+
+describe('evaluateMedals', () => {
+	it('awards a player rule when every condition holds, without a date', () => {
+		const rule = {
+			type: 'player' as const,
+			all: [{ metric: 'playcount' as const, op: '>=' as const, value: 10 }]
+		};
+		expect(evaluateMedals([medal('a', rule)], { player: { playcount: 10 } })).toEqual([
+			{ id: 'a' }
+		]);
+		expect(evaluateMedals([medal('a', rule)], { player: { playcount: 9 } })).toEqual([]);
+	});
+
+	it('never awards on a metric that is unknown', () => {
+		const rule = {
+			type: 'player' as const,
+			all: [{ metric: 'globalRank' as const, op: '<=' as const, value: 100 }]
+		};
+		expect(evaluateMedals([medal('a', rule)], { player: { playcount: 1 } })).toEqual([]);
+	});
+
+	it('requires one score to satisfy all conditions and dates it from the earliest one', () => {
+		const rule = {
+			type: 'score' as const,
+			all: [
+				{ metric: 'combo' as const, op: '>=' as const, value: 50 },
+				{ metric: 'mods' as const, op: 'includes' as const, value: ['HD', 'HR'] }
+			]
+		};
+		const awards = evaluateMedals([medal('a', rule)], {
+			scores: [
+				score({ scoreId: 3, date: 300, mods: ['HD', 'HR'] }),
+				score({ scoreId: 2, date: 200, mods: ['HR', 'HD', 'DT'] }),
+				score({ scoreId: 1, date: 100, mods: ['HD'] }),
+				score({ scoreId: 4, date: 50, mods: undefined })
+			]
+		});
+		expect(awards).toEqual([{ id: 'a', achievedAt: 200, scoreId: 2 }]);
+	});
+
+	it('matches grades with "in"', () => {
+		const rule = {
+			type: 'score' as const,
+			all: [{ metric: 'grade' as const, op: 'in' as const, value: ['X', 'XH'] }]
+		};
+		expect(evaluateMedals([medal('a', rule)], { scores: [score({ grade: 'S' })] })).toEqual([]);
+		expect(evaluateMedals([medal('a', rule)], { scores: [score({ grade: 'XH' })] })).toHaveLength(
+			1
+		);
+	});
+
+	it('dates a tournament rule from the record that reached the threshold', () => {
+		const rule = {
+			type: 'tournament' as const,
+			all: [{ metric: 'editions' as const, op: '>=' as const, value: 2 }]
+		};
+		const entry = (slug: string, date: number) => ({
+			slug,
+			date,
+			kind: 'player' as const,
+			placementRank: 8
+		});
+		expect(
+			evaluateMedals([medal('a', rule)], { tournament: [entry('x-2', 200), entry('x-1', 100)] })
+		).toEqual([{ id: 'a', achievedAt: 200 }]);
+		expect(
+			evaluateMedals([medal('a', rule)], { tournament: [entry('x-1', 100), entry('x-1', 100)] })
+		).toEqual([]);
+	});
+
+	it('runs the built-in checks', () => {
+		const builtin = (check: string, params?: Record<string, unknown>) =>
+			medal(check, { type: 'builtin', check, params } as MedalDefinition['rule']);
+		const ids = (defs: MedalDefinition[], scores: ScoreFact[], uid = 1234) =>
+			evaluateMedals(defs, { uid, scores }).map((a) => a.id);
+
+		expect(ids([builtin('combo-matches-uid')], [score({ combo: 234 })])).toEqual([
+			'combo-matches-uid'
+		]);
+		expect(ids([builtin('combo-matches-uid')], [score({ combo: 1000 })], 5000)).toHaveLength(1);
+		expect(ids([builtin('repeated-digits', { min: 1000 })], [score({ score: 7777 })])).toEqual([
+			'repeated-digits'
+		]);
+		expect(ids([builtin('repeated-digits', { min: 1000 })], [score({ score: 7770 })])).toEqual([]);
+		expect(
+			ids(
+				[builtin('equal-hits', { min: 2 })],
+				[score({ perfect: 3, good: 3, bad: 3 }), score({ perfect: 1, good: 1, bad: 1 })]
+			)
+		).toEqual(['equal-hits']);
+
+		const window = builtin('grades-in-window', { grades: ['S'], count: 3, hours: 12 });
+		const s = (scoreId: number, hours: number) =>
+			score({ scoreId, date: hours * 3600, grade: 'S' });
+		expect(ids([window], [s(1, 0), s(2, 5), s(3, 13)])).toEqual([]);
+		expect(evaluateMedals([window], { scores: [s(1, 0), s(2, 5), s(3, 10)] })).toEqual([
+			{ id: 'grades-in-window', achievedAt: 36_000, scoreId: 3 }
+		]);
+	});
+});

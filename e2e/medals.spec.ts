@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test';
+
+// This server loads the example medal set and the tournament fixtures (see playwright.config.ts)
+const BASE = 'http://127.0.0.1:4174';
+const PLAYER = 406407;
+
+test.describe('medals', () => {
+	// Headless Chrome counts as a crawler, for which the server itself fetches the profile upstream
+	test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/140.0' });
+
+	test('the medals page lists every medal by category and hides secret ones', async ({ page }) => {
+		await page.goto(`${BASE}/medals`);
+
+		await expect(page.getByRole('heading', { level: 1, name: 'Medals' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 2, name: 'Getting started' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Secret medal' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Example: hidden one' })).toHaveCount(0);
+		const icon = page.locator('img[src="/api/medals/icons/example-square.svg"]');
+		await expect(icon).toHaveJSProperty('naturalWidth', 64);
+	});
+
+	test('a player sees earned and locked medals, with a date for earned ones', async ({ page }) => {
+		await page.goto(`${BASE}/medals?uid=${PLAYER}`);
+
+		const earned = page.getByRole('article').filter({ hasText: 'Example: took part' });
+		await expect(earned).toContainText('Earned by');
+		const locked = page.getByRole('article').filter({ hasText: 'Example: warming up' });
+		await expect(locked).toContainText('Locked');
+		await expect(page.getByText(`Player #${PLAYER} · 1 of 4 earned`)).toBeVisible();
+	});
+
+	test('the profile shows a medal card linking to the full list', async ({ page }) => {
+		await page.route(`**/api/users/${PLAYER}`, (route) =>
+			route.fulfill({
+				json: {
+					Source: 'api',
+					UserId: PLAYER,
+					Username: 'MedalTester',
+					Region: 'FR',
+					OverallPP: 1,
+					OverallScore: 1,
+					OverallAccuracy: 0.9,
+					OverallPlaycount: 1,
+					Top50Plays: [],
+					Last50Scores: []
+				}
+			})
+		);
+		await page.route('https://new.osudroid.moe/**', (route) => route.abort());
+
+		await page.goto(`${BASE}/users/${PLAYER}`);
+
+		await expect(page.getByText('1 of 4 earned').first()).toBeVisible();
+		await page.getByRole('link', { name: 'View all medals' }).first().click();
+		await expect(page).toHaveURL(`${BASE}/medals?uid=${PLAYER}`);
+	});
+
+	test('French page, navigation link, sitemap and phone width', async ({ page, request }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`${BASE}/fr/medals?uid=${PLAYER}`);
+
+		await expect(page.getByRole('heading', { level: 1, name: 'Médailles' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Exemple : participation' })).toBeVisible();
+		await expect(
+			page.getByRole('navigation').getByRole('link', { name: 'Médailles' })
+		).toHaveAttribute('href', '/fr/medals');
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(0);
+
+		const sitemap = await (await request.get(`${BASE}/sitemap.xml`)).text();
+		expect(sitemap).toContain('/medals</loc>');
+	});
+});

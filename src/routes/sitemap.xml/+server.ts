@@ -25,6 +25,7 @@ export const GET: RequestHandler = ({ url }) => {
 		{ loc: `${origin}/`, changefreq: 'daily', priority: '1.0' },
 		{ loc: `${origin}/leaderboard`, changefreq: 'hourly', priority: '0.9' },
 		{ loc: `${origin}/tournaments`, changefreq: 'weekly', priority: '0.9' },
+		{ loc: `${origin}/medals`, changefreq: 'weekly', priority: '0.7' },
 		{ loc: `${origin}/changelog`, changefreq: 'monthly', priority: '0.5' }
 	];
 

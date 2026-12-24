@@ -1,0 +1,86 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { Award } from './evaluate.ts';
+
+export interface StoredMedal {
+	medalId: string;
+	achievedAt: number | null;
+	firstSeenAt: number;
+}
+
+let dbPath = path.resolve(process.env.MEDALS_DB || 'data/medals.db');
+let db: DatabaseSync | null = null;
+
+/** Override the database path and close any open handle (primarily for tests). */
+export function configureMedalsDbPath(customPath: string): void {
+	closeMedalsDb();
+	dbPath = customPath;
+}
+
+export function closeMedalsDb(): void {
+	try {
+		db?.close();
+	} finally {
+		db = null;
+	}
+}
+
+function getDb(): DatabaseSync {
+	if (db) return db;
+
+	fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+	const opened = new DatabaseSync(dbPath, { timeout: 2000 });
+	// Earned medals cannot be rebuilt: later schema changes must only add to this
+	opened.exec(`
+		PRAGMA journal_mode = WAL;
+		CREATE TABLE IF NOT EXISTS player_medals (
+			uid INTEGER NOT NULL,
+			medal_id TEXT NOT NULL,
+			achieved_at INTEGER,
+			first_seen_at INTEGER NOT NULL,
+			score_id INTEGER,
+			PRIMARY KEY (uid, medal_id)
+		) WITHOUT ROWID;
+	`);
+	db = opened;
+	return db;
+}
+
+/** Record awards in one transaction. Nothing is removed, and a date only ever moves earlier. */
+export function saveAwards(entries: Array<{ uid: number; awards: Award[] }>): void {
+	if (!entries.some((e) => e.awards.length)) return;
+
+	const database = getDb();
+	const insert = database.prepare(
+		`INSERT INTO player_medals (uid, medal_id, achieved_at, first_seen_at, score_id)
+		 VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT (uid, medal_id) DO UPDATE SET
+			achieved_at = excluded.achieved_at, score_id = excluded.score_id
+		 WHERE excluded.achieved_at IS NOT NULL
+			AND (player_medals.achieved_at IS NULL OR excluded.achieved_at < player_medals.achieved_at)`
+	);
+	const now = Math.floor(Date.now() / 1000);
+
+	database.exec('BEGIN');
+	try {
+		for (const { uid, awards } of entries) {
+			for (const award of awards) {
+				insert.run(uid, award.id, award.achievedAt ?? null, now, award.scoreId ?? null);
+			}
+		}
+		database.exec('COMMIT');
+	} catch (error) {
+		database.exec('ROLLBACK');
+		throw error;
+	}
+}
+
+export function getStoredMedals(uid: number): StoredMedal[] {
+	return getDb()
+		.prepare(
+			`SELECT medal_id AS medalId, achieved_at AS achievedAt, first_seen_at AS firstSeenAt
+			 FROM player_medals WHERE uid = ?`
+		)
+		.all(uid) as unknown as StoredMedal[];
+}

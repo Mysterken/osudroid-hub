@@ -568,5 +568,20 @@
 	"mappools_empty": "Aucune map ne correspond à « {query} ».",
 	"mappools_download": "Télécharger le pack du mappool",
 	"mappools_picked_by": "• choisie par {name}",
-	"mappools_open_on_osu": "Ouvrir la beatmap sur osu!"
+	"mappools_open_on_osu": "Ouvrir la beatmap sur osu!",
+	"medals": "Médailles",
+	"medals_page_description": "Les médailles que les joueurs d’osu!droid peuvent obtenir avec leurs scores et leurs résultats en tournoi.",
+	"medals_progress": "{earned} sur {total} obtenues",
+	"medals_view_all": "Voir toutes les médailles",
+	"medals_none_yet": "Aucune médaille obtenue pour l’instant.",
+	"medals_earned": "Obtenue",
+	"medals_locked": "Verrouillée",
+	"medals_earned_by": "Obtenue au plus tard le {date}",
+	"medals_first_seen": "Vue pour la première fois le {date}",
+	"medals_secret": "Médaille secrète",
+	"medals_secret_description": "Obtenez-la pour la découvrir.",
+	"medals_collected_note": "Les médailles sont relevées sur les pages consultées sur ce site : une médaille verrouillée n’a peut-être simplement pas encore été vue.",
+	"medals_unavailable": "Aucune médaille n’est configurée sur ce site.",
+	"medals_player": "Joueur n°{uid}",
+	"medals_view_profile": "Ouvrir le profil"
 }
