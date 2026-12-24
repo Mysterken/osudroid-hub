@@ -626,6 +626,7 @@
 							type="search"
 							bind:value={standingsSearch}
 							placeholder="Filter players or placements..."
+							aria-label="Filter standings"
 							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 						/>
 					</div>
@@ -874,6 +875,7 @@
 							type="search"
 							bind:value={qualifiersSearch}
 							placeholder="Filter qualifier players..."
+							aria-label="Filter qualifiers"
 							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 						/>
 					</div>

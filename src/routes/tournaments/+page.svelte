@@ -246,13 +246,12 @@
 
 		<div
 			class="flex flex-wrap items-center gap-2 border-b border-[#383838] pb-3"
-			role="tablist"
+			role="group"
 			aria-label="Tournament Categories"
 		>
 			<button
 				type="button"
-				role="tab"
-				aria-selected={activeCategory === 'official'}
+				aria-pressed={activeCategory === 'official'}
 				onclick={() => (activeCategory = 'official')}
 				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
 				'official'
@@ -263,8 +262,7 @@
 			</button>
 			<button
 				type="button"
-				role="tab"
-				aria-selected={activeCategory === 'unofficial'}
+				aria-pressed={activeCategory === 'unofficial'}
 				onclick={() => (activeCategory = 'unofficial')}
 				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
 				'unofficial'

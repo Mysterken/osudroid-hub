@@ -183,6 +183,21 @@ test('older fragment links still select and highlight', async ({ page }) => {
 	await expect(page.locator('[data-highlight="true"]')).toBeInViewport();
 });
 
+test('search fields are labelled and pages have one main landmark', async ({ page }) => {
+	for (const [query, label] of [
+		['', 'Filter standings'],
+		['?tab=matches', 'Search matches'],
+		['?tab=qualifiers', 'Filter qualifiers']
+	]) {
+		await page.goto(CUP + query);
+		await expect(page.getByRole('main').getByRole('searchbox', { name: label })).toBeVisible();
+	}
+	for (const path of ['/', '/leaderboard', '/tournaments', '/changelog', '/nope']) {
+		await page.goto(path);
+		await expect(page.getByRole('main')).toHaveCount(1);
+	}
+});
+
 test('the bracket is rendered once and desktop scrolling leaves the URL alone', async ({
 	page,
 	request
@@ -206,8 +221,8 @@ test.describe('mobile', () => {
 
 	test('bracket rounds are addressable and back closes the match', async ({ page }) => {
 		await page.goto(`${CUP}?tab=matches&round=grand-finals`);
-		const round = (name: string) => page.getByRole('tab', { name, exact: true });
-		await expect(round('Grand Finals')).toHaveAttribute('aria-selected', 'true');
+		const round = (name: string) => page.getByRole('button', { name, exact: true });
+		await expect(round('Grand Finals')).toHaveAttribute('aria-current', 'true');
 		// The bracket sits below the fold, so only its horizontal position matters here
 		const card = page.locator('button:visible', { hasText: 'GF-1' }).first();
 		await expect
@@ -221,7 +236,7 @@ test.describe('mobile', () => {
 		await expectPath(page, `${CUP}?tab=matches&round=losers-finals`);
 		await round('Semi Finals').click();
 		await expectPath(page, `${CUP}?tab=matches&round=semifinals`);
-		await expect(round('Semi Finals')).toHaveAttribute('aria-selected', 'true');
+		await expect(round('Semi Finals')).toHaveAttribute('aria-current', 'true');
 
 		await openMatch(page, 'SF-1');
 		await expectPath(page, `${CUP}?tab=matches&round=semifinals&match=SF-1`);

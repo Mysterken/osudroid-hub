@@ -2,7 +2,7 @@
 	let { children } = $props();
 </script>
 
-<div
+<main
 	class="
 	bg-[#1E1E1E]
 	flex flex-col
@@ -20,4 +20,4 @@
 "
 >
 	{@render children?.()}
-</div>
+</main>

@@ -510,14 +510,13 @@
 			{#if columns.length > 1}
 				<div
 					class="flex tablet-sm:hidden items-center gap-1 overflow-x-auto pb-2 mb-3 border-b border-white/10 no-scrollbar"
-					role="tablist"
+					role="group"
 					aria-label="{title} rounds"
 				>
 					{#each columns as col, idx (col.round)}
 						<button
 							type="button"
-							role="tab"
-							aria-selected={activeIdx === idx}
+							aria-current={activeIdx === idx ? 'true' : undefined}
 							onclick={() => scrollToRound(isUpper ? upperTrackEl : lowerTrackEl, idx, isUpper)}
 							class="px-3 py-1.5 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer {activeIdx ===
 							idx
@@ -611,6 +610,7 @@
 				type="search"
 				bind:value={search}
 				placeholder="Search player, match ID, round..."
+				aria-label="Search matches"
 				class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 			/>
 		</div>
