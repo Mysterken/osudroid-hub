@@ -420,7 +420,11 @@ export class PlayerAnalyticsScanner {
 
 	private async scrapeDelta(signal: AbortSignal): Promise<void> {
 		let page = 0;
+		// A new best keeps its row's id and only gets a new date, so ids do not follow date order.
+		// Snapshots without dates can only be compared by id.
+		const newestSeen = Math.max(0, ...[...this.bestScores.values()].map((b) => b.date ?? 0));
 		let maxSeenId = this.lastScoreId;
+		let added = 0;
 		let reachedSeen = false;
 
 		while (!reachedSeen) {
@@ -435,19 +439,20 @@ export class PlayerAnalyticsScanner {
 			if (!Array.isArray(data) || !data.length) break;
 
 			for (const play of data) {
-				if (play.id <= this.lastScoreId) {
+				if (newestSeen ? play.date <= newestSeen : play.id <= this.lastScoreId) {
 					reachedSeen = true;
 					break;
 				}
 				if (play.id > maxSeenId) maxSeenId = play.id;
 				this.recordPlay(play);
+				added++;
 			}
 
 			if (data.length < 100) break;
 			page++;
 		}
 
-		if (maxSeenId > this.lastScoreId) {
+		if (added > 0) {
 			this.lastScoreId = maxSeenId;
 			this.pagesFetched = Math.max(this.pagesFetched, Math.ceil(this.stats.playCount / 100));
 			this.saveState();
@@ -511,13 +516,17 @@ export class PlayerAnalyticsScanner {
 	}
 
 	private recordPlay(play: BeatmapScore): void {
-		this.aggregatePlay(play);
-
-		if (!play.hash) return;
-		const hash = String(play.hash).toLowerCase();
+		const hash = play.hash ? String(play.hash).toLowerCase() : '';
 		const prevBest = this.bestScores.get(hash);
+		// The same row again with a new best: it is already counted
+		const improved = prevBest?.id === play.id;
 
-		if (prevBest) {
+		if (improved) this.aggregateImprovement(play, prevBest.mark);
+		else this.aggregatePlay(play);
+
+		if (!hash) return;
+
+		if (prevBest && !improved) {
 			this.stats.duplicateHashes = (this.stats.duplicateHashes || 0) + 1;
 		}
 
@@ -989,6 +998,14 @@ export class PlayerAnalyticsScanner {
 		this.aggregateModsAndPP(play);
 		this.aggregateTimeline(play.date);
 		this.aggregateMetadata(play.filename);
+	}
+
+	/** Totals of hits and plays stay as they were: the replaced score's share is not known. */
+	private aggregateImprovement(play: BeatmapScore, previousMark: string): void {
+		if (this.stats.grades[previousMark]) this.stats.grades[previousMark]--;
+		this.aggregateGrade(play.mark);
+		this.aggregateRecords(play);
+		this.aggregateModsAndPP(play);
 	}
 
 	private aggregateGrade(mark: string): void {
