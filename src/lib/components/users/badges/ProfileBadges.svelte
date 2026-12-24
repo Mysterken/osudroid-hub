@@ -3,6 +3,7 @@
 	import type { BadgeCategory, ProfileBadge } from '#lib/models/badge.ts';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { tooltip } from '#lib/actions/tooltip.ts';
+	import { formatDate } from '#lib/utils/format.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { ChevronDownIcon } from '@lucide/svelte';
 
@@ -44,7 +45,7 @@
 
 {#snippet badgeVisual(badge: ProfileBadge)}
 	{@const tooltipText = badge.awardedAt
-		? `${badge.title} (${badge.awardedAt}) — ${badge.description}`
+		? `${badge.title} (${formatDate(badge.awardedAt)}) — ${badge.description}`
 		: `${badge.title} — ${badge.description}`}
 	<div
 		use:tooltip={{ text: tooltipText }}

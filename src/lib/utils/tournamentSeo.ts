@@ -1,4 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
+import { formatDate } from '#lib/utils/format.ts';
 import { localHref } from '#lib/utils/localHref.ts';
 import type { Tournament, TournamentMatch, TournamentSummary } from '#lib/models/tournament.ts';
 import { getMatchOgFingerprint } from '#lib/services/og/matchOgFingerprint.ts';
@@ -132,8 +133,11 @@ export function buildTournamentDetailSeo(
 	const totalMaps = (tournament.mappools ?? []).reduce((sum, r) => sum + r.maps.length, 0);
 	const matchCount = tournament.matches?.length ?? 0;
 	const dateSpan = tournament.endDate
-		? m.tournament_date_range({ start: tournament.startDate, end: tournament.endDate })
-		: tournament.startDate;
+		? m.tournament_date_range({
+				start: formatDate(tournament.startDate),
+				end: formatDate(tournament.endDate)
+			})
+		: formatDate(tournament.startDate);
 	const champion = formatStandingLabel(tournament);
 	const championSuffix = champion ? ` ${m.tournament_seo_champion({ champion })}` : '';
 	const title = `${tournament.name} (${tournament.shortName}) - osu!droid Hub`;

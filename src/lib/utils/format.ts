@@ -16,8 +16,12 @@ export function formatPercent(value: number, digits = 2): string {
 	}).format(value / 100);
 }
 
+/** `2026-12-01` as "Dec 1, 2026" in English and "1 déc. 2026" in French. */
 export function formatDate(date: string | number | Date): string {
-	return format(date, { dateStyle: 'medium' });
+	// A date without a time is a calendar day, parsed as midnight UTC: in the visitor's time zone
+	// it could fall on the day before
+	const isDay = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+	return format(date, { dateStyle: 'medium', ...(isDay ? { timeZone: 'UTC' } : {}) });
 }
 
 export function formatDateTime(date: string | number | Date): string {

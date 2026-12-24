@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDate } from '#lib/utils/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatTournamentStatus } from '#lib/utils/tournamentLabels.ts';
 	import { CalendarIcon, LayersIcon, SwordsIcon, UsersIcon } from '@lucide/svelte';
@@ -122,7 +123,7 @@
 			>
 				<span class="flex items-center gap-1.5">
 					<CalendarIcon size={13} class="text-pink-400" />
-					{startDate}{endDate ? ` → ${endDate}` : ''}
+					{formatDate(startDate)}{endDate ? ` → ${formatDate(endDate)}` : ''}
 				</span>
 				{#if participantCount !== undefined}
 					<span class="flex items-center gap-1.5">

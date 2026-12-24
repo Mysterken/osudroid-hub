@@ -91,3 +91,20 @@ test('French pages fit on a phone', async ({ page }) => {
 		expect(overflow, path).toBeLessThanOrEqual(0);
 	}
 });
+
+test.describe('in a time zone behind UTC', () => {
+	test.use({ timezoneId: 'America/Los_Angeles' });
+
+	test('tournament dates are readable and keep their day', async ({ page }) => {
+		for (const [path, dates, summary] of [
+			['/tournaments/oddt-17', 'Aug 22, 2025 → Oct 12, 2025', 'Aug 22, 2025 to Oct 12, 2025'],
+			['/fr/tournaments/oddt-17', '22 août 2025 → 12 oct. 2025', 'du 22 août 2025 au 12 oct. 2025']
+		] as const) {
+			await page.goto(path);
+			await page.waitForLoadState('networkidle');
+			await expect(page.getByText(dates)).toBeVisible();
+			const description = page.locator('meta[property="og:description"]');
+			await expect(description).toHaveAttribute('content', new RegExp(summary));
+		}
+	});
+});
