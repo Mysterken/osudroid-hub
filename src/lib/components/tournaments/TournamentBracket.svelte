@@ -242,6 +242,10 @@
 		}
 	});
 
+	/** Phones snap from round to round (see the track's classes); the full tree scrolls freely. */
+	const isSwipeable = (track: HTMLElement) => getComputedStyle(track).scrollSnapType !== 'none';
+	const columnLeft = (track: HTMLElement, col: HTMLElement) => col.offsetLeft - track.offsetLeft;
+
 	function scrollToRound(track: HTMLElement | null, idx: number, isUpper: boolean): void {
 		if (isUpper) upperActiveIdx = idx;
 		else lowerActiveIdx = idx;
@@ -249,7 +253,7 @@
 		if (!track) return;
 		const col = track.querySelector<HTMLElement>(`[data-round-col="${idx}"]`);
 		if (col) {
-			track.scrollTo({ left: col.offsetLeft, behavior: 'smooth' });
+			track.scrollTo({ left: columnLeft(track, col), behavior: 'smooth' });
 		}
 	}
 
@@ -261,7 +265,7 @@
 		const scrollLeft = track.scrollLeft;
 
 		cols.forEach((col, i) => {
-			const dist = Math.abs(col.offsetLeft - scrollLeft);
+			const dist = Math.abs(columnLeft(track, col) - scrollLeft);
 			if (dist < bestDist) {
 				bestDist = dist;
 				bestIdx = i;
@@ -301,7 +305,7 @@
 			if (!col) return;
 			if (isUpper) upperActiveIdx = idx;
 			else lowerActiveIdx = idx;
-			track.scrollTo({ left: col.offsetLeft - track.offsetLeft, behavior: 'instant' });
+			track.scrollTo({ left: columnLeft(track, col), behavior: 'instant' });
 		};
 	}
 
@@ -460,10 +464,10 @@
 	{#if columns.length > 0}
 		{@const activeIdx = isUpper ? upperActiveIdx : lowerActiveIdx}
 		{@const maxCount = Math.max(1, ...columns.map((c) => c.matches.length))}
-		{@const desktopHeight = Math.max(220, maxCount * 112)}
+		{@const treeHeight = Math.max(220, maxCount * 112)}
 		{@const activeCount = columns[activeIdx]?.matches.length ?? 1}
 		{@const nextCount = columns[activeIdx + 1]?.matches.length ?? 1}
-		{@const mobileHeight = Math.max(180, Math.max(activeCount, nextCount) * 110)}
+		{@const phoneHeight = Math.max(180, Math.max(activeCount, nextCount) * 110)}
 
 		<div class="bg-[#24242A] border border-[#383842] rounded-2xl p-4">
 			<div class="flex items-center justify-between gap-3 mb-3">
@@ -526,7 +530,7 @@
 				</div>
 			{/if}
 
-			<!-- Mobile: swipeable horizontal scroll-snap bracket (active round + next round peek with connectors) -->
+			<!-- One track for every screen: a swipeable round-by-round view on phones, the full tree from tablets up -->
 			<div
 				bind:this={
 					() => (isUpper ? upperTrackEl : lowerTrackEl),
@@ -537,69 +541,30 @@
 				}
 				{@attach showRound(() => columns, isUpper)}
 				onscroll={(e) => {
+					if (!isSwipeable(e.currentTarget)) return;
 					handleTrackScroll(e.currentTarget, columns.length, isUpper);
 					reportRoundWhenSettled(columns, isUpper);
 				}}
-				class="flex tablet-sm:hidden overflow-x-auto snap-x snap-mandatory pb-2 scroll-smooth"
+				style="--phone-height: {phoneHeight}px; --tree-height: {treeHeight}px;"
+				class="flex overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth tablet-sm:snap-none tablet-sm:scroll-auto"
 			>
 				{#each columns as col, idx (col.round)}
 					<div
 						data-round-col={idx}
-						class="w-[78%] phone-lg:w-[68%] shrink-0 snap-start flex flex-col"
+						role="group"
+						aria-label={col.round}
+						class="w-[78%] phone-lg:w-[68%] tablet-sm:w-60 shrink-0 snap-start flex flex-col"
 					>
 						<div
-							class="flex-1 flex flex-col justify-around gap-2"
-							style="min-height: {mobileHeight}px;"
-						>
-							{#each col.matches as m, mIdx (`mob-${col.round}-${m.id ?? mIdx}-${m.teamA}-${m.teamB}`)}
-								{@render matchCard(m)}
-							{/each}
-						</div>
-					</div>
-
-					{#if idx < columns.length - 1}
-						{@const nextCol = columns[idx + 1]}
-						{@const paths = buildConnectorPaths(col.matches.length, nextCol.matches.length)}
-						<div class="w-7 shrink-0 flex items-stretch" style="min-height: {mobileHeight}px;">
-							<svg
-								class="w-full h-full overflow-visible"
-								viewBox="0 0 32 1000"
-								preserveAspectRatio="none"
-								aria-hidden="true"
-							>
-								{#each paths as d, pIdx (pIdx)}
-									<path
-										{d}
-										fill="none"
-										stroke="#4B5563"
-										stroke-width="1.75"
-										vector-effect="non-scaling-stroke"
-									/>
-								{/each}
-							</svg>
-						</div>
-					{/if}
-				{/each}
-			</div>
-
-			<!-- Desktop: full multi-round bracket tree with SVG connectors -->
-			<div
-				{@attach showRound(() => columns, isUpper)}
-				class="hidden tablet-sm:flex overflow-x-auto pb-2"
-			>
-				{#each columns as col, idx (col.round)}
-					<div data-round-col={idx} class="w-60 shrink-0 flex flex-col">
-						<div
-							class="px-3 py-1.5 mb-3 rounded-lg bg-[#18181D] border border-[#32323A] text-xs font-bold text-white flex items-center justify-between"
+							class="hidden tablet-sm:flex px-3 py-1.5 mb-3 rounded-lg bg-[#18181D] border border-[#32323A] text-xs font-bold text-white items-center justify-between"
 						>
 							<span class="truncate">{col.round}</span>
 							<span class="text-gray-400 shrink-0 ml-2">{col.matches.length}</span>
 						</div>
 						<div
-							class="flex-1 flex flex-col justify-around gap-2"
-							style="min-height: {desktopHeight}px;"
+							class="flex-1 flex flex-col justify-around gap-2 min-h-(--phone-height) tablet-sm:min-h-(--tree-height)"
 						>
-							{#each col.matches as m, mIdx (`desk-${col.round}-${m.id ?? mIdx}-${m.teamA}-${m.teamB}`)}
+							{#each col.matches as m, mIdx (`${m.id ?? mIdx}-${m.teamA}-${m.teamB}`)}
 								{@render matchCard(m)}
 							{/each}
 						</div>
@@ -608,9 +573,9 @@
 					{#if idx < columns.length - 1}
 						{@const nextCol = columns[idx + 1]}
 						{@const paths = buildConnectorPaths(col.matches.length, nextCol.matches.length)}
-						<div class="w-8 shrink-0 flex flex-col">
-							<div class="h-[34px] mb-3"></div>
-							<div class="flex-1" style="min-height: {desktopHeight}px;">
+						<div class="w-7 tablet-sm:w-8 shrink-0 flex flex-col">
+							<div class="hidden tablet-sm:block h-[34px] mb-3"></div>
+							<div class="flex-1 min-h-(--phone-height) tablet-sm:min-h-(--tree-height)">
 								<svg
 									class="w-full h-full overflow-visible"
 									viewBox="0 0 32 1000"

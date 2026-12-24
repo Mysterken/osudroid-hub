@@ -183,6 +183,24 @@ test('older fragment links still select and highlight', async ({ page }) => {
 	await expect(page.locator('[data-highlight="true"]')).toBeInViewport();
 });
 
+test('the bracket is rendered once and desktop scrolling leaves the URL alone', async ({
+	page,
+	request
+}) => {
+	const html = await (await request.get(`${CUP}?tab=matches`)).text();
+	expect(html.match(/>GF-1</g)).toHaveLength(1);
+
+	await page.setViewportSize({ width: 800, height: 900 });
+	await page.goto(`${CUP}?tab=matches&round=grand-finals`);
+	const upper = page.locator('[data-round-col]').first().locator('..');
+	const scrollLeft = () => upper.evaluate((el) => el.scrollLeft);
+	await expect.poll(scrollLeft).toBeGreaterThan(0);
+	await upper.evaluate((el) => el.scrollTo({ left: 0 }));
+	await expect.poll(scrollLeft).toBe(0);
+	await page.waitForTimeout(400); // longer than the settle delay used on phones
+	await expectPath(page, `${CUP}?tab=matches&round=grand-finals`);
+});
+
 test.describe('mobile', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
