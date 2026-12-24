@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { AwardIcon, LoaderCircle, MedalIcon, Search, TrophyIcon } from '@lucide/svelte';
+	import { LoaderCircle, MedalIcon, Search, StarIcon, TrophyIcon } from '@lucide/svelte';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { goto } from '$app/navigation';
 	import { toaster } from '#lib/utils/toaster.ts';
@@ -162,7 +162,7 @@
   p-2 phone-sm:p-2.5 tablet-sm:p-3.5 desktop-sm:px-6 desktop-sm:py-4
   phone-sm:h16 tablet-sm:h-20 h-16"
 >
-	<div class="max-w-300 mx-auto w-full flex items-center gap-2 tablet-sm:gap-4">
+	<div class="max-w-300 mx-auto w-full flex items-center gap-1.5 tablet-sm:gap-4">
 		<a
 			href={localHref('/')}
 			class="flex items-center justify-center size-10 tablet-sm:size-12 shrink-0 p-1.5"
@@ -174,7 +174,12 @@
 		<div
 			class="flex items-center h-10 tablet-sm:h-12 grow max-w-3xl bg-[#565656] rounded-[10px] overflow-hidden"
 		>
-			<div class="flex items-center justify-center px-3 text-gray-300">
+			<!-- On phones the icon only shows while searching, to leave room to type -->
+			<div
+				class="items-center justify-center px-3 text-gray-300 tablet-sm:flex {isSearching
+					? 'flex'
+					: 'hidden'}"
+			>
 				{#if isSearching}
 					<LoaderCircle size={16} class="animate-spin" />
 				{:else}
@@ -183,7 +188,7 @@
 			</div>
 
 			<input
-				class="flex-1 bg-transparent text-white outline-none placeholder-gray-400 text-sm h-full w-full min-w-0"
+				class="flex-1 bg-transparent text-white outline-none placeholder-gray-400 text-sm h-full w-full min-w-0 pl-3 tablet-sm:pl-0"
 				type="search"
 				aria-label={m.search_input_label()}
 				placeholder={searchMode === 'user'
@@ -198,7 +203,7 @@
 				<select
 					bind:value={searchMode}
 					aria-label={m.search_mode_label()}
-					class="appearance-none bg-transparent text-gray-200 font-semibold text-xs tablet-sm:text-sm outline-none border-none pl-3 pr-6 py-2 cursor-pointer focus:text-white h-full w-26 tablet-sm:w-32"
+					class="appearance-none bg-transparent text-gray-200 font-semibold text-xs tablet-sm:text-sm outline-none border-none pl-3 pr-6 py-2 cursor-pointer focus:text-white h-full w-24 tablet-sm:w-32"
 				>
 					<option value="user" class="bg-[#2A2A2A]">{m.player()}</option>
 					<option value="beatmap" class="bg-[#2A2A2A]">{m.beatmap()}</option>
@@ -220,7 +225,7 @@
 			class="flex items-center justify-center tablet-sm:px-3.5 size-10 tablet-sm:size-auto tablet-sm:py-2 bg-[#3C3C3C] hover:bg-[#4A4A4A] text-white font-semibold rounded-[10px] transition-colors whitespace-nowrap shrink-0"
 			aria-label={m.medals()}
 		>
-			<AwardIcon size={18} class="tablet-sm:hidden" />
+			<StarIcon size={18} class="tablet-sm:hidden" />
 			<span class="hidden tablet-sm:inline">{m.medals()}</span>
 		</a>
 

@@ -71,6 +71,9 @@ test.describe('medals', () => {
 			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 		);
 		expect(overflow).toBeLessThanOrEqual(0);
+		// The navigation buttons must leave room to type a name
+		const search = await page.getByRole('searchbox').boundingBox();
+		expect(search?.width).toBeGreaterThanOrEqual(80);
 
 		const sitemap = await (await request.get(`${BASE}/sitemap.xml`)).text();
 		expect(sitemap).toContain('/medals</loc>');
