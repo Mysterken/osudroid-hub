@@ -37,7 +37,8 @@ export const leaderboardQuerySchema = v.object({
 	type: v.optional(v.picklist(['pp', 'score']), 'pp'),
 	country: v.optional(countryParamSchema, 'all'),
 	page: v.optional(boundedIntStringSchema(1, 10_000, 'page'), '1'),
-	limit: v.optional(boundedIntStringSchema(1, 100, 'limit'), '50')
+	// osu!droid refuses larger pages
+	limit: v.optional(boundedIntStringSchema(1, 50, 'limit'), '50')
 });
 
 export const beatmapHashSchema = v.pipe(
