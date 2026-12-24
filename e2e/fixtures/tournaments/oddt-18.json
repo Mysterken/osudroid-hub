@@ -1,0 +1,133 @@
+{
+	"slug": "oddt-18",
+	"name": "osu!droid 18th Discord Tournament",
+	"shortName": "ODDT 18",
+	"edition": 18,
+	"year": 2026,
+	"startDate": "2026-05-15",
+	"endDate": "2026-06-28",
+	"format": "2v2",
+	"status": "completed",
+	"standings": [
+		{
+			"placement": "1st",
+			"placementRank": 1,
+			"teamName": "Pão de queijo is my waifu 2",
+			"countryCode": "BR",
+			"players": [
+				{
+					"uid": 1001,
+					"username": "WilsonPaiDeSanto",
+					"countryCode": "BR"
+				},
+				{
+					"uid": 1002,
+					"username": "MG_Hypervisk",
+					"countryCode": "BR"
+				}
+			]
+		}
+	],
+	"matches": [
+		{
+			"id": "GF-1",
+			"round": "Grand Finals",
+			"bracket": "grand_finals",
+			"teamA": "Pão de queijo is my waifu 2",
+			"teamB": "Never Give Up",
+			"playersA": [
+				{
+					"uid": 1001,
+					"username": "WilsonPaiDeSanto"
+				},
+				{
+					"uid": 1002,
+					"username": "MG_Hypervisk"
+				}
+			],
+			"playersB": [
+				{
+					"uid": 1003,
+					"username": "AugustoDroid"
+				},
+				{
+					"uid": 1004,
+					"username": "akbar22"
+				}
+			],
+			"scoreA": 8,
+			"scoreB": 7,
+			"maps": [
+				{
+					"slot": "TB",
+					"pickedBy": "TB",
+					"scoreA": 1500000,
+					"scoreB": 1450000,
+					"winner": "A",
+					"playerScoresA": [
+						{
+							"username": "WilsonPaiDeSanto",
+							"score": 780000
+						},
+						{
+							"username": "MG_Hypervisk",
+							"score": 720000
+						}
+					],
+					"playerScoresB": [
+						{
+							"username": "AugustoDroid",
+							"score": 730000
+						},
+						{
+							"username": "akbar22",
+							"score": 720000
+						}
+					]
+				}
+			]
+		}
+	],
+	"mappools": [
+		{
+			"round": "Grand Finals",
+			"maps": [
+				{
+					"slot": "TB",
+					"title": "Example Long Tournament Tiebreaker Title [Extra]",
+					"beatmapsetId": 100,
+					"beatmapId": 200,
+					"sr": 7.5
+				}
+			]
+		}
+	],
+	"qualifiers": [
+		{
+			"rank": 1,
+			"username": "WilsonPaiDeSanto",
+			"countryCode": "BR",
+			"totalScore": 9500000,
+			"mapScores": {
+				"NM1": {
+					"rank": 1,
+					"score": 950000
+				}
+			}
+		}
+	],
+	"teamQualifiers": [
+		{
+			"rank": 1,
+			"username": "Pão de queijo is my waifu 2",
+			"countryCode": "BR",
+			"totalScore": 18500000,
+			"mapScores": {
+				"NM1": {
+					"rank": 1,
+					"score": 1850000
+				}
+			}
+		}
+	]
+}

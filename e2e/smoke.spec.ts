@@ -384,200 +384,16 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByRole('heading', { level: 2, name: 'User Not Found' })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
 	});
+});
+
+// Served from e2e/fixtures/tournaments, so these pages are server-rendered with real data
+test.describe('tournament smoke suite', () => {
+	test.use({ baseURL: 'http://127.0.0.1:4174' });
 
 	test('tournaments archive, hall of fame, interactive bracket, match modal, mappools, and qualifiers render', async ({
 		page
 	}) => {
 		await mockExternalMedia(page);
-
-		const mockTournament = {
-			slug: 'oddt-17',
-			name: 'osu!droid 17th Discord Tournament',
-			shortName: 'ODDT 17',
-			edition: 17,
-			year: 2025,
-			startDate: '2025-08-22',
-			endDate: '2025-10-12',
-			format: '1v1',
-			status: 'completed',
-			tiebreakerSetId: 2314646,
-			bannerUrl: 'https://assets.ppy.sh/beatmaps/2314646/covers/cover@2x.jpg',
-			rules: {
-				format: 'Head-to-Head (1v1)',
-				scoring: 'Modified ScoreV2',
-				elimination: 'Double Elimination from RO16',
-				winCondition: 'BO15 Grand Finals'
-			},
-			links: {
-				sheet: 'https://docs.google.com/spreadsheets/d/example',
-				bracket: 'https://challonge.com/example'
-			},
-			standings: [
-				{
-					placement: '1st',
-					placementRank: 1,
-					seed: 'Top Seed',
-					country: 'Russia',
-					countryCode: 'RU',
-					players: [
-						{ uid: 406407, username: 'Asore', country: 'Russia', countryCode: 'RU', rank: 4 }
-					]
-				},
-				{
-					placement: '2nd',
-					placementRank: 2,
-					seed: 'Top Seed',
-					country: 'Brazil',
-					countryCode: 'BR',
-					players: [
-						{ uid: 177086, username: 'MG_hypervisk', country: 'Brazil', countryCode: 'BR', rank: 7 }
-					]
-				}
-			],
-			staff: [
-				{
-					role: 'Referee',
-					grantsBadge: true,
-					players: [{ uid: 43, username: 'SiXiG', countryCode: 'ID' }]
-				}
-			],
-			matches: [
-				{
-					id: 'GF-1',
-					round: 'Grand Finals',
-					bracket: 'grand_finals',
-					roomId: '150',
-					date: '12/10/2025 14:00',
-					teamA: 'Asore',
-					teamB: 'MG_hypervisk',
-					uidA: 406407,
-					uidB: 177086,
-					countryA: 'RU',
-					countryB: 'BR',
-					scoreA: 8,
-					scoreB: 5,
-					referee: 'SiXiG',
-					streamer: 'NeroYuki',
-					commentator: 'Dynoblade',
-					bansA: ['DT1'],
-					bansB: ['HR2'],
-					picksA: ['NM1'],
-					picksB: ['HR1'],
-					maps: [
-						{
-							slot: 'NM1',
-							pickedBy: 'A',
-							scoreA: 985000,
-							scoreB: 920000,
-							winner: 'A',
-							playerScoresA: [{ username: 'Asore', uid: 406407, score: 985000 }],
-							playerScoresB: [{ username: 'MG_hypervisk', uid: 177086, score: 920000 }]
-						},
-						{ slot: 'HR1', pickedBy: 'B', scoreA: 870000, scoreB: 940000, winner: 'B' }
-					],
-					vodUrl: 'https://youtube.com/watch?v=dQw4w9WgXcQ'
-				}
-			],
-			mappools: [
-				{
-					round: 'Grand Finals',
-					packUrl: 'https://www.mediafire.com/file/pack.zip/file',
-					maps: [
-						{
-							slot: 'NM1',
-							title: 'Camellia - Kizuitara Shunkashuutou [Seasons]',
-							description: 'Jump',
-							beatmapsetId: 100,
-							beatmapId: 200,
-							sr: 9.47,
-							droidSr: 6.96,
-							mapper: 'Leaf',
-							coverUrl: 'https://assets.ppy.sh/beatmaps/100/covers/cover.jpg'
-						}
-					]
-				}
-			],
-			qualifiers: [
-				{
-					rank: 1,
-					group: 'RO32',
-					uid: 406407,
-					username: 'Asore',
-					countryCode: 'RU',
-					totalScore: 10134022,
-					mapScores: { NM1: { rank: 1, score: 1000000 } }
-				}
-			],
-			teamQualifiers: [
-				{
-					rank: 1,
-					username: 'Team Alpha',
-					countryCode: 'RU',
-					totalScore: 20500000,
-					mapScores: { NM1: { rank: 1, score: 1950000 } }
-				}
-			]
-		};
-
-		await page.route('**/api/tournaments', (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({
-					tournaments: [
-						{
-							slug: mockTournament.slug,
-							name: mockTournament.name,
-							shortName: mockTournament.shortName,
-							edition: mockTournament.edition,
-							year: mockTournament.year,
-							startDate: mockTournament.startDate,
-							endDate: mockTournament.endDate,
-							format: mockTournament.format,
-							status: mockTournament.status,
-							bannerUrl: mockTournament.bannerUrl,
-							links: mockTournament.links,
-							participantCount: 2,
-							mappoolCount: 1,
-							matchCount: 1,
-							staffCount: 1,
-							hasQualifiers: true,
-							hasBracket: true,
-							podium: mockTournament.standings,
-							searchIndex: {
-								players: ['Asore', 'MG_hypervisk'],
-								teams: [],
-								staff: ['SiXiG'],
-								maps: ['Camellia - Kizuitara Shunkashuutou [Seasons] (Sotarks)']
-							}
-						}
-					],
-					hallOfFame: [
-						{
-							uid: 406407,
-							username: 'Asore',
-							countryCode: 'RU',
-							titles: 2,
-							podiums: 3,
-							appearances: 5,
-							bestPlacement: '1st',
-							bestPlacementRank: 1,
-							tournaments: [{ slug: 'oddt-17', shortName: 'ODDT 17', year: 2025, placement: '1st' }]
-						}
-					],
-					years: [2025],
-					formats: ['1v1']
-				})
-			})
-		);
-
-		await page.route('**/api/tournaments/oddt-17', (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify(mockTournament)
-			})
-		);
 
 		await page.goto('/tournaments');
 		await expect(
@@ -593,7 +409,7 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 		await page.locator('#tournament-search').fill('');
 
-		await page.getByRole('link', { name: 'View Details' }).click();
+		await page.locator('a[href="/tournaments/oddt-17"]', { hasText: 'View Details' }).click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await expect(page.locator('table tbody')).toContainText('Asore');
@@ -640,139 +456,6 @@ test.describe('osudroid-hub smoke suite', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await mockExternalMedia(page);
 
-		const mobileTournament = {
-			slug: 'oddt-18',
-			name: 'osu!droid 18th Discord Tournament',
-			shortName: 'ODDT 18',
-			edition: 18,
-			year: 2026,
-			startDate: '2026-05-15',
-			endDate: '2026-06-28',
-			format: '2v2',
-			status: 'completed',
-			standings: [
-				{
-					placement: '1st',
-					placementRank: 1,
-					teamName: 'Pão de queijo is my waifu 2',
-					countryCode: 'BR',
-					players: [
-						{ uid: 1001, username: 'WilsonPaiDeSanto', countryCode: 'BR' },
-						{ uid: 1002, username: 'MG_Hypervisk', countryCode: 'BR' }
-					]
-				}
-			],
-			matches: [
-				{
-					id: 'GF-1',
-					round: 'Grand Finals',
-					bracket: 'grand_finals',
-					teamA: 'Pão de queijo is my waifu 2',
-					teamB: 'Never Give Up',
-					playersA: [
-						{ uid: 1001, username: 'WilsonPaiDeSanto' },
-						{ uid: 1002, username: 'MG_Hypervisk' }
-					],
-					playersB: [
-						{ uid: 1003, username: 'AugustoDroid' },
-						{ uid: 1004, username: 'akbar22' }
-					],
-					scoreA: 8,
-					scoreB: 7,
-					maps: [
-						{
-							slot: 'TB',
-							pickedBy: 'TB',
-							scoreA: 1500000,
-							scoreB: 1450000,
-							winner: 'A',
-							playerScoresA: [
-								{ username: 'WilsonPaiDeSanto', score: 780000 },
-								{ username: 'MG_Hypervisk', score: 720000 }
-							],
-							playerScoresB: [
-								{ username: 'AugustoDroid', score: 730000 },
-								{ username: 'akbar22', score: 720000 }
-							]
-						}
-					]
-				}
-			],
-			mappools: [
-				{
-					round: 'Grand Finals',
-					maps: [
-						{
-							slot: 'TB',
-							title: 'Example Long Tournament Tiebreaker Title [Extra]',
-							beatmapsetId: 100,
-							beatmapId: 200,
-							sr: 7.5
-						}
-					]
-				}
-			],
-			qualifiers: [
-				{
-					rank: 1,
-					username: 'WilsonPaiDeSanto',
-					countryCode: 'BR',
-					totalScore: 9500000,
-					mapScores: { NM1: { rank: 1, score: 950000 } }
-				}
-			],
-			teamQualifiers: [
-				{
-					rank: 1,
-					username: 'Pão de queijo is my waifu 2',
-					countryCode: 'BR',
-					totalScore: 18500000,
-					mapScores: { NM1: { rank: 1, score: 1850000 } }
-				}
-			]
-		};
-
-		await page.route('**/api/tournaments', (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({
-					tournaments: [
-						{
-							slug: mobileTournament.slug,
-							name: mobileTournament.name,
-							shortName: mobileTournament.shortName,
-							edition: mobileTournament.edition,
-							year: mobileTournament.year,
-							startDate: mobileTournament.startDate,
-							endDate: mobileTournament.endDate,
-							format: mobileTournament.format,
-							status: mobileTournament.status,
-							links: {},
-							participantCount: 1,
-							mappoolCount: 1,
-							matchCount: 1,
-							staffCount: 0,
-							hasQualifiers: true,
-							hasBracket: true,
-							podium: mobileTournament.standings
-						}
-					],
-					hallOfFame: [],
-					years: [2026],
-					formats: ['2v2']
-				})
-			})
-		);
-
-		await page.route('**/api/tournaments/oddt-18', (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify(mobileTournament)
-			})
-		);
-
 		const assertNoPageOverflow = async () => {
 			const hasOverflow = await page.evaluate(
 				() => document.documentElement.scrollWidth > document.documentElement.clientWidth
@@ -786,7 +469,7 @@ test.describe('osudroid-hub smoke suite', () => {
 		).toBeVisible();
 		await assertNoPageOverflow();
 
-		await page.getByRole('link', { name: 'View Details' }).click();
+		await page.locator('a[href="/tournaments/oddt-18"]', { hasText: 'View Details' }).click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-18$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await assertNoPageOverflow();
@@ -805,5 +488,19 @@ test.describe('osudroid-hub smoke suite', () => {
 		await page.getByRole('link', { name: /Qualifiers \(1\)/ }).click();
 		await expect(page.getByRole('link', { name: /Team \(1\)/ })).toBeVisible();
 		await assertNoPageOverflow();
+	});
+
+	test('unknown tournaments and pages answer 404 with a single, descriptive title', async ({
+		page,
+		request
+	}) => {
+		for (const path of ['/tournaments/nope', '/nope']) {
+			const response = await request.get(path);
+			expect(response.status()).toBe(404);
+			expect((await response.text()).match(/<title>/g)).toHaveLength(1);
+		}
+		await page.goto('/tournaments/nope');
+		await expect(page).toHaveTitle('Page Not Found - osu!droid Hub');
+		await expect(page.getByText('Tournament not found')).toBeVisible();
 	});
 });
