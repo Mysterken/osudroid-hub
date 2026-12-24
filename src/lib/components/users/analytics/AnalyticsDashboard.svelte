@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { playUtils } from '#lib/utils/playUtils.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import {
@@ -123,17 +124,9 @@
 		return parts.length > 0 ? parts.join('') : 'NM';
 	}
 
-	const hasUsableHistoryMods = $derived.by(() => {
-		const entries = Object.entries(scanner.stats.mods);
-		if (entries.length === 0) return false;
-		// Older cached snapshots stored all score-search rows (mods: null) as NM
-		const onlyFakeNm =
-			entries.length === 1 &&
-			entries[0][0] === 'NM' &&
-			entries[0][1].count === scanner.stats.playCount &&
-			top50Plays.some((p) => extractPlayModKey(p.Mods) !== 'NM');
-		return !onlyFakeNm;
-	});
+	const hasUsableHistoryMods = $derived(
+		!playUtils.isUnknownModBreakdown(scanner.stats.mods, top50Plays)
+	);
 
 	let topMods = $derived.by(() => {
 		const merged: Record<string, { count: number; avgPp: number }> = {};

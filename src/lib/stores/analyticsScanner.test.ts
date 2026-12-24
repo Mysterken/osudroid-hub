@@ -595,5 +595,40 @@ describe('PlayerAnalyticsScanner', () => {
 		expect(scanner.stats.grades).toMatchObject({ A: 1, S: 2 });
 		expect(scanner.stats.hits.perfect).toBe(600);
 		expect(saved?.bestScores[hashA].score).toBe(180_000);
+		// The old score's mods say nothing about the new one
+		expect(saved?.bestScores[hashA].mods).toBeUndefined();
+	});
+
+	it('takes the mods of a #1 from the game leaderboard when score-search has none', async () => {
+		const hash = 'd'.repeat(32);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url === '/api/users/42/analytics') return new Response('{}', { status: 404 });
+				if (url.includes('order=sid&page=0')) {
+					const mods = null as unknown as BeatmapScore['mods'];
+					return new Response(JSON.stringify([makeScore({ id: 30, hash, mods })]), {
+						status: 200
+					});
+				}
+				if (url === '/api/analytics/prune-firsts') {
+					return new Response(JSON.stringify({ confirmed: [], skipped: [], toVerify: [hash] }));
+				}
+				if (url.includes('/api2/game/leaderboard/')) {
+					return new Response(
+						JSON.stringify({
+							Top50Plays: [{ ScoreId: 30, Mods: [{ acronym: 'HD' }], MapTotalScore: 100_000 }]
+						})
+					);
+				}
+				return new Response(JSON.stringify([]));
+			})
+		);
+
+		const scanner = new PlayerAnalyticsScanner(42);
+		await scanner.start(false, 'deep');
+
+		expect(scanner.stats.firstPlaces[0].Mods).toEqual([{ acronym: 'HD' }]);
 	});
 });

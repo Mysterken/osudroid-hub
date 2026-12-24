@@ -217,8 +217,10 @@ function getSimulatedPerformancePoints(plays: Play[]): number {
  * Example: [{ acronym: 'HD' }, { acronym: 'DT', settings: { rateMultiplier: 1.5 } }]
  * Returns: ['HD', 'DT', 'x1.5']
  */
-export function parseModsArray(mods: BeatmapScore['mods']): string[] {
-	if (!mods || !Array.isArray(mods) || mods.length === 0) return ['NM'];
+export function parseModsArray(mods: BeatmapScore['mods'] | null | undefined): string[] {
+	// score-search often sends `null`, which is unknown rather than "no mod"
+	if (!Array.isArray(mods)) return [];
+	if (mods.length === 0) return ['NM'];
 
 	const parsedMods: string[] = [];
 	const multiplierMods: string[] = [];
@@ -235,7 +237,27 @@ export function parseModsArray(mods: BeatmapScore['mods']): string[] {
 	return [...parsedMods, ...multiplierMods];
 }
 
+/**
+ * Older saved analytics counted every row without mods as `NM`. If that is the only bucket while
+ * the player's top plays do use mods, the breakdown says nothing.
+ */
+function isUnknownModBreakdown(
+	mods: Record<string, unknown>,
+	topPlays: Array<{ Mods?: Array<string | { acronym: string }> }>
+): boolean {
+	const keys = Object.keys(mods);
+	if (keys.length === 0) return true;
+	if (keys.length > 1 || keys[0] !== 'NM') return false;
+	return topPlays.some((play) =>
+		play.Mods?.some((mod) => {
+			const name = typeof mod === 'string' ? mod : mod.acronym;
+			return !['NM', 'None', 'RV6'].includes(name);
+		})
+	);
+}
+
 export const playUtils = {
+	isUnknownModBreakdown,
 	calculateRawPP,
 	calculateTotalPP,
 	convertStringIntoPlayDetails,

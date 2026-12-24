@@ -533,7 +533,7 @@ export class PlayerAnalyticsScanner {
 		if (!prevBest || play.score > prevBest.score) {
 			const parsedMods = Array.isArray(play.mods)
 				? playUtils.parseModsArray(play.mods).join('') || 'NM'
-				: prevBest?.mods;
+				: undefined;
 			this.bestScores.set(hash, {
 				score: play.score,
 				pp: play.pp ?? prevBest?.pp ?? 0,
@@ -785,6 +785,10 @@ export class PlayerAnalyticsScanner {
 						: (this.buildApiPlayFromSummary(hash, bestSummary) ??
 							(await this.fetchFirstPlayFallback(hash, signal)));
 					if (resolvedPlay) {
+						// The game leaderboard knows the mods that score-search leaves out
+						if (resolvedPlay.Mods.length === 0 && Array.isArray(top.Mods)) {
+							resolvedPlay.Mods = top.Mods.length ? (top.Mods as ApiPlay['Mods']) : ['NM'];
+						}
 						this.stats.firstPlaces.push(resolvedPlay);
 						existingFirstHashes.add(hash);
 					}
@@ -912,7 +916,7 @@ export class PlayerAnalyticsScanner {
 			MapPerfect: 0,
 			MapRank: summary.mark || 'S',
 			MapScore: summary.score,
-			Mods: [summary.mods || 'NM'],
+			Mods: summary.mods ? [summary.mods] : [],
 			PlayedDate: summary.date ? new SvelteDate(summary.date * 1000).toISOString() : '',
 			ScoreId: summary.id ?? 0,
 			SliderEndHit: 0,
@@ -965,12 +969,8 @@ export class PlayerAnalyticsScanner {
 			MapPerfect: perfect,
 			MapRank: mark || 'S',
 			MapScore: score,
-			Mods:
-				Array.isArray(mods) && mods.length > 0
-					? mods
-					: typeof mods === 'string' && mods
-						? [mods]
-						: ['NM'],
+			// `[]` when score-search did not say: never claim "no mod" for those
+			Mods: Array.isArray(mods) ? (mods.length > 0 ? mods : ['NM']) : [],
 			PlayedDate: date ? new SvelteDate(date * 1000).toISOString() : '',
 			ScoreId: id,
 			SliderEndHit: sliderEndHit,
