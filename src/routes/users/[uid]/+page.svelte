@@ -357,7 +357,6 @@
 					/>
 					<ProfileBadges badges={allBadges} />
 				</div>
-				<ProfileMedals uid={user.UserId} />
 				{#if scanner}
 					<AnalyticsDashboard
 						{scanner}
@@ -380,6 +379,7 @@
 				{#if scanner}
 					<FirstPlaces {scanner} {beatmaps} {openModal} />
 				{/if}
+				<ProfileMedals uid={user.UserId} />
 			</div>
 		</div>
 
@@ -415,7 +415,6 @@
 				/>
 				<ProfileBadges badges={allBadges} />
 			</div>
-			<ProfileMedals uid={user.UserId} />
 			{#if scanner}
 				<AnalyticsDashboard
 					{scanner}
@@ -438,6 +437,7 @@
 			{#if scanner}
 				<FirstPlaces {scanner} {beatmaps} {openModal} />
 			{/if}
+			<ProfileMedals uid={user.UserId} />
 		</div>
 	{:else}
 		<UserNotFound />

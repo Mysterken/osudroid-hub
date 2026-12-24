@@ -54,6 +54,19 @@ test.describe('medals', () => {
 		await page.goto(`${BASE}/users/${PLAYER}`);
 
 		await expect(page.getByText(/\d of 4 earned/).first()).toBeVisible();
+
+		// The card closes the profile, below every list of plays, on desktop and on a phone
+		for (const size of [
+			{ width: 1440, height: 900 },
+			{ width: 390, height: 844 }
+		]) {
+			await page.setViewportSize(size);
+			const top = async (name: string) => {
+				const heading = page.getByRole('heading', { name }).filter({ visible: true });
+				return (await heading.boundingBox())?.y ?? Number.NaN;
+			};
+			await expect.poll(async () => (await top('Medals')) > (await top('Recent Plays'))).toBe(true);
+		}
 		await page.getByRole('link', { name: 'View all medals' }).first().click();
 		await expect(page).toHaveURL(`${BASE}/medals?uid=${PLAYER}`);
 	});
