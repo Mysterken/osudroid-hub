@@ -1,4 +1,572 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"hello_world": "Hello, {name} from fr!"
+	"home": "Accueil",
+	"back_to_home": "Retour à l'accueil",
+	"tournaments": "Tournois",
+	"leaderboard": "Classement",
+	"player": "Joueur",
+	"players": "Joueurs",
+	"team": "Équipe",
+	"country": "Pays",
+	"beatmap": "Beatmap",
+	"score": "Score",
+	"accuracy": "Précision",
+	"rank": "Rang",
+	"mods": "Mods",
+	"miss": "Miss",
+	"max_combo": "Combo max",
+	"unranked": "Non classé",
+	"ranked": "Classé",
+	"search": "Rechercher",
+	"round": "Round",
+	"format": "Format",
+	"not_available": "N/D",
+	"unknown": "Inconnu",
+	"unknown_title": "Titre inconnu",
+	"unknown_artist": "Artiste inconnu",
+	"unknown_mapper": "Mappeur inconnu",
+	"unknown_difficulty": "Difficulté inconnue",
+	"unknown_country": "Pays inconnu",
+	"unknown_date": "Date inconnue",
+	"length_label": "Durée :",
+	"mapped_by": "mappée par",
+	"view_on_osu": "Voir sur osu!",
+	"show_more": "Voir plus",
+	"toggle_details": "Afficher ou masquer les détails",
+	"just_now": "à l'instant",
+	"miss_count": "{count} miss",
+	"plays_count": [
+		{
+			"declarations": ["input count", "input n", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{n} partie",
+				"countPlural=*": "{n} parties"
+			}
+		}
+	],
+	"maps_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} map",
+				"countPlural=*": "{count} maps"
+			}
+		}
+	],
+	"titles_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} titre",
+				"countPlural=*": "{count} titres"
+			}
+		}
+	],
+	"podiums_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} podium",
+				"countPlural=*": "{count} podiums"
+			}
+		}
+	],
+	"logo_alt": "Logo d'osu!droid Hub",
+	"search_input_label": "Recherche",
+	"search_mode_label": "Type de recherche",
+	"search_user_placeholder": "Rechercher un pseudo...",
+	"search_beatmap_placeholder": "Coller l'ID, le hash ou le lien d'une beatmap...",
+	"search_error_title": "Erreur de recherche",
+	"search_error_generic": "Une erreur est survenue pendant la recherche",
+	"search_error_invalid_beatmap": "Saisissez un ID de beatmap, un hash de beatmap ou un lien osu! valide.",
+	"search_error_beatmap_not_found": "Beatmap introuvable sur le serveur.",
+	"search_error_beatmapset_not_found": "Beatmapset introuvable sur le serveur.",
+	"search_error_beatmapset_empty": "Ce beatmapset ne contient aucune map.",
+	"github_icon_alt": "Icône GitHub",
+	"view_on_github": "Voir sur GitHub",
+	"changelog": "Journal des modifications",
+	"language": "Langue",
+	"home_description": "Le hub central d'osu!droid. Consultez les statistiques détaillées des joueurs, les classements et bien plus encore.",
+	"home_intro_start": "Le hub central pour",
+	"home_intro_middle": "Consultez les statistiques détaillées des joueurs, les classements",
+	"home_intro_end": "et bien plus encore",
+	"home_global_leaderboard": "Classement mondial",
+	"home_search_hint": "Ou commencez par rechercher un pseudo ci-dessus",
+	"error_not_found_title": "Page introuvable",
+	"error_generic_title": "Une erreur est survenue",
+	"error_not_found_message": "Cette page n'existe pas ou a été déplacée.",
+	"error_generic_message": "Une erreur inattendue s'est produite.",
+	"changelog_subtitle": "Suivez les mises à jour et les nouveautés",
+	"changelog_description": "Les mises à jour et les nouveautés d'osu!droid Hub.",
+	"leaderboard_description": "Découvrez les meilleurs joueurs osu!droid, classés par points de performance ou par score.",
+	"leaderboard_subtitle": "Les meilleurs joueurs de la communauté osu!droid",
+	"leaderboard_ranking_type": "Type de classement",
+	"leaderboard_pp_ranking": "Classement PP",
+	"leaderboard_score_ranking": "Classement par score",
+	"leaderboard_country_filter": "Filtrer par pays",
+	"leaderboard_all_countries": "Tous",
+	"leaderboard_performance": "Performance",
+	"leaderboard_playcount": "Parties jouées",
+	"leaderboard_score_unit": "score",
+	"leaderboard_empty": "Aucun joueur trouvé",
+	"leaderboard_loading": "Chargement du classement...",
+	"table_empty": "Aucun résultat",
+	"table_loading": "Chargement...",
+	"pagination_previous": "Précédent",
+	"pagination_next": "Suivant",
+	"beatmap_leaderboard": "Classement de la beatmap",
+	"beatmap_seo_description": "Les meilleurs scores osu!droid sur {map}, mappée par {creator}.",
+	"beatmap_seo_description_generic": "Les meilleurs scores osu!droid sur cette beatmap.",
+	"beatmap_sort_by": "Trier par",
+	"beatmap_grade": "Note",
+	"beatmap_time": "Date",
+	"beatmap_not_found_title": "Beatmap introuvable",
+	"beatmap_not_in_set": "Beatmap introuvable dans ce beatmapset.",
+	"beatmapset_not_found": "Beatmapset introuvable.",
+	"beatmapset_load_error": "Une erreur est survenue pendant le chargement du beatmapset.",
+	"scores_load_error": "Une erreur est survenue pendant le chargement des scores.",
+	"scores_unavailable": "Impossible de charger les scores : {reason}",
+	"scores_empty": "Aucun score sur cette beatmap.",
+	"scores_loading": "Chargement des scores...",
+	"beatmap_background_alt": "Arrière-plan de la beatmap",
+	"beatmap_cover_alt": "Couverture de la beatmap",
+	"preview_play": "Écouter l'extrait",
+	"preview_stop": "Arrêter l'extrait",
+	"status_graveyard": "Graveyard",
+	"status_wip": "WIP",
+	"status_pending": "Pending",
+	"status_ranked": "Ranked",
+	"status_approved": "Approved",
+	"status_qualified": "Qualified",
+	"status_loved": "Loved",
+	"modal_loading": "Chargement des détails de la map...",
+	"modal_unranked_map": "Map non classée ou modifiée",
+	"modal_stars": "Étoiles :",
+	"modal_play_stats": "Détails du score",
+	"modal_map_info": "Infos de la map",
+	"modal_difficulty": "Difficulté",
+	"statistics": "Statistiques",
+	"modal_circles": "Cercles",
+	"modal_sliders": "Sliders",
+	"modal_combo": "Combo",
+	"modal_hits": "Hits",
+	"modal_played_on": "Joué le {date}",
+	"modal_view_leaderboard": "Voir le classement de la map",
+	"profile_title": "Profil osu!droid de {username}",
+	"profile_title_generic": "Profil de joueur",
+	"profile_global_rank": "#{rank} mondial",
+	"profile_country_rank": "#{rank} national",
+	"user_not_found": "Joueur introuvable",
+	"user_not_found_sorry": "Désolé, nous n'avons pas trouvé le joueur que vous cherchez.",
+	"user_not_found_hint": "Vérifiez l'uid ou relancez une recherche.",
+	"user_avatar_alt": "Avatar du joueur",
+	"user_banner_alt": "Bannière de {username}",
+	"user_info": "Informations",
+	"registered": "Inscription",
+	"last_login": "Dernière connexion",
+	"ranking": "Classement",
+	"ranking_icon_alt": "Icône de classement",
+	"global_ranking": "Classement mondial",
+	"country_ranking": "Classement national",
+	"score_ranking": "Classement par score",
+	"pp_ranking": "Classement PP",
+	"no_ranking_data": "Aucune donnée de classement",
+	"performance_points": "Points de performance",
+	"hit_accuracy": "Précision",
+	"play_count": "Parties jouées",
+	"simulated_pp": "PP simulés",
+	"top_plays": "Meilleurs scores",
+	"recent_plays": "Scores récents",
+	"profile_badges": "Badges du profil",
+	"show_less": "Voir moins",
+	"show_count_more": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Voir {count} de plus",
+				"countPlural=*": "Voir {count} de plus"
+			}
+		}
+	],
+	"badge_category_tournament": "tournoi",
+	"badge_category_role": "rôle",
+	"badge_category_community": "communauté",
+	"badge_category_staff": "staff",
+	"badge_category_special": "spécial",
+	"role_core_developer_title": "Développement principal osu!droid",
+	"role_core_developer_description": "Maintient le client et l'infrastructure d'osu!droid.",
+	"role_developer_title": "Développement osu!droid",
+	"role_developer_description": "Participe officiellement au développement des fonctionnalités et des services d'osu!droid.",
+	"role_contributor_title": "Contribution osu!droid",
+	"role_contributor_description": "Contribution reconnue aux projets de l'écosystème osu!droid.",
+	"role_supporter_title": "Supporter osu!droid",
+	"role_supporter_description": "Aide à financer les serveurs et le développement d'osu!droid.",
+	"badge_first_title": "Victoire : {tournament}",
+	"badge_first_description": "1re place à {tournament} ({year}).",
+	"badge_second_title": "2e place : {tournament}",
+	"badge_second_description": "2e place à {tournament} ({year}).",
+	"badge_third_title": "3e place : {tournament}",
+	"badge_third_description": "3e place à {tournament} ({year}).",
+	"badge_placement_description": "Placement : {placement}, {tournament} ({year})",
+	"badge_staff_title": "{tournament} : {role}",
+	"badge_staff_multi_title": "Staff de {tournament} ({roles})",
+	"badge_staff_description": "Membre du staff de {tournament} ({year}) : {roles}.",
+	"tournament_history": "Historique des tournois",
+	"appearances_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} participation",
+				"countPlural=*": "{count} participations"
+			}
+		}
+	],
+	"staff_count": "{count} staff",
+	"all_tournaments": "Tous les tournois",
+	"analytics_title": "Analyse détaillée",
+	"analytics_processed": [
+		{
+			"declarations": ["input count", "input n", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{n} partie analysée",
+				"countPlural=*": "{n} parties analysées"
+			}
+		}
+	],
+	"analytics_scanned": [
+		{
+			"declarations": ["input count", "input n", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{n} classement vérifié",
+				"countPlural=*": "{n} classements vérifiés"
+			}
+		}
+	],
+	"analytics_skipped": [
+		{
+			"declarations": ["input count", "input n", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{n} ignoré grâce au cache partagé",
+				"countPlural=*": "{n} ignorés grâce au cache partagé"
+			}
+		}
+	],
+	"analytics_shared": "Données partagées",
+	"analytics_last_updated": "Mis à jour {time}",
+	"analytics_stop": "Arrêter l'analyse",
+	"analytics_sync": "Synchroniser",
+	"analytics_sync_hint": "Récupérer uniquement les nouveaux scores",
+	"analytics_quick": "Analyse rapide",
+	"analytics_quick_hint": "Analyser rapidement les scores sans vérifier les #1",
+	"analytics_deep": "Analyse complète",
+	"analytics_deep_hint": "Vérifier les scores #1 restants grâce au cache partagé",
+	"analytics_rescan": "Tout réanalyser",
+	"analytics_rescan_hint": "Vider le cache et tout réanalyser depuis le début",
+	"analytics_eta": [
+		{
+			"declarations": [
+				"input count",
+				"input minutes",
+				"input seconds",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} requête restante (~{minutes} min {seconds} s)",
+				"countPlural=*": "{count} requêtes restantes (~{minutes} min {seconds} s)"
+			}
+		}
+	],
+	"analytics_rate_limited": "Limite de requêtes atteinte. Reprise dans {seconds} s...",
+	"analytics_quick_progress": "Analyse rapide : lecture de l'historique (page {page} / {total})...",
+	"analytics_deep_progress": "Analyse complète : lecture de l'historique (page {page} / {total})...",
+	"analytics_verifying_firsts": "Vérification des scores #1 ({checked} / {total})...",
+	"analytics_failed": "Échec de l'analyse : {reason}",
+	"analytics_unknown_error": "erreur inconnue",
+	"analytics_quick_done": "Analyse rapide terminée",
+	"analytics_deep_done": "Analyse complète terminée",
+	"analytics_ready": "Prêt à analyser",
+	"analytics_filters": "Filtres de l'analyse complète :",
+	"analytics_ranked_only": "Maps classées uniquement",
+	"analytics_ranked_only_hint": "Réduit le nombre de vérifications #1",
+	"analytics_highlights": "Temps forts",
+	"analytics_total_firsts": "Total de scores #1",
+	"analytics_ranked_unit": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "classé",
+				"countPlural=*": "classés"
+			}
+		}
+	],
+	"analytics_unranked_unit": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "non classé",
+				"countPlural=*": "non classés"
+			}
+		}
+	],
+	"analytics_highest_score": "Meilleur score",
+	"analytics_highest_combo": "Meilleur combo",
+	"analytics_total_hits": "Total de hits",
+	"analytics_grade_spread": "Répartition des notes",
+	"analytics_accuracy_breakdown": "Répartition de la précision",
+	"analytics_top_mods": "Combinaisons de mods favorites",
+	"analytics_top_50": "Top 50",
+	"analytics_top_50_hint": "L'API d'historique ne fournit pas les mods : répartition basée sur les 50 meilleurs scores",
+	"analytics_avg_pp": "{pp} pp en moyenne",
+	"analytics_top_artists": "Artistes favoris",
+	"analytics_top_mappers": "Mappeurs favoris",
+	"analytics_various_artists": "Artistes variés",
+	"analytics_empty": "Cliquez sur « Analyse complète » ou « Analyse rapide » pour analyser l'historique de ce joueur localement.",
+	"timeline_title": "Progression",
+	"timeline_playcount": "Parties",
+	"timeline_monthly_plays": "Parties par mois",
+	"timeline_total_plays": "Total de parties",
+	"timeline_total_pp": "Total de PP",
+	"timeline_months": "Mois suivis",
+	"timeline_pp_empty": "La courbe de performance apparaîtra une fois l'historique analysé.",
+	"timeline_plays_empty": "Aucune donnée mensuelle pour le moment.",
+	"firsts_title": "Premières places",
+	"firsts_scores": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} score",
+				"countPlural=*": "{count} scores"
+			}
+		}
+	],
+	"firsts_sort_label": "Trier les scores",
+	"firsts_sort_latest": "Date (plus récents)",
+	"firsts_sort_earliest": "Date (plus anciens)",
+	"firsts_sort_pp": "PP (plus élevés)",
+	"firsts_include_unranked": "Inclure les non classés",
+	"firsts_verifying": "Vérification des classements :",
+	"firsts_fetching": "Récupération de l'historique...",
+	"stop": "Arrêter",
+	"firsts_no_match": "Aucun score #1 ne correspond aux filtres.",
+	"firsts_no_match_hint": "Activez « Inclure les non classés » pour voir les scores Loved et Graveyard.",
+	"firsts_searching": "Recherche des scores #1...",
+	"firsts_none": "Aucun score #1 trouvé pour ce joueur.",
+	"firsts_required": "Vérification des classements nécessaire",
+	"firsts_required_hint": "Les premières places sont vérifiées dans les classements mondiaux, ce qui nécessite une analyse complète de l'historique.",
+	"firsts_run": "Lancer l'analyse complète",
+	"archive_title": "Archives des tournois",
+	"archive_subtitle": "Classements, brackets, mappools et résultats de tous les tournois osu!droid",
+	"archive_seo_count": "Les archives de {count} osu!droid Discord Tournaments : classements, brackets interactifs, mappools, qualifiers et Hall of Fame.",
+	"archive_seo": "Les archives des osu!droid Discord Tournaments : classements, mappools, brackets, vainqueurs et parcours des joueurs.",
+	"archive_categories": "Catégories de tournois",
+	"archive_official": "Officiels (ODDT) ({count})",
+	"archive_unofficial": "Non officiels ({count})",
+	"archive_search_placeholder": "Tournoi, joueur, équipe, map, staff...",
+	"archive_year": "Année",
+	"archive_all_years": "Toutes les années",
+	"archive_all_formats": "Tous les formats",
+	"archive_sort_by": "Trier par",
+	"archive_sort_newest": "Plus récents",
+	"archive_sort_oldest": "Plus anciens",
+	"archive_sort_participants": "Plus de participants",
+	"archive_sort_matches": "Plus de matchs",
+	"archive_sort_maps": "Plus de maps",
+	"archive_loading": "Chargement des archives...",
+	"archive_error": "Impossible de charger les archives des tournois.",
+	"archive_no_unofficial": "Aucun tournoi non officiel pour le moment",
+	"archive_empty": "Aucun tournoi trouvé",
+	"archive_import_hint": "Importez les Google Sheets archivés avec",
+	"archive_empty_hint": "Modifiez votre recherche ou vos filtres.",
+	"archive_registered": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} joueur inscrit pour le moment.",
+				"countPlural=*": "{count} joueurs inscrits pour le moment."
+			}
+		}
+	],
+	"archive_no_podium": "Consultez le classement complet et la feuille du tournoi pour les résultats.",
+	"archive_hit_player": "Joueur :",
+	"archive_hit_team": "Équipe :",
+	"archive_hit_staff": "Staff :",
+	"archive_hit_map": "Map :",
+	"archive_sheet": "Sheet",
+	"archive_view_details": "Détails",
+	"bracket": "Bracket",
+	"qualifiers": "Qualifiers",
+	"hof_title": "Hall of Fame",
+	"hof_subtitle": "Les joueurs les plus titrés des tournois osu!droid archivés",
+	"hof_titles": "Titres",
+	"hof_podiums": "Podiums",
+	"hof_played": "Participations",
+	"hof_summary": "Titres : {titles} · Podiums : {podiums} · Participations : {appearances} · Meilleur résultat : {best}",
+	"hof_editions_played": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} édition jouée",
+				"countPlural=*": "{count} éditions jouées"
+			}
+		}
+	],
+	"hof_show_top": "Voir le top 3",
+	"hof_show_all": "Voir les {count}",
+	"tournament_banner_alt": "Image du tiebreaker de {name}",
+	"tournament_status_upcoming": "à venir",
+	"tournament_status_ongoing": "en cours",
+	"tournament_status_completed": "terminé",
+	"tournament_players": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} joueur",
+				"countPlural=*": "{count} joueurs"
+			}
+		}
+	],
+	"tournament_matches": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} match",
+				"countPlural=*": "{count} matchs"
+			}
+		}
+	],
+	"tournament_not_found": "Tournoi introuvable",
+	"tournament_back": "Retour aux tournois",
+	"tournament_sections": "Sections du tournoi",
+	"tournament_seo_match": "Match de {tournament} ({year}), {round}. Score final : {score}.",
+	"tournament_seo_match_maps": [
+		{
+			"declarations": [
+				"input count",
+				"input round",
+				"input tournament",
+				"input year",
+				"input score",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Match de {tournament} ({year}), {round}. Score final : {score} en {count} map.",
+				"countPlural=*": "Match de {tournament} ({year}), {round}. Score final : {score} en {count} maps."
+			}
+		}
+	],
+	"tournament_seo": "{name} ({format}, {dates}). Participants : {participants}, maps : {maps}, matchs : {matches}.",
+	"tournament_seo_champion": "Victoire : {champion}.",
+	"tournament_date_range": "du {start} au {end}",
+	"link_google_sheet": "Google Sheet",
+	"link_stream": "Stream",
+	"rules_title": "Format, score et règles",
+	"rules_elimination": "Élimination",
+	"rules_scoring": "Système de score",
+	"rules_win_condition": "Conditions de victoire",
+	"podium_first": "1re place",
+	"podium_second": "2e place",
+	"podium_third": "3e place",
+	"tab_standings": "Classement ({count})",
+	"tab_matches": "Bracket et matchs ({count})",
+	"tab_mappools": "Mappools ({count})",
+	"tab_qualifiers": "Qualifiers ({count})",
+	"tab_staff": "Staff ({count})",
+	"standings_title": "Classement final",
+	"standings_filter_label": "Filtrer le classement",
+	"standings_filter_placeholder": "Filtrer par joueur ou placement...",
+	"standings_unavailable": "Le classement n'est pas exploitable dans la feuille archivée : consultez le Google Sheet d'origine ci-dessus.",
+	"standings_empty": "Aucun participant trouvé.",
+	"standings_placement": "Placement",
+	"standings_seed_rank": "Seed / Rang",
+	"mixed_countries": "Mixte",
+	"also_known_as": "alias {name}",
+	"placement_participation": "Participation",
+	"placement_disqualified": "Disqualification",
+	"placement_forfeited": "Forfait",
+	"qualifiers_title": "Résultats des qualifiers",
+	"qualifiers_individual": "Individuel ({count})",
+	"qualifiers_team": "Équipe ({count})",
+	"qualifiers_filter_label": "Filtrer les qualifiers",
+	"qualifiers_filter_placeholder": "Filtrer les joueurs...",
+	"qualifiers_seed": "Seed",
+	"qualifiers_total": "Total / Score",
+	"staff_role_host": "Organisation",
+	"staff_role_referee": "Arbitrage",
+	"staff_role_streamer": "Stream",
+	"staff_role_commentator": "Commentaires",
+	"staff_role_sponsor": "Sponsor",
+	"staff_role_mappool_selector": "Sélection des mappools",
+	"staff_role_mappool_tester": "Test des mappools",
+	"staff_role_playtester": "Playtest",
+	"staff_role_designer": "Design",
+	"staff_role_statistician": "Statistiques",
+	"matches_search_label": "Rechercher un match",
+	"matches_search_placeholder": "Joueur, ID de match, round...",
+	"matches_view_bracket": "Bracket interactif",
+	"matches_view_list": "Liste des matchs",
+	"matches_empty": "Aucun match trouvé.",
+	"bracket_upper": "Upper bracket et finales",
+	"bracket_lower": "Lower bracket",
+	"bracket_preliminary": "Play-offs et phases préliminaires",
+	"bracket_rounds": "Rounds : {title}",
+	"bracket_previous_round": "Round précédent",
+	"bracket_next_round": "Round suivant",
+	"match": "Match",
+	"match_player_1": "Joueur 1",
+	"match_player_2": "Joueur 2",
+	"match_view": "Voir le match {id} : {teamA} contre {teamB}",
+	"referee": "Arbitre",
+	"streamer": "Stream",
+	"commentator": "Commentaires",
+	"result_wbd": "Victoire par défaut",
+	"result_forfeit": "Forfait",
+	"result_dq": "Disqualification",
+	"match_room_id": "ID de la room : {id}",
+	"match_copy_link_label": "Copier le lien du match",
+	"match_copy_link": "Copier le lien",
+	"match_copied": "Copié",
+	"match_close": "Fermer les détails du match",
+	"match_total": "Total : {totalA} – {totalB}",
+	"match_time": "Date du match",
+	"match_local_time": "Heure locale : {date}",
+	"match_picks": "Picks de {team} :",
+	"match_bans": "Bans de {team} :",
+	"match_map_results": "Résultats map par map",
+	"match_map": "Map",
+	"match_map_number": "Map {number}",
+	"match_picked_by": "Pick de {team}",
+	"match_pick_a": "Pick A",
+	"match_pick_b": "Pick B",
+	"match_tiebreaker": "Tiebreaker",
+	"match_toggle_players": "Afficher ou masquer les scores des joueurs",
+	"match_slider_ticks": "Slider ticks {ticks}/{ticksMax} · ends {ends}/{endsMax}",
+	"match_watch_vod": "Voir la VOD du stream",
+	"match_mp_room": "Room multijoueur",
+	"mappools_all_rounds": "Tous les rounds ({count})",
+	"mappools_filter_label": "Filtrer les mappools",
+	"mappools_filter_placeholder": "Map, slot, mappeur...",
+	"mappools_expand": "Tout déplier",
+	"mappools_collapse": "Tout replier",
+	"mappools_empty": "Aucune map ne correspond à « {query} ».",
+	"mappools_download": "Télécharger le pack du mappool",
+	"mappools_picked_by": "• choisie par {name}",
+	"mappools_open_on_osu": "Ouvrir la beatmap sur osu!"
 }

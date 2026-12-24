@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { getCountryName } from '#lib/utils/countries.ts';
 	import { getPlayerAvatarUrl, getPlayerBannerUrl } from '#lib/utils/user.ts';
@@ -42,7 +43,7 @@
 		>
 			<img
 				src={bannerLink}
-				alt="{username} banner"
+				alt={m.user_banner_alt({ username })}
 				class="w-full h-full object-cover opacity-60"
 				onload={() => (isBannerLoaded = true)}
 				onerror={() => (isBannerError = true)}
@@ -63,7 +64,7 @@
 			<img
 				src={getPlayerAvatarUrl(id)}
 				onload={handleAvatarLoad}
-				alt="User Avatar"
+				alt={m.user_avatar_alt()}
 				class="w-full h-full object-cover relative z-10 transition-opacity duration-300 {isAvatarLoading
 					? 'opacity-0'
 					: 'opacity-100'}"

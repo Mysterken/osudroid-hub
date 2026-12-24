@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import { m } from '#lib/paraglide/messages.js';
+import type { Locale } from '#lib/paraglide/runtime.js';
 
 export const BadgeCategorySchema = v.picklist([
 	'tournament',
@@ -54,16 +56,16 @@ export const CustomBadgesFileSchema = v.array(CustomBadgeSchema);
 
 export type CustomBadgeDefinition = v.InferOutput<typeof CustomBadgeSchema>;
 
-export function buildRoleBadges(flags?: PlayerRoleFlags): ProfileBadge[] {
+export function buildRoleBadges(flags?: PlayerRoleFlags, locale?: Locale): ProfileBadge[] {
 	if (!flags) return [];
 	const badges: ProfileBadge[] = [];
 
 	if (flags.CoreDeveloper) {
 		badges.push({
 			id: 'role-core-developer',
-			title: 'osu!droid Core Developer',
+			title: m.role_core_developer_title({}, { locale }),
 			shortLabel: 'CORE DEV',
-			description: 'Core developer maintaining the osu!droid client and infrastructure.',
+			description: m.role_core_developer_description({}, { locale }),
 			category: 'role',
 			accentColor: '#ec4899',
 			icon: 'code'
@@ -72,9 +74,9 @@ export function buildRoleBadges(flags?: PlayerRoleFlags): ProfileBadge[] {
 	if (flags.Developer) {
 		badges.push({
 			id: 'role-developer',
-			title: 'osu!droid Developer',
+			title: m.role_developer_title({}, { locale }),
 			shortLabel: 'DEV',
-			description: 'Official developer contributing to osu!droid features and services.',
+			description: m.role_developer_description({}, { locale }),
 			category: 'role',
 			accentColor: '#3b82f6',
 			icon: 'code'
@@ -83,9 +85,9 @@ export function buildRoleBadges(flags?: PlayerRoleFlags): ProfileBadge[] {
 	if (flags.Contributor) {
 		badges.push({
 			id: 'role-contributor',
-			title: 'osu!droid Contributor',
+			title: m.role_contributor_title({}, { locale }),
 			shortLabel: 'CONTRIB',
-			description: 'Recognized contributor to osu!droid ecosystem projects.',
+			description: m.role_contributor_description({}, { locale }),
 			category: 'role',
 			accentColor: '#10b981',
 			icon: 'sparkles'
@@ -94,9 +96,9 @@ export function buildRoleBadges(flags?: PlayerRoleFlags): ProfileBadge[] {
 	if (flags.Supporter) {
 		badges.push({
 			id: 'role-supporter',
-			title: 'osu!droid Supporter',
+			title: m.role_supporter_title({}, { locale }),
 			shortLabel: 'SUPPORTER',
-			description: 'Supporter helping fund osu!droid servers and development.',
+			description: m.role_supporter_description({}, { locale }),
 			category: 'role',
 			accentColor: '#f43f5e',
 			icon: 'heart'

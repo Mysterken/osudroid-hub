@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 
 	const stats = [
-		{ name: 'Performance Points', width: 'w-16', id: 'pp' },
-		{ name: 'Score', width: 'w-32', id: 'score' },
-		{ name: 'Hit Accuracy', width: 'w-16', id: 'accuracy' },
-		{ name: 'Play Count', width: 'w-12', id: 'playcount' }
+		{ name: m.performance_points(), width: 'w-16', id: 'pp' },
+		{ name: m.score(), width: 'w-32', id: 'score' },
+		{ name: m.hit_accuracy(), width: 'w-16', id: 'accuracy' },
+		{ name: m.play_count(), width: 'w-12', id: 'playcount' }
 	];
 </script>
 
@@ -22,11 +23,11 @@
 {#snippet userRankings()}
 	<div class="user-rankings flex gap-7 px-2 text-left">
 		<div class="global-ranking flex flex-col gap-1">
-			<h3 class="text-sm text-gray-400">Global Ranking</h3>
+			<h3 class="text-sm text-gray-400">{m.global_ranking()}</h3>
 			<div class="placeholder animate-pulse h-5 w-16"></div>
 		</div>
 		<div class="country-ranking flex flex-col gap-1">
-			<h3 class="text-sm text-gray-400">Country Ranking</h3>
+			<h3 class="text-sm text-gray-400">{m.country_ranking()}</h3>
 			<div class="placeholder animate-pulse h-5 w-16"></div>
 		</div>
 	</div>
@@ -49,11 +50,11 @@
 
 {#snippet userDates()}
 	<div class="registered-date flex flex-col">
-		<h3 class="text-sm text-gray-400">Registered</h3>
+		<h3 class="text-sm text-gray-400">{m.registered()}</h3>
 		<div class="placeholder animate-pulse h-3 w-20"></div>
 	</div>
 	<div class="last-login flex flex-col">
-		<h3 class="text-sm text-gray-400">Last Login</h3>
+		<h3 class="text-sm text-gray-400">{m.last_login()}</h3>
 		<div class="placeholder animate-pulse h-3 w-16"></div>
 	</div>
 {/snippet}

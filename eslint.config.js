@@ -40,5 +40,25 @@ export default ts.config(
 				parser: ts.parser
 			}
 		}
+	},
+	{
+		files: ['src/**'],
+		rules: {
+			// localHref() takes the place of resolve(), which would drop the language from the link
+			'svelte/no-navigation-without-resolve': 'off',
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: '$app/paths',
+							importNames: ['resolve'],
+							message:
+								"Use localHref() from '#lib/utils/localHref.ts' to keep the visitor's language."
+						}
+					]
+				}
+			]
+		}
 	}
 );

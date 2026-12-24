@@ -1,4 +1,5 @@
 <script>
+	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import UserNotFound from '#lib/components/users/not-found/UserNotFound.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
@@ -6,7 +7,7 @@
 	import Footer from '#lib/components/layouts/Footer.svelte';
 </script>
 
-<Seo title="User Not Found - osu!droid Hub" noindex />
+<Seo title="{m.user_not_found()} - osu!droid Hub" noindex />
 
 <SearchBar />
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent, formatDateTime } from '#lib/utils/format.ts';
 	import type {
 		TournamentMatch,
 		TournamentMappoolMap,
@@ -8,7 +10,7 @@
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import TeamAvatar from './TeamAvatar.svelte';
 	import { getMatchWinner, resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		CalendarIcon,
@@ -67,8 +69,8 @@
 		const pointsWinner =
 			match.scoreA > match.scoreB ? 'A' : match.scoreB > match.scoreA ? 'B' : null;
 		if (pointsWinner === match.winner) return null;
-		const totalA = match.maps.reduce((sum, m) => sum + (m.scoreA ?? 0), 0);
-		const totalB = match.maps.reduce((sum, m) => sum + (m.scoreB ?? 0), 0);
+		const totalA = match.maps.reduce((sum, map) => sum + (map.scoreA ?? 0), 0);
+		const totalB = match.maps.reduce((sum, map) => sum + (map.scoreB ?? 0), 0);
 		if (totalA === 0 && totalB === 0) return null;
 		return { totalA, totalB };
 	});
@@ -121,7 +123,7 @@
 
 	function formatLocalDate(ts?: number): string | null {
 		if (!ts) return null;
-		return new Date(ts * 1000).toLocaleString();
+		return formatDateTime(ts * 1000);
 	}
 
 	function handleBackdropClick(e: MouseEvent) {
@@ -135,21 +137,21 @@
 	<div class="flex flex-col gap-0.5 text-gray-300">
 		<div class="flex items-center justify-between gap-2">
 			{#if ps.uid}
-				<a href={resolve(`users/${ps.uid}`)} class="hover:text-pink-300 truncate">
+				<a href={localHref(`/users/${ps.uid}`)} class="hover:text-pink-300 truncate">
 					{ps.username}
 				</a>
 			{:else}
 				<span class="truncate">{ps.username}</span>
 			{/if}
-			<span class="font-mono tabular-nums text-gray-200">{ps.score.toLocaleString()}</span>
+			<span class="font-mono tabular-nums text-gray-200">{formatNumber(ps.score)}</span>
 		</div>
 		{#if ps.accuracy !== undefined}
 			<p class="tabular-nums text-gray-400">
 				{[
 					ps.rank,
 					ps.mods?.join(' '),
-					`${ps.accuracy.toFixed(2)}%`,
-					ps.maxCombo !== undefined ? `${ps.maxCombo.toLocaleString()}x` : undefined,
+					formatPercent(ps.accuracy),
+					ps.maxCombo !== undefined ? `${formatNumber(ps.maxCombo)}x` : undefined,
 					ps.pp !== undefined ? `${ps.pp}pp` : undefined
 				]
 					.filter(Boolean)
@@ -163,7 +165,12 @@
 		{/if}
 		{#if ps.sliderTicks !== undefined}
 			<p class="tabular-nums text-gray-400">
-				Slider ticks {ps.sliderTicks}/{ps.sliderTicksMax} · ends {ps.sliderEnds}/{ps.sliderEndsMax}
+				{m.match_slider_ticks({
+					ticks: ps.sliderTicks,
+					ticksMax: ps.sliderTicksMax ?? '—',
+					ends: ps.sliderEnds ?? '—',
+					endsMax: ps.sliderEndsMax ?? '—'
+				})}
 			</p>
 		{/if}
 	</div>
@@ -198,24 +205,24 @@
 								<span
 									class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0"
 								>
-									Win by Default
+									{m.result_wbd()}
 								</span>
 							{:else if match.resultType === 'forfeit'}
 								<span
 									class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 text-xs font-bold shrink-0"
 								>
-									Forfeit
+									{m.result_forfeit()}
 								</span>
 							{:else if match.resultType === 'dq'}
 								<span
 									class="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-xs font-bold shrink-0"
 								>
-									Disqualified
+									{m.result_dq()}
 								</span>
 							{/if}
 						</div>
 						{#if match.roomId}
-							<p class="text-xs text-gray-400">Room ID: {match.roomId}</p>
+							<p class="text-xs text-gray-400">{m.match_room_id({ id: match.roomId })}</p>
 						{/if}
 					</div>
 				</div>
@@ -225,22 +232,22 @@
 						<button
 							type="button"
 							onclick={copyMatchLink}
-							aria-label="Copy match link"
+							aria-label={m.match_copy_link_label()}
 							class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-300 hover:text-white bg-[#2B2B33] hover:bg-[#363640] border border-[#3E3E48] flex items-center gap-1.5 transition-colors cursor-pointer"
 						>
 							{#if copiedLink}
 								<CheckIcon size={13} class="text-emerald-400" />
-								<span class="text-emerald-300">Copied</span>
+								<span class="text-emerald-300">{m.match_copied()}</span>
 							{:else}
 								<LinkIcon size={13} />
-								<span class="hidden phone-lg:inline">Copy Link</span>
+								<span class="hidden phone-lg:inline">{m.match_copy_link()}</span>
 							{/if}
 						</button>
 					{/if}
 					<button
 						type="button"
 						onclick={() => dialog?.close()}
-						aria-label="Close match details"
+						aria-label={m.match_close()}
 						class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#2F2F37] transition-colors"
 					>
 						<XIcon size={18} />
@@ -260,7 +267,7 @@
 							{/each}
 							{#if match.uidA}
 								<a
-									href={resolve(`users/${match.uidA}`)}
+									href={localHref(`/users/${match.uidA}`)}
 									class="font-bold text-sm tablet-sm:text-base hover:text-pink-300 line-clamp-2 break-words {aWon
 										? 'text-amber-300'
 										: 'text-white'}"
@@ -282,7 +289,7 @@
 								{#each sideAPlayers as member, mi (`a-${mi}-${member.username}`)}
 									{#if member.uid}
 										<a
-											href={resolve(`users/${member.uid}`)}
+											href={localHref(`/users/${member.uid}`)}
 											class="px-1.5 py-0.5 rounded bg-[#26262E] hover:text-pink-300 transition-colors"
 										>
 											{member.username}
@@ -305,7 +312,10 @@
 						</div>
 						{#if cumulativeTotals}
 							<span class="text-[11px] text-gray-400 font-medium whitespace-nowrap">
-								Total: {cumulativeTotals.totalA.toLocaleString()} – {cumulativeTotals.totalB.toLocaleString()}
+								{m.match_total({
+									totalA: formatNumber(cumulativeTotals.totalA),
+									totalB: formatNumber(cumulativeTotals.totalB)
+								})}
 							</span>
 						{/if}
 					</div>
@@ -318,7 +328,7 @@
 							{/each}
 							{#if match.uidB}
 								<a
-									href={resolve(`users/${match.uidB}`)}
+									href={localHref(`/users/${match.uidB}`)}
 									class="font-bold text-sm tablet-sm:text-base hover:text-pink-300 line-clamp-2 break-words {bWon
 										? 'text-amber-300'
 										: 'text-white'}"
@@ -340,7 +350,7 @@
 								{#each sideBPlayers as member, mi (`b-${mi}-${member.username}`)}
 									{#if member.uid}
 										<a
-											href={resolve(`users/${member.uid}`)}
+											href={localHref(`/users/${member.uid}`)}
 											class="px-1.5 py-0.5 rounded bg-[#26262E] hover:text-pink-300 transition-colors"
 										>
 											{member.username}
@@ -356,17 +366,18 @@
 
 				<div class="grid grid-cols-1 tablet-sm:grid-cols-2 gap-3 text-xs">
 					{#if match.date || match.timestamp}
+						{@const localDate = formatLocalDate(match.timestamp)}
 						<div
 							class="bg-[#1B1B20] border border-[#32323A] rounded-xl p-3 flex items-center gap-2.5"
 						>
 							<CalendarIcon size={15} class="text-pink-400 shrink-0" />
 							<div>
-								<p class="text-gray-400">Match Time</p>
+								<p class="text-gray-400">{m.match_time()}</p>
 								<p class="font-semibold text-white">
 									{match.date ? `${match.date} UTC` : ''}
-									{#if formatLocalDate(match.timestamp)}
+									{#if localDate}
 										<span class="block text-[11px] text-gray-400">
-											Local: {formatLocalDate(match.timestamp)}
+											{m.match_local_time({ date: localDate })}
 										</span>
 									{/if}
 								</p>
@@ -380,7 +391,7 @@
 						>
 							<ShieldIcon size={15} class="text-purple-400 shrink-0" />
 							<div>
-								<p class="text-gray-400">Referee</p>
+								<p class="text-gray-400">{m.referee()}</p>
 								<p class="font-semibold text-white">{match.referee}</p>
 							</div>
 						</div>
@@ -392,7 +403,7 @@
 						>
 							<RadioIcon size={15} class="text-emerald-400 shrink-0" />
 							<div>
-								<p class="text-gray-400">Streamer</p>
+								<p class="text-gray-400">{m.streamer()}</p>
 								<p class="font-semibold text-white">{match.streamer}</p>
 							</div>
 						</div>
@@ -404,7 +415,7 @@
 						>
 							<HeadphonesIcon size={15} class="text-sky-400 shrink-0" />
 							<div>
-								<p class="text-gray-400">Commentator</p>
+								<p class="text-gray-400">{m.commentator()}</p>
 								<p class="font-semibold text-white">{match.commentator}</p>
 							</div>
 						</div>
@@ -419,13 +430,13 @@
 							<div class="flex flex-wrap justify-between gap-3">
 								{#if match.picksA?.length}
 									<div>
-										<span class="text-gray-400">{match.teamA} Picks:</span>
+										<span class="text-gray-400">{m.match_picks({ team: match.teamA })}</span>
 										<span class="ml-1 font-bold text-emerald-300">{match.picksA.join(', ')}</span>
 									</div>
 								{/if}
 								{#if match.picksB?.length}
 									<div>
-										<span class="text-gray-400">{match.teamB} Picks:</span>
+										<span class="text-gray-400">{m.match_picks({ team: match.teamB })}</span>
 										<span class="ml-1 font-bold text-emerald-300">{match.picksB.join(', ')}</span>
 									</div>
 								{/if}
@@ -435,13 +446,13 @@
 							<div class="flex flex-wrap justify-between gap-3">
 								{#if match.bansA?.length}
 									<div>
-										<span class="text-gray-400">{match.teamA} Bans:</span>
+										<span class="text-gray-400">{m.match_bans({ team: match.teamA })}</span>
 										<span class="ml-1 font-bold text-rose-300">{match.bansA.join(', ')}</span>
 									</div>
 								{/if}
 								{#if match.bansB?.length}
 									<div>
-										<span class="text-gray-400">{match.teamB} Bans:</span>
+										<span class="text-gray-400">{m.match_bans({ team: match.teamB })}</span>
 										<span class="ml-1 font-bold text-rose-300">{match.bansB.join(', ')}</span>
 									</div>
 								{/if}
@@ -454,14 +465,16 @@
 					<div class="bg-[#1B1B20] border border-[#32323A] rounded-xl overflow-hidden">
 						<div class="px-3.5 py-2 bg-[#16161B] border-b border-[#2F2F37]">
 							<h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">
-								Map-by-Map Results
+								{m.match_map_results()}
 							</h3>
 						</div>
 						<div class="overflow-x-auto">
 							<table class="w-full text-xs">
 								<thead class="text-[11px] text-gray-400 border-b border-[#2A2A32]">
 									<tr>
-										<th class="py-2 px-2.5 phone-lg:px-3 text-left font-medium w-full">Map</th>
+										<th class="py-2 px-2.5 phone-lg:px-3 text-left font-medium w-full">
+											{m.match_map()}
+										</th>
 										<th
 											class="py-2 px-2.5 phone-lg:px-3 text-right font-medium w-px whitespace-nowrap"
 										>
@@ -479,36 +492,36 @@
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-[#2A2A32]">
-									{#each match.maps ?? [] as m, idx (idx)}
-										{@const poolMap = findPoolMap(m.slot)}
+									{#each match.maps ?? [] as map, idx (idx)}
+										{@const poolMap = findPoolMap(map.slot)}
 										{@const hasPlayerScores =
-											(m.playerScoresA?.length ?? 0) > 0 || (m.playerScoresB?.length ?? 0) > 0}
+											(map.playerScoresA?.length ?? 0) > 0 || (map.playerScoresB?.length ?? 0) > 0}
 										{@const isExpanded = expandedMapIndices.has(idx)}
 										<tr>
 											<td class="py-2 px-2.5 phone-lg:px-3 align-top w-full">
 												<div class="flex flex-wrap items-center gap-1.5">
 													<span class="font-bold text-pink-300">
-														{m.slot ?? `Map ${idx + 1}`}
+														{map.slot ?? m.match_map_number({ number: idx + 1 })}
 													</span>
-													{#if m.pickedBy === 'A'}
+													{#if map.pickedBy === 'A'}
 														<span
 															class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-semibold"
-															title={`Picked by ${match.teamA}`}
+															title={m.match_picked_by({ team: match.teamA })}
 														>
-															Pick A
+															{m.match_pick_a()}
 														</span>
-													{:else if m.pickedBy === 'B'}
+													{:else if map.pickedBy === 'B'}
 														<span
 															class="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 text-[10px] font-semibold"
-															title={`Picked by ${match.teamB}`}
+															title={m.match_picked_by({ team: match.teamB })}
 														>
-															Pick B
+															{m.match_pick_b()}
 														</span>
-													{:else if m.pickedBy === 'TB'}
+													{:else if map.pickedBy === 'TB'}
 														<span
 															class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
 														>
-															Tiebreaker
+															{m.match_tiebreaker()}
 														</span>
 													{/if}
 													{#if hasPlayerScores}
@@ -517,9 +530,9 @@
 															onclick={() => toggleMapRow(idx)}
 															aria-expanded={isExpanded}
 															class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#272730] hover:bg-[#33333E] text-[10px] text-gray-300 cursor-pointer"
-															title="Toggle player scores"
+															title={m.match_toggle_players()}
 														>
-															<span>Players</span>
+															<span>{m.players()}</span>
 															<ChevronDownIcon
 																size={11}
 																class="transition-transform {isExpanded ? 'rotate-180' : ''}"
@@ -543,20 +556,20 @@
 												{/if}
 											</td>
 											<td
-												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top w-px whitespace-nowrap {m.winner ===
+												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top w-px whitespace-nowrap {map.winner ===
 												'A'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"
 											>
-												{m.scoreA !== undefined ? m.scoreA.toLocaleString() : '—'}
+												{map.scoreA !== undefined ? formatNumber(map.scoreA) : '—'}
 											</td>
 											<td
-												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top w-px whitespace-nowrap {m.winner ===
+												class="py-2 px-2.5 phone-lg:px-3 text-right tabular-nums align-top w-px whitespace-nowrap {map.winner ===
 												'B'
 													? 'font-bold text-amber-300'
 													: 'text-gray-300'}"
 											>
-												{m.scoreB !== undefined ? m.scoreB.toLocaleString() : '—'}
+												{map.scoreB !== undefined ? formatNumber(map.scoreB) : '—'}
 											</td>
 										</tr>
 										{#if isExpanded && hasPlayerScores}
@@ -569,7 +582,7 @@
 															>
 																{match.teamA}
 															</p>
-															{#each m.playerScoresA ?? [] as ps, psi (`psa-${psi}-${ps.username}`)}
+															{#each map.playerScoresA ?? [] as ps, psi (`psa-${psi}-${ps.username}`)}
 																{@render playerScore(ps)}
 															{/each}
 														</div>
@@ -579,7 +592,7 @@
 															>
 																{match.teamB}
 															</p>
-															{#each m.playerScoresB ?? [] as ps, psi (`psb-${psi}-${ps.username}`)}
+															{#each map.playerScoresB ?? [] as ps, psi (`psb-${psi}-${ps.username}`)}
 																{@render playerScore(ps)}
 															{/each}
 														</div>
@@ -602,7 +615,7 @@
 								class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 transition-colors"
 							>
 								<TvIcon size={14} />
-								Watch Stream VOD
+								{m.match_watch_vod()}
 								<ExternalLinkIcon size={12} />
 							</ExternalLink>
 						{/if}
@@ -611,7 +624,7 @@
 								href={match.mpLink}
 								class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#32323A] hover:bg-[#3F3F48] text-white flex items-center gap-1.5 transition-colors"
 							>
-								Multiplayer Room
+								{m.match_mp_room()}
 								<ExternalLinkIcon size={12} />
 							</ExternalLink>
 						{/if}

@@ -1,3 +1,6 @@
+import { m } from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
+
 export interface Country {
 	code: string;
 	name: string;
@@ -129,11 +132,11 @@ const COUNTRY_CODES: readonly string[] = [
 
 export const ALL_COUNTRIES_CODE = 'all';
 
-export function getCountryName(code: string, locale = 'en'): string {
+export function getCountryName(code: string, locale: string = getLocale()): string {
 	try {
-		return new Intl.DisplayNames([locale], { type: 'region' }).of(code) || 'Unknown Country';
+		return new Intl.DisplayNames([locale], { type: 'region' }).of(code) || m.unknown_country();
 	} catch {
-		return 'Unknown Country';
+		return m.unknown_country();
 	}
 }
 
@@ -141,8 +144,8 @@ export function getCountryName(code: string, locale = 'en'): string {
  * Returns the list of countries available in the leaderboard filter,
  * sorted alphabetically by display name, with a leading "All" entry.
  */
-export function getLeaderboardCountries(locale = 'en'): Country[] {
+export function getLeaderboardCountries(locale: string = getLocale()): Country[] {
 	const named = COUNTRY_CODES.map((code) => ({ code, name: getCountryName(code, locale) }));
 	named.sort((a, b) => a.name.localeCompare(b.name, locale));
-	return [{ code: ALL_COUNTRIES_CODE, name: 'All' }, ...named];
+	return [{ code: ALL_COUNTRIES_CODE, name: m.leaderboard_all_countries() }, ...named];
 }

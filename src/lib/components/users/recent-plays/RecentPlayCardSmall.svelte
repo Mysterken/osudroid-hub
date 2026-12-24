@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent, formatDateTime } from '#lib/utils/format.ts';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { ChevronDownIcon } from '@lucide/svelte';
 	import { playUtils } from '#lib/utils/playUtils.ts';
@@ -40,10 +42,10 @@
 		isOpen = !isOpen;
 	}
 
-	let formattedScore = $derived(score.toLocaleString());
-	let formattedCombo = $derived(combo.toLocaleString());
-	let calculatedAccuracy = $derived((accuracy * 100).toFixed(2));
-	let formattedDate = $derived(date ? new Date(date).toLocaleString() : '');
+	let formattedScore = $derived(formatNumber(score));
+	let formattedCombo = $derived(formatNumber(combo));
+	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
+	let formattedDate = $derived(date ? formatDateTime(date) : '');
 
 	let { songArtist, songTitle, difficulty } = $derived(
 		playUtils.convertTitleToBeatmapMetadata(filename.replaceAll('_', ' '))
@@ -119,7 +121,7 @@
 		</div>
 
 		<button
-			aria-label="Toggle Details"
+			aria-label={m.toggle_details()}
 			class="transition-transform duration-300 ml-auto"
 			onclick={toggleDetails}
 			style="transform: rotate({isOpen ? '180deg' : '0deg'})"
@@ -155,7 +157,7 @@
 
 			<div class="flex flex-col text-right">
 				<p class="text-sm italic">
-					{formattedScore} / {formattedCombo}x / {calculatedAccuracy}% / {miss} m
+					{formattedScore} / {formattedCombo}x / {calculatedAccuracy} / {miss} m
 				</p>
 				<p class="text-[0.5rem] text-[#505050] italic" use:tooltip={{ text: date }}>
 					{formattedDate}

@@ -1,8 +1,10 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import type { PageServerLoad } from './$types';
+import { m } from '#lib/paraglide/messages.js';
 import { isCrawler } from '#lib/crawler/isCrawler.ts';
 import { NotFoundError } from '#lib/services/errors/osuApiError.ts';
+import { localHref } from '#lib/utils/localHref.ts';
 import { getBeatmapset, lookupBeatmap } from '#lib/services/osuApi.ts';
 import logger from '#lib/utils/logger.ts';
 import { beatmapsetIdSchema } from '#lib/validation/apiSchemas.ts';
@@ -44,7 +46,7 @@ function toPreview(
 		creator: set.creator,
 		version: beatmap.version,
 		cover: set.covers?.['cover@2x'],
-		path: `/leaderboard/beatmapsets/${set.id}/${beatmap.id}`
+		path: localHref(`/leaderboard/beatmapsets/${set.id}/${beatmap.id}`)
 	};
 }
 
@@ -55,7 +57,7 @@ export const load: PageServerLoad = async ({ params, request }) => {
 	try {
 		return { preview: await getPreview(params.beatmapsetId, params.beatmapId) };
 	} catch (err) {
-		if (err instanceof NotFoundError) error(404, 'Beatmap not found');
+		if (err instanceof NotFoundError) error(404, m.beatmap_not_found_title());
 		logger.error({ err }, '❌ Could not load beatmap metadata for a crawler');
 		return { preview: null };
 	}

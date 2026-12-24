@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent, formatDateTime } from '#lib/utils/format.ts';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import type { Play } from '#lib/models/play.ts';
 	import {
@@ -11,6 +13,8 @@
 	} from '@lucide/svelte';
 	import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
 	import { convertTitleToBeatmapMetadata, playUtils } from '#lib/utils/playUtils.ts';
+
+	import { localHref } from '#lib/utils/localHref.ts';
 
 	let {
 		dialog = $bindable(),
@@ -34,11 +38,9 @@
 	let bpm = $derived(beatmap?.bpm ?? 0);
 	let maxCombo = $derived(beatmap?.max_combo ?? 0);
 
-	let formattedPlayDate = $derived(
-		play?.PlayedDate ? new Date(play.PlayedDate).toLocaleString() : null
-	);
-	let formattedAccuracy = $derived(play ? (play.MapAccuracy * 100).toFixed(2) + '%' : null);
-	let formattedScore = $derived(play ? play.MapScore.toLocaleString() : null);
+	let formattedPlayDate = $derived(play?.PlayedDate ? formatDateTime(play.PlayedDate) : null);
+	let formattedAccuracy = $derived(play ? formatPercent(play.MapAccuracy * 100) : null);
+	let formattedScore = $derived(play ? formatNumber(play.MapScore) : null);
 
 	let extendedPlay = $derived(
 		play && 'MapPerfect' in play
@@ -58,21 +60,21 @@
 
 	let fallbackMeta = $derived(play ? convertTitleToBeatmapMetadata(play.Filename) : null);
 	let displayTitle = $derived(
-		beatmap?.beatmapset?.title || fallbackMeta?.songTitle || 'Unknown Title'
+		beatmap?.beatmapset?.title || fallbackMeta?.songTitle || m.unknown_title()
 	);
 	let displayArtist = $derived(
-		beatmap?.beatmapset?.artist || fallbackMeta?.songArtist || 'Unknown Artist'
+		beatmap?.beatmapset?.artist || fallbackMeta?.songArtist || m.unknown_artist()
 	);
 	let displayVersion = $derived(
-		beatmap?.version || fallbackMeta?.difficulty || 'Unknown Difficulty'
+		beatmap?.version || fallbackMeta?.difficulty || m.unknown_difficulty()
 	);
 
 	// SAFELY check if it's a real map or a fallback map (id === 0)
 	let leaderboardLink = $derived(
 		beatmap && beatmap.id !== 0
-			? `/leaderboard/beatmapsets/${beatmap.beatmapset_id}/${beatmap.id}`
+			? localHref(`/leaderboard/beatmapsets/${beatmap.beatmapset_id}/${beatmap.id}`)
 			: play?.Hash
-				? `/leaderboard/beatmapsets/0/${play.Hash}`
+				? localHref(`/leaderboard/beatmapsets/0/${play.Hash}`)
 				: null
 	);
 
@@ -139,12 +141,14 @@
 		{#if beatmap && beatmap.id !== 0}
 			<div class="flex gap-4 mt-2 text-xs">
 				<p>
-					Stars: <span class="text-white font-semibold">
+					{m.modal_stars()}
+					<span class="text-white font-semibold">
 						{beatmap.difficulty_rating.toFixed(2)}
 					</span>
 				</p>
 				<p>
-					Length: <span class="text-white font-semibold">
+					{m.length_label()}
+					<span class="text-white font-semibold">
 						{playUtils.formatLength(beatmap.total_length)}
 					</span>
 				</p>
@@ -153,7 +157,7 @@
 			<div
 				class="mt-2 text-[10px] text-yellow-500 font-semibold border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 rounded inline-block"
 			>
-				Unranked / Modified Map
+				{m.modal_unranked_map()}
 			</div>
 		{/if}
 	{/if}
@@ -187,7 +191,7 @@
 	<div class="modal-content bg-[#1E1E1E] text-white p-5 tablet-sm:p-6 border border-[#3C3C3C]">
 		{#if isLoading || (beatmap === undefined && play === undefined)}
 			<div class="flex flex-col items-center justify-center py-10 gap-3">
-				<p class="text-sm text-gray-400 font-medium animate-pulse">Loading map details...</p>
+				<p class="text-sm text-gray-400 font-medium animate-pulse">{m.modal_loading()}</p>
 			</div>
 		{:else}
 			{#key `${playId}_${beatmapId}`}
@@ -197,7 +201,7 @@
 							{#if beatmap?.beatmapset?.covers?.list}
 								<img
 									src={beatmap.beatmapset.covers.list}
-									alt="Beatmap Cover"
+									alt={m.beatmap_cover_alt()}
 									class="w-[100px] h-[100px] rounded-[5px] object-cover"
 									loading="lazy"
 								/>
@@ -213,6 +217,7 @@
 								class="bg-[#3C4345] transition-colors text-sm w-[100px] mt-2 p-1.5 flex justify-center rounded-md disabled:opacity-50"
 								onclick={playPreview}
 								disabled={!beatmap?.beatmapset?.preview_url}
+								aria-label={isPlaying ? m.preview_stop() : m.preview_play()}
 							>
 								{#if isPlaying}
 									<SquareIcon size={16} class="text-white" />
@@ -242,7 +247,8 @@
 									<SegmentedControl.ItemText
 										class="flex items-center justify-center gap-2 py-1.5 text-xs font-semibold"
 									>
-										<ActivityIcon size={14} /> Play Stats
+										<ActivityIcon size={14} />
+										{m.modal_play_stats()}
 									</SegmentedControl.ItemText>
 									<SegmentedControl.ItemHiddenInput />
 								</SegmentedControl.Item>
@@ -254,7 +260,8 @@
 										<SegmentedControl.ItemText
 											class="flex items-center justify-center gap-2 py-1.5 text-xs font-semibold"
 										>
-											<MapIcon size={14} /> Map Info
+											<MapIcon size={14} />
+											{m.modal_map_info()}
 										</SegmentedControl.ItemText>
 										<SegmentedControl.ItemHiddenInput />
 									</SegmentedControl.Item>
@@ -269,7 +276,7 @@
 				<div class="w-full text-sm grid grid-cols-2 gap-4 px-1 min-h-[150px]">
 					{#if activeTab === 'beatmap' && beatmap}
 						<div>
-							{@render dataTable('Difficulty', [
+							{@render dataTable(m.modal_difficulty(), [
 								{ id: 'cs', label: 'CS', value: beatmap.cs },
 								{ id: 'hp', label: 'HP', value: beatmap.drain },
 								{ id: 'od', label: 'OD', value: beatmap.accuracy },
@@ -277,20 +284,20 @@
 							])}
 						</div>
 						<div>
-							{@render dataTable('Statistics', [
+							{@render dataTable(m.statistics(), [
 								{ id: 'bpm', label: 'BPM', value: bpm },
-								{ id: 'circles', label: 'Circles', value: beatmap.count_circles },
-								{ id: 'sliders', label: 'Sliders', value: beatmap.count_sliders },
-								{ id: 'max_combo', label: 'Max Combo', value: maxCombo }
+								{ id: 'circles', label: m.modal_circles(), value: beatmap.count_circles },
+								{ id: 'sliders', label: m.modal_sliders(), value: beatmap.count_sliders },
+								{ id: 'max_combo', label: m.max_combo(), value: maxCombo }
 							])}
 						</div>
 					{:else if activeTab === 'play' && play}
 						<div>
-							{@render dataTable('Score', [
-								{ id: 'rank', label: 'Rank', value: play.MapRank },
-								{ id: 'score', label: 'Score', value: formattedScore ?? '—' },
-								{ id: 'accuracy', label: 'Accuracy', value: formattedAccuracy ?? '—' },
-								{ id: 'combo', label: 'Combo', value: `${play.MapCombo}x` },
+							{@render dataTable(m.score(), [
+								{ id: 'rank', label: m.beatmap_grade(), value: play.MapRank },
+								{ id: 'score', label: m.score(), value: formattedScore ?? '—' },
+								{ id: 'accuracy', label: m.accuracy(), value: formattedAccuracy ?? '—' },
+								{ id: 'combo', label: m.modal_combo(), value: `${play.MapCombo}x` },
 								{
 									id: 'pp',
 									label: 'PP',
@@ -299,12 +306,12 @@
 							])}
 							{#if formattedPlayDate}
 								<p class="text-[10px] text-gray-500 mt-2 leading-tight">
-									Played on {formattedPlayDate}
+									{m.modal_played_on({ date: formattedPlayDate })}
 								</p>
 							{/if}
 						</div>
 						<div>
-							{@render dataTable('Hits', [
+							{@render dataTable(m.modal_hits(), [
 								...(extendedPlay
 									? [
 											{ id: 'perfect', label: 'Perfect', value: extendedPlay.MapPerfect },
@@ -314,12 +321,12 @@
 											{ id: 'bad', label: 'Bad', value: extendedPlay.MapBad }
 										]
 									: []),
-								{ id: 'miss', label: 'Miss', value: play.MapMiss }
+								{ id: 'miss', label: m.miss(), value: play.MapMiss }
 							])}
 						</div>
 					{:else if !play && beatmap}
 						<div>
-							{@render dataTable('Difficulty', [
+							{@render dataTable(m.modal_difficulty(), [
 								{ id: 'cs', label: 'CS', value: beatmap.cs },
 								{ id: 'hp', label: 'HP', value: beatmap.drain },
 								{ id: 'od', label: 'OD', value: beatmap.accuracy },
@@ -327,11 +334,11 @@
 							])}
 						</div>
 						<div>
-							{@render dataTable('Statistics', [
+							{@render dataTable(m.statistics(), [
 								{ id: 'bpm', label: 'BPM', value: bpm },
-								{ id: 'circles', label: 'Circles', value: beatmap.count_circles },
-								{ id: 'sliders', label: 'Sliders', value: beatmap.count_sliders },
-								{ id: 'max_combo', label: 'Max Combo', value: maxCombo }
+								{ id: 'circles', label: m.modal_circles(), value: beatmap.count_circles },
+								{ id: 'sliders', label: m.modal_sliders(), value: beatmap.count_sliders },
+								{ id: 'max_combo', label: m.max_combo(), value: maxCombo }
 							])}
 						</div>
 					{/if}
@@ -339,26 +346,24 @@
 
 				<div class="flex flex-col gap-2 mt-6">
 					{#if leaderboardLink}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 						<a href={leaderboardLink}>
 							<button
 								type="button"
 								class="btn preset-filled-primary-500 text-white py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors w-full"
 							>
-								View Map Leaderboard
+								{m.modal_view_leaderboard()}
 								<TrophyIcon size={16} />
 							</button>
 						</a>
 					{/if}
 
 					{#if beatmap?.url}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 						<a href={beatmap.url} target="_blank" rel="noopener noreferrer">
 							<button
 								type="button"
 								class="preset-filled-primary-500 bg-pink-600 hover:bg-pink-700 text-white py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors w-full"
 							>
-								View on osu!
+								{m.view_on_osu()}
 								<ExternalLinkIcon size={16} />
 							</button>
 						</a>

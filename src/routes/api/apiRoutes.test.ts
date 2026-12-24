@@ -347,7 +347,12 @@ describe('API routes', () => {
 			url: new URL('http://localhost/api/users/42/badges?username=Asore')
 		} as Parameters<typeof getUserBadges>[0]);
 		expect(badgesRes.status).toBe(200);
-		expect(badgeServiceMock.getPlayerBadges).toHaveBeenCalledWith(42, 'Asore');
+		expect(badgeServiceMock.getPlayerBadges).toHaveBeenCalledWith(
+			42,
+			'Asore',
+			undefined,
+			undefined
+		);
 
 		tournamentServiceMock.getPlayerTournamentHistory.mockReturnValueOnce([{ slug: 'oddt-17' }]);
 		const tourneysRes = await getUserTournaments({

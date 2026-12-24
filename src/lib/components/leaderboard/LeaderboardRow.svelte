@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import { formatNumber, getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
+	import { localHref } from '#lib/utils/localHref.ts';
+	import { getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
 	import type { Snippet } from 'svelte';
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 
@@ -49,7 +50,7 @@
 	</td>
 	<td class="px-6 py-3">
 		<a
-			href={resolve(`users/${userId}`)}
+			href={localHref(`/users/${userId}`)}
 			class="flex items-center gap-3 hover:opacity-80 transition-opacity"
 		>
 			<div class="relative size-10 shrink-0">
@@ -78,7 +79,7 @@
 		<span class="text-gray-400 text-sm ml-1">{primaryLabel}</span>
 	</td>
 	<td class="px-6 py-4 text-right">
-		<span class="text-white">{accuracy.toFixed(2)}%</span>
+		<span class="text-white">{formatPercent(accuracy)}</span>
 	</td>
 	<td class="px-6 py-4 text-right text-gray-400">
 		{formatNumber(playcount)}

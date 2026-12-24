@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent, formatDateTime } from '#lib/utils/format.ts';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
@@ -34,10 +36,10 @@
 		beatmaps: Map<string, BeatmapExtended | null>;
 	} = $props();
 
-	let formattedScore = $derived(score.toLocaleString());
-	let formattedCombo = $derived(combo.toLocaleString());
-	let calculatedAccuracy = $derived((accuracy * 100).toFixed(2));
-	let formattedDate = $derived(date ? new Date(date).toLocaleString() : '');
+	let formattedScore = $derived(formatNumber(score));
+	let formattedCombo = $derived(formatNumber(combo));
+	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
+	let formattedDate = $derived(date ? formatDateTime(date) : '');
 
 	let { songArtist, songTitle, difficulty } = $derived(
 		playUtils.convertTitleToBeatmapMetadata(filename.replaceAll('_', ' '))
@@ -117,8 +119,10 @@
 	</div>
 
 	<div class="text-right ml-auto min-w-max">
-		<h2 class="text-base font-bold leading-3.5">{calculatedAccuracy}%</h2>
-		<p class="text-sm italic">{formattedScore} / {formattedCombo}x / {miss} miss</p>
+		<h2 class="text-base font-bold leading-3.5">{calculatedAccuracy}</h2>
+		<p class="text-sm italic">
+			{formattedScore} / {formattedCombo}x / {m.miss_count({ count: miss })}
+		</p>
 		<p class="text-[#505050] text-xs leading-3" use:tooltip={{ text: date }}>{formattedDate}</p>
 	</div>
 </div>

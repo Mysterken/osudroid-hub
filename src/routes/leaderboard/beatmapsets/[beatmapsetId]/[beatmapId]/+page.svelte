@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -12,11 +14,11 @@
 	import LeaderboardFilters from '#lib/components/leaderboard/LeaderboardFilters.svelte';
 	import type { FilterDef } from '#lib/components/leaderboard/LeaderboardFilters.svelte';
 	import { CircleAlertIcon } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { goto } from '$app/navigation';
 	import type { BeatmapExtended, Beatmapset } from '#lib/models/osuApi/beatmap.ts';
 	import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
-	import { formatNumber, getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
+	import { getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
 	import { playUtils, convertTitleToBeatmapMetadata } from '#lib/utils/playUtils.ts';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { fetchWithLocalCache } from '#lib/utils/fetchWithLocalCache.ts';
@@ -78,24 +80,23 @@
 				}
 			: data.preview
 	);
+	const mapName = $derived(seoMap ? `${seoMap.artist} - ${seoMap.title} [${seoMap.version}]` : '');
 	const pageTitle = $derived(
-		seoMap
-			? `${seoMap.artist} - ${seoMap.title} [${seoMap.version}] - osu!droid Hub`
-			: 'Beatmap Leaderboard - osu!droid Hub'
+		seoMap ? `${mapName} - osu!droid Hub` : `${m.beatmap_leaderboard()} - osu!droid Hub`
 	);
 	const seoDescription = $derived(
 		seoMap
-			? `Top osu!droid scores on ${seoMap.artist} - ${seoMap.title} [${seoMap.version}], mapped by ${seoMap.creator}.`
-			: 'Top osu!droid scores on this beatmap.'
+			? m.beatmap_seo_description({ map: mapName, creator: seoMap.creator })
+			: m.beatmap_seo_description_generic()
 	);
 
 	const filters = $derived<FilterDef[]>([
 		{
 			id: 'score-order',
-			label: 'Sort by',
+			label: m.beatmap_sort_by(),
 			value: order,
 			options: [
-				{ value: 'score', label: 'Score' },
+				{ value: 'score', label: m.score() },
 				{ value: 'pp', label: 'PP' }
 			],
 			onChange: (v) => handleOrderChange(v as 'score' | 'pp')
@@ -103,16 +104,16 @@
 	]);
 
 	const columns = [
-		{ key: 'rank', label: 'Rank', align: 'left' as const, width: 'w-12' },
-		{ key: 'grade', label: 'Grade', align: 'center' as const },
-		{ key: 'player', label: 'Player', align: 'left' as const },
-		{ key: 'score', label: 'Score', align: 'right' as const },
-		{ key: 'accuracy', label: 'Accuracy', align: 'right' as const },
-		{ key: 'combo', label: 'Max Combo', align: 'right' as const },
-		{ key: 'miss', label: 'Miss', align: 'right' as const },
+		{ key: 'rank', label: m.rank(), align: 'left' as const, width: 'w-12' },
+		{ key: 'grade', label: m.beatmap_grade(), align: 'center' as const },
+		{ key: 'player', label: m.player(), align: 'left' as const },
+		{ key: 'score', label: m.score(), align: 'right' as const },
+		{ key: 'accuracy', label: m.accuracy(), align: 'right' as const },
+		{ key: 'combo', label: m.max_combo(), align: 'right' as const },
+		{ key: 'miss', label: m.miss(), align: 'right' as const },
 		{ key: 'pp', label: 'pp', align: 'right' as const },
-		{ key: 'date', label: 'Time', align: 'right' as const },
-		{ key: 'mods', label: 'Mods', align: 'right' as const }
+		{ key: 'date', label: m.beatmap_time(), align: 'right' as const },
+		{ key: 'mods', label: m.mods(), align: 'right' as const }
 	];
 
 	// Get all beatmaps in the beatmapset for difficulty selector
@@ -180,7 +181,9 @@
 
 			untrack(() => {
 				goto(
-					resolve(`leaderboard/beatmapsets/${fallbackBeatmap.beatmapset_id}/${fallbackBeatmap.id}`),
+					localHref(
+						`/leaderboard/beatmapsets/${fallbackBeatmap.beatmapset_id}/${fallbackBeatmap.id}`
+					),
 					{ replaceState: true }
 				);
 			});
@@ -200,7 +203,7 @@
 
 		if (!found) {
 			beatmap = null;
-			beatmapsetError = 'Beatmap not found in beatmapset.';
+			beatmapsetError = m.beatmap_not_in_set();
 			return;
 		}
 
@@ -211,9 +214,9 @@
 	function buildPseudoBeatmapset(fallbackBeatmap: BeatmapExtended): Beatmapset {
 		return {
 			id: 0,
-			title: fallbackBeatmap.beatmapset?.title ?? 'Unknown Title',
-			artist: fallbackBeatmap.beatmapset?.artist ?? 'Unknown Artist',
-			creator: fallbackBeatmap.beatmapset?.creator ?? 'Unknown Mapper',
+			title: fallbackBeatmap.beatmapset?.title ?? m.unknown_title(),
+			artist: fallbackBeatmap.beatmapset?.artist ?? m.unknown_artist(),
+			creator: fallbackBeatmap.beatmapset?.creator ?? m.unknown_mapper(),
 			status: -2,
 			covers: fallbackBeatmap.beatmapset?.covers ?? {},
 			preview_url: fallbackBeatmap.beatmapset?.preview_url ?? '',
@@ -227,8 +230,8 @@
 
 		beatmapsetError =
 			err instanceof Error && /404/.test(err.message)
-				? 'Beatmapset not found.'
-				: 'An error occurred while loading beatmapset info.';
+				? m.beatmapset_not_found()
+				: m.beatmapset_load_error();
 		console.error('Error fetching beatmapset:', err);
 	}
 
@@ -256,7 +259,7 @@
 			reconstructFallbackMetadataIfNeeded();
 		} catch (err) {
 			if (err instanceof Error && err.name === 'AbortError') return;
-			scoresError = 'An error occurred while loading scores.';
+			scoresError = m.scores_load_error();
 		} finally {
 			if (!fetchController?.signal.aborted) {
 				isScoresLoading = false;
@@ -294,9 +297,8 @@
 		if (order !== 'score') params.set('order', order);
 		if (currentPage !== 0) params.set('page', String(currentPage));
 		const qs = params.toString();
-		const baseUrl = resolve(`leaderboard/beatmapsets/${beatmapsetId}/${beatmapParam}`);
+		const baseUrl = localHref(`/leaderboard/beatmapsets/${beatmapsetId}/${beatmapParam}`);
 		const targetUrl = qs ? `${baseUrl}?${qs}` : baseUrl;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(targetUrl, { reset: false, replaceState: true });
 	}
 
@@ -317,7 +319,7 @@
 	function handleDifficultyChange(newBeatmapId: number): void {
 		if (newBeatmapId === numericBeatmapId) return;
 		headerRef?.stopPreview();
-		goto(resolve(`leaderboard/beatmapsets/${beatmapsetId}/${newBeatmapId}`), {
+		goto(localHref(`/leaderboard/beatmapsets/${beatmapsetId}/${newBeatmapId}`), {
 			refreshAll: true
 		});
 	}
@@ -357,7 +359,7 @@
 						beatmapsetError = null;
 						fetchScores();
 					} else {
-						beatmapsetError = 'Beatmap not found in beatmapset.';
+						beatmapsetError = m.beatmap_not_in_set();
 						isScoresLoading = false;
 					}
 				} else {
@@ -399,7 +401,7 @@
 		{:else if beatmapsetError}
 			<div class="flex flex-col items-center gap-2 my-8 text-red-400">
 				<CircleAlertIcon size={48} />
-				<h1 class="text-xl font-bold">Beatmap Not Found</h1>
+				<h1 class="text-xl font-bold">{m.beatmap_not_found_title()}</h1>
 				<p class="text-sm text-gray-400">{beatmapsetError}</p>
 			</div>
 		{/if}
@@ -415,8 +417,8 @@
 			{totalPages}
 			pageSize={SCORES_PER_PAGE}
 			{totalCount}
-			emptyMessage="No scores found for this beatmap."
-			loadingMessage="Loading scores..."
+			emptyMessage={m.scores_empty()}
+			loadingMessage={m.scores_loading()}
 			onPageChange={handlePageChange}
 			getRowKey={(score) => score.id}
 		>
@@ -424,7 +426,7 @@
 				{#if !beatmap?.checksum && beatmapsetError}
 					<div class="flex flex-col items-center gap-2 my-4 text-gray-400">
 						<CircleAlertIcon size={24} class="text-red-400" />
-						<span class="text-sm">Cannot load scores: {beatmapsetError}</span>
+						<span class="text-sm">{m.scores_unavailable({ reason: beatmapsetError })}</span>
 					</div>
 				{:else if scoresError}
 					<div class="flex flex-col items-center gap-2 my-4 text-red-400">
@@ -457,7 +459,7 @@
 
 					<td class="px-3 py-3">
 						<a
-							href={resolve(`users/${score.uid}`)}
+							href={localHref(`/users/${score.uid}`)}
 							class="flex items-center gap-2 hover:opacity-80 transition-opacity"
 						>
 							<div class="relative size-6 shrink-0 rounded-md overflow-hidden bg-gray-800">
@@ -482,7 +484,7 @@
 					</td>
 
 					<td class="px-3 py-3 text-right">
-						<span class="text-gray-200">{(score.accuracy * 100).toFixed(2)}%</span>
+						<span class="text-gray-200">{formatPercent(score.accuracy * 100)}</span>
 					</td>
 
 					<td class="px-3 py-3 text-right">
@@ -539,7 +541,7 @@
 							sx="flex size-8 min-w-8 text-white font-bold text-sm bg-[#1A1A1A] border border-[#3C3C3C] rounded items-center justify-center"
 						/>
 						<a
-							href={resolve(`users/${score.uid}`)}
+							href={localHref(`/users/${score.uid}`)}
 							class="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity"
 						>
 							<div class="relative size-8 shrink-0 rounded-lg overflow-hidden bg-gray-800">
@@ -559,7 +561,7 @@
 						</a>
 						<div class="text-right shrink-0">
 							<p class="text-white text-sm font-semibold">{formatNumber(score.score)}</p>
-							<p class="text-gray-400 text-xs">{(score.accuracy * 100).toFixed(2)}%</p>
+							<p class="text-gray-400 text-xs">{formatPercent(score.accuracy * 100)}</p>
 						</div>
 					</div>
 					<div class="flex items-center justify-between mt-2 pl-[3.25rem] gap-2 flex-wrap">
@@ -575,7 +577,7 @@
 							>
 								{score.combo}x combo
 							</span>
-							<span class="text-red-400">{score.miss} miss</span>
+							<span class="text-red-400">{m.miss_count({ count: score.miss })}</span>
 							<span class="text-white font-semibold">
 								{Math.round(score.pp)}<span class="text-gray-400 font-normal">pp</span>
 							</span>

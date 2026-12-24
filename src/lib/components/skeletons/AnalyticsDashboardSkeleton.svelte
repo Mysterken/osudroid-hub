@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { ChartNoAxesColumn, ChevronDownIcon } from '@lucide/svelte';
 </script>
 
@@ -9,7 +10,8 @@
 				<ChevronDownIcon size={20} class="text-gray-600" />
 				<div class="flex flex-col gap-2 w-full">
 					<h2 class="text-xl font-bold flex items-center gap-2 text-gray-500">
-						<ChartNoAxesColumn class="text-gray-600" /> Deep Analytics
+						<ChartNoAxesColumn class="text-gray-600" />
+						{m.analytics_title()}
 					</h2>
 					<div class="placeholder animate-pulse h-3 w-48 rounded bg-gray-800"></div>
 				</div>

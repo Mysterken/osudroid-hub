@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatPlacement } from '#lib/utils/tournamentLabels.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
@@ -9,7 +11,7 @@
 	import type { PageData } from './$types';
 	import type { HallOfFameEntry, TournamentSummary } from '#lib/models/tournament.ts';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { buildTournamentArchiveSeo } from '#lib/utils/tournamentSeo.ts';
 	import { resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -66,7 +68,7 @@
 					? idx.players.some((p) => p.toLowerCase().includes(q)) ||
 						idx.teams.some((team) => team.toLowerCase().includes(q)) ||
 						idx.staff.some((s) => s.toLowerCase().includes(q)) ||
-						idx.maps.some((m) => m.toLowerCase().includes(q))
+						idx.maps.some((map) => map.toLowerCase().includes(q))
 					: false;
 				if (!haystack.includes(q) && !podiumMatch && !indexMatch) return false;
 			}
@@ -121,7 +123,7 @@
 			.catch((err) => {
 				if (cancelled) return;
 				console.error('Failed to load tournaments:', err);
-				loadError = 'Unable to load tournament archive.';
+				loadError = m.archive_error();
 			})
 			.finally(() => {
 				if (!cancelled) isLoading = false;
@@ -132,7 +134,14 @@
 		};
 	});
 
-	type SearchHit = { kind: 'Player' | 'Team' | 'Staff' | 'Map'; label: string; suffix: string };
+	const HIT_LABELS = {
+		Player: m.archive_hit_player,
+		Team: m.archive_hit_team,
+		Staff: m.archive_hit_staff,
+		Map: m.archive_hit_map
+	};
+
+	type SearchHit = { kind: keyof typeof HIT_LABELS; label: string; suffix: string };
 
 	function collectMatchingPlayers(t: TournamentSummary, q: string): SvelteSet<string> {
 		const matched = new SvelteSet<string>();
@@ -227,9 +236,9 @@
 				<TrophyIcon size={32} class="text-pink-400" />
 			</div>
 			<div>
-				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">Tournaments Archive</h1>
+				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">{m.archive_title()}</h1>
 				<p class="text-gray-400 mt-1">
-					Unified standings, brackets, mappools, and historical results from osu!droid tournaments
+					{m.archive_subtitle()}
 				</p>
 			</div>
 		</div>
@@ -237,7 +246,7 @@
 		<div
 			class="flex flex-wrap items-center gap-2 border-b border-[#383838] pb-3"
 			role="group"
-			aria-label="Tournament Categories"
+			aria-label={m.archive_categories()}
 		>
 			<button
 				type="button"
@@ -248,7 +257,7 @@
 					? 'bg-pink-600 text-white'
 					: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535]'}"
 			>
-				Official (ODDT) ({officialCount})
+				{m.archive_official({ count: officialCount })}
 			</button>
 			<button
 				type="button"
@@ -259,7 +268,7 @@
 					? 'bg-pink-600 text-white'
 					: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535]'}"
 			>
-				Unofficial ({unofficialCount})
+				{m.archive_unofficial({ count: unofficialCount })}
 			</button>
 		</div>
 
@@ -275,7 +284,7 @@
 					for="tournament-search"
 					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
 				>
-					Search
+					{m.search()}
 				</label>
 				<div class="relative">
 					<SearchIcon size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -283,7 +292,7 @@
 						id="tournament-search"
 						type="search"
 						bind:value={searchText}
-						placeholder="Search tournament, player, team, map, staff..."
+						placeholder={m.archive_search_placeholder()}
 						class="w-full pl-9 pr-3 py-2 bg-[#3D3D3D] border border-gray-600 rounded-xl text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 					/>
 				</div>
@@ -294,14 +303,14 @@
 					for="tournament-year"
 					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
 				>
-					Year
+					{m.archive_year()}
 				</label>
 				<select
 					id="tournament-year"
 					bind:value={selectedYear}
 					class="select w-full bg-[#3D3D3D] border-gray-600 focus:border-pink-500 rounded-xl text-sm"
 				>
-					<option value="all">All Years</option>
+					<option value="all">{m.archive_all_years()}</option>
 					{#each years as y (y)}
 						<option value={String(y)}>{y}</option>
 					{/each}
@@ -313,14 +322,14 @@
 					for="tournament-format"
 					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
 				>
-					Format
+					{m.format()}
 				</label>
 				<select
 					id="tournament-format"
 					bind:value={selectedFormat}
 					class="select w-full bg-[#3D3D3D] border-gray-600 focus:border-pink-500 rounded-xl text-sm"
 				>
-					<option value="all">All Formats</option>
+					<option value="all">{m.archive_all_formats()}</option>
 					{#each formats as fmt (fmt)}
 						<option value={fmt}>{fmt.toUpperCase()}</option>
 					{/each}
@@ -332,18 +341,18 @@
 					for="tournament-sort"
 					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
 				>
-					Sort By
+					{m.archive_sort_by()}
 				</label>
 				<select
 					id="tournament-sort"
 					bind:value={sortBy}
 					class="select w-full bg-[#3D3D3D] border-gray-600 focus:border-pink-500 rounded-xl text-sm"
 				>
-					<option value="newest">Newest First</option>
-					<option value="oldest">Oldest First</option>
-					<option value="participants">Most Participants</option>
-					<option value="matches">Most Matches</option>
-					<option value="maps">Most Maps</option>
+					<option value="newest">{m.archive_sort_newest()}</option>
+					<option value="oldest">{m.archive_sort_oldest()}</option>
+					<option value="participants">{m.archive_sort_participants()}</option>
+					<option value="matches">{m.archive_sort_matches()}</option>
+					<option value="maps">{m.archive_sort_maps()}</option>
 				</select>
 			</div>
 		</div>
@@ -351,7 +360,7 @@
 		{#if isLoading}
 			<div class="bg-[#2A2A2A] rounded-2xl py-20 flex items-center justify-center gap-3">
 				<LoaderCircleIcon size={24} class="animate-spin text-pink-500" />
-				<span class="text-gray-400">Loading tournaments archive...</span>
+				<span class="text-gray-400">{m.archive_loading()}</span>
 			</div>
 		{:else if loadError}
 			<div class="bg-[#2A2A2A] rounded-2xl py-16 text-center text-red-400">{loadError}</div>
@@ -359,18 +368,17 @@
 			<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl py-16 px-6 text-center">
 				<TrophyIcon size={40} class="mx-auto text-gray-500 mb-3" />
 				{#if activeCategory === 'unofficial' && unofficialCount === 0}
-					<p class="text-white font-semibold">No unofficial tournaments added yet</p>
+					<p class="text-white font-semibold">{m.archive_no_unofficial()}</p>
 				{:else}
-					<p class="text-white font-semibold">No tournaments found</p>
+					<p class="text-white font-semibold">{m.archive_empty()}</p>
 					<p class="text-sm text-gray-400 mt-1">
 						{#if tournaments.length === 0}
-							Import archived Google Sheets via <code
-								class="px-1.5 py-0.5 rounded bg-[#1A1A1A] text-pink-400"
-							>
+							{m.archive_import_hint()}
+							<code class="px-1.5 py-0.5 rounded bg-[#1A1A1A] text-pink-400">
 								pnpm run import:tournaments
 							</code>.
 						{:else}
-							Try adjusting your search or filter criteria.
+							{m.archive_empty_hint()}
 						{/if}
 					</p>
 				{/if}
@@ -381,7 +389,7 @@
 					<div
 						class="bg-[#2A2A2A] border border-[#3C3C3C] hover:border-pink-500/50 rounded-2xl flex flex-col justify-between overflow-hidden transition-colors"
 					>
-						<a href={resolve(`tournaments/${tournament.slug}`)} class="block">
+						<a href={localHref(`/tournaments/${tournament.slug}`)} class="block">
 							<TournamentBanner
 								compact
 								shortName={tournament.shortName}
@@ -412,7 +420,7 @@
 											<span class="flex items-center gap-2 min-w-0">
 												<MedalIcon size={14} class="{podiumColor(idx)} shrink-0" />
 												<span class="font-bold {podiumColor(idx)} w-8 shrink-0">
-													{entry.placement}
+													{formatPlacement(entry.placement)}
 												</span>
 												{#each countryInfo.codes as code (code)}
 													<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
@@ -429,8 +437,8 @@
 							{:else}
 								<p class="text-xs text-gray-400">
 									{tournament.status === 'upcoming'
-										? `${tournament.participantCount} registered players so far.`
-										: 'Check full standings and tournament sheet for historical placements.'}
+										? m.archive_registered({ count: tournament.participantCount })
+										: m.archive_no_podium()}
 								</p>
 							{/if}
 
@@ -439,13 +447,13 @@
 								{#if hits.length > 0}
 									<div class="flex flex-wrap items-center gap-1.5">
 										{#each hits as hit (`${tournament.slug}-${hit.kind}-${hit.label}`)}
-											<!-- eslint-disable svelte/no-navigation-without-resolve -->
 											<a
-												href={`${resolve(`tournaments/${tournament.slug}`)}${hit.suffix}`}
+												href={`${localHref(`/tournaments/${tournament.slug}`)}${hit.suffix}`}
 												class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/30 text-[11px] text-pink-200 max-w-full transition-colors"
 											>
-												<!-- eslint-enable svelte/no-navigation-without-resolve -->
-												<span class="font-bold text-pink-400 shrink-0">{hit.kind}:</span>
+												<span class="font-bold text-pink-400 shrink-0">
+													{HIT_LABELS[hit.kind]()}
+												</span>
 												<span class="truncate">{hit.label}</span>
 											</a>
 										{/each}
@@ -456,14 +464,16 @@
 							<div class="flex items-center justify-between gap-3 pt-3 border-t border-[#383838]">
 								<div class="flex flex-wrap items-center gap-2 text-[11px] text-gray-400">
 									{#if tournament.hasBracket}
-										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-sky-300">Bracket</span>
+										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-sky-300">{m.bracket()}</span>
 									{/if}
 									{#if tournament.hasQualifiers}
-										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-purple-300">Qualifiers</span>
+										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-purple-300">
+											{m.qualifiers()}
+										</span>
 									{/if}
 									{#if tournament.staffCount > 0}
 										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-gray-300">
-											{tournament.staffCount} staff
+											{m.staff_count({ count: tournament.staffCount })}
 										</span>
 									{/if}
 								</div>
@@ -474,15 +484,15 @@
 											href={tournament.links.sheet}
 											class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1F1F1F] hover:bg-[#333333] text-gray-300 border border-[#3C3C3C] flex items-center gap-1 transition-colors"
 										>
-											Sheet
+											{m.archive_sheet()}
 											<ExternalLinkIcon size={11} />
 										</ExternalLink>
 									{/if}
 									<a
-										href={resolve(`tournaments/${tournament.slug}`)}
+										href={localHref(`/tournaments/${tournament.slug}`)}
 										class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white transition-colors"
 									>
-										View Details
+										{m.archive_view_details()}
 									</a>
 								</div>
 							</div>

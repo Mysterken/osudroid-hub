@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { CrownIcon } from '@lucide/svelte';
 </script>
@@ -16,7 +17,7 @@
 	>
 		<div class="flex items-center gap-2 tablet-sm:gap-3 shrink-0">
 			<CrownIcon class="tablet-sm:size-8 text-yellow-400" />
-			<h1 class="font-bold text-lg text-white whitespace-nowrap">First Place Ranks</h1>
+			<h1 class="font-bold text-lg text-white whitespace-nowrap">{m.firsts_title()}</h1>
 		</div>
 	</div>
 

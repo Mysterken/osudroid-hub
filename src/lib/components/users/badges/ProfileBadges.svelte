@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { ProfileBadge } from '#lib/models/badge.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { BadgeCategory, ProfileBadge } from '#lib/models/badge.ts';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { tooltip } from '#lib/actions/tooltip.ts';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { ChevronDownIcon } from '@lucide/svelte';
 
 	let { badges = [] }: { badges: ProfileBadge[] } = $props();
@@ -32,14 +33,13 @@
 		return href.startsWith('http://') || href.startsWith('https://');
 	}
 
-	function resolveTournamentHref(href: string): string {
-		const raw = href.slice('/tournaments/'.length);
-		const suffixIdx = raw.search(/[?#]/);
-		if (suffixIdx === -1) {
-			return resolve(`tournaments/${raw}`);
-		}
-		return `${resolve(`tournaments/${raw.slice(0, suffixIdx)}`)}${raw.slice(suffixIdx)}`;
-	}
+	const CATEGORY_LABELS: Record<BadgeCategory, () => string> = {
+		tournament: m.badge_category_tournament,
+		role: m.badge_category_role,
+		community: m.badge_category_community,
+		staff: m.badge_category_staff,
+		special: m.badge_category_special
+	};
 </script>
 
 {#snippet badgeVisual(badge: ProfileBadge)}
@@ -91,8 +91,8 @@
 						></span>
 						<span class="truncate">
 							{badge.awardedAt
-								? `${badge.category} · ${badge.awardedAt.slice(0, 4)}`
-								: badge.category}
+								? `${CATEGORY_LABELS[badge.category]()} · ${badge.awardedAt.slice(0, 4)}`
+								: CATEGORY_LABELS[badge.category]()}
 						</span>
 					</p>
 				</div>
@@ -106,9 +106,8 @@
 		<div
 			bind:this={gridEl}
 			class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2"
-			aria-label="Profile Badges"
+			aria-label={m.profile_badges()}
 		>
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			{#each visibleBadges as badge (badge.id)}
 				{#if badge.href && isExternal(badge.href)}
 					<a
@@ -122,7 +121,7 @@
 					</a>
 				{:else if badge.href && badge.href.startsWith('/tournaments/')}
 					<a
-						href={resolveTournamentHref(badge.href)}
+						href={localHref(badge.href as `/${string}`)}
 						aria-label={badge.title}
 						class="block min-w-0"
 					>
@@ -138,7 +137,6 @@
 					</div>
 				{/if}
 			{/each}
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 		{#if badges.length > defaultVisible}
 			<div class="mt-2.5 flex justify-center">
@@ -148,7 +146,9 @@
 					aria-expanded={showAll}
 					class="inline-flex items-center gap-1.5 h-[28px] px-3 rounded-full bg-white/[0.06] hover:bg-pink-500/15 border border-white/15 hover:border-pink-400/40 text-[11px] font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
 				>
-					<span>{showAll ? 'Show less' : `Show ${badges.length - defaultVisible} more`}</span>
+					<span>
+						{showAll ? m.show_less() : m.show_count_more({ count: badges.length - defaultVisible })}
+					</span>
 					<ChevronDownIcon
 						size={13}
 						class="text-pink-400 transition-transform duration-200 {showAll ? 'rotate-180' : ''}"

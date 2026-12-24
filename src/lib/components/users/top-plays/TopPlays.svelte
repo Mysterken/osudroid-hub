@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { TrophyIcon } from '@lucide/svelte';
 	import TopPlayCardSmall from '#lib/components/users/top-plays/TopPlayCardSmall.svelte';
@@ -38,7 +39,7 @@
 			tablet-lg:gap-6"
 	>
 		<TrophyIcon class="tablet-sm:size-8" />
-		<h1 class="font-bold text-lg">Top Plays</h1>
+		<h1 class="font-bold text-lg">{m.top_plays()}</h1>
 	</div>
 
 	<!-- Top Plays -->

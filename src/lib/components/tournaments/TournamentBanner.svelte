@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatTournamentStatus } from '#lib/utils/tournamentLabels.ts';
 	import { CalendarIcon, LayersIcon, SwordsIcon, UsersIcon } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
@@ -55,7 +57,7 @@
 	{#if showCover}
 		<img
 			src={resolvedBannerUrl}
-			alt="{name} tiebreaker background"
+			alt={m.tournament_banner_alt({ name })}
 			class="absolute inset-0 w-full h-full object-cover object-center opacity-50 transition-opacity duration-300"
 			onerror={() => (imageError = true)}
 			decoding="async"
@@ -99,11 +101,11 @@
 					{format}
 				</span>
 				<span
-					class="px-2 py-0.5 rounded-md text-xs font-semibold capitalize border {statusColor(
+					class="px-2 py-0.5 rounded-md text-xs font-semibold inline-block first-letter:uppercase border {statusColor(
 						status
 					)}"
 				>
-					{status}
+					{formatTournamentStatus(status)}
 				</span>
 			</div>
 
@@ -125,19 +127,19 @@
 				{#if participantCount !== undefined}
 					<span class="flex items-center gap-1.5">
 						<UsersIcon size={13} class="text-sky-400" />
-						{participantCount} players
+						{m.tournament_players({ count: participantCount })}
 					</span>
 				{/if}
 				{#if mappoolCount !== undefined && mappoolCount > 0}
 					<span class="flex items-center gap-1.5">
 						<LayersIcon size={13} class="text-amber-400" />
-						{mappoolCount} maps
+						{m.maps_count({ count: mappoolCount })}
 					</span>
 				{/if}
 				{#if matchCount !== undefined && matchCount > 0}
 					<span class="flex items-center gap-1.5">
 						<SwordsIcon size={13} class="text-emerald-400" />
-						{matchCount} matches
+						{m.tournament_matches({ count: matchCount })}
 					</span>
 				{/if}
 			</div>

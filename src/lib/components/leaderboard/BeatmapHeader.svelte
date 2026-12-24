@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { TrophyIcon, PlayIcon, SquareIcon, ExternalLinkIcon } from '@lucide/svelte';
 	import { playUtils } from '#lib/utils/playUtils.ts';
 	import { getDifficultyColor } from '#lib/utils/colors.ts';
@@ -46,15 +47,15 @@
 
 	function getStatusLabel(status: number): string {
 		const statusMap: Record<number, string> = {
-			'-2': 'Graveyard',
-			'-1': 'WIP',
-			'0': 'Pending',
-			'1': 'Ranked',
-			'2': 'Approved',
-			'3': 'Qualified',
-			'4': 'Loved'
+			'-2': m.status_graveyard(),
+			'-1': m.status_wip(),
+			'0': m.status_pending(),
+			'1': m.status_ranked(),
+			'2': m.status_approved(),
+			'3': m.status_qualified(),
+			'4': m.status_loved()
 		};
-		return statusMap[status] || 'Unknown';
+		return statusMap[status] || m.unknown();
 	}
 
 	function getStatusColor(status: number): string {
@@ -81,7 +82,7 @@
 		<div class="absolute inset-0 z-0">
 			<img
 				src={beatmapset.covers.cover}
-				alt="Beatmap background"
+				alt={m.beatmap_background_alt()}
 				class="w-full h-full object-cover opacity-60 blur-sm"
 			/>
 			<div
@@ -127,7 +128,7 @@
 			{#if beatmapset.covers?.cover}
 				<img
 					src={beatmapset.covers.cover}
-					alt="Beatmap cover"
+					alt={m.beatmap_cover_alt()}
 					class="w-full tablet-sm:w-48 h-32 tablet-sm:h-32 object-cover rounded-lg shadow-lg shrink-0"
 				/>
 			{:else}
@@ -141,22 +142,24 @@
 			<div class="flex-1 min-w-0 space-y-3">
 				<div>
 					<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white leading-tight">
-						{beatmapset.title ?? 'Unknown Title'}
+						{beatmapset.title ?? m.unknown_title()}
 					</h1>
 					<p class="text-gray-300 text-lg mt-1">{beatmapset.artist ?? ''}</p>
 					<p class="text-gray-400 text-sm mt-1">
-						mapped by <span class="text-white font-medium">{beatmapset.creator ?? 'Unknown'}</span>
+						{m.mapped_by()}
+						<span class="text-white font-medium">{beatmapset.creator ?? m.unknown()}</span>
 					</p>
 				</div>
 
 				<div class="flex flex-wrap items-center gap-4 text-sm mt-2">
 					<span class="text-gray-300">
-						Length: <span class="text-white font-medium">
+						{m.length_label()}
+						<span class="text-white font-medium">
 							{playUtils.formatLength(beatmap.total_length)}
 						</span>
 					</span>
 					<span class="text-gray-300">
-						BPM: <span class="text-white font-medium">{beatmap.bpm ?? 'N/A'}</span>
+						BPM: <span class="text-white font-medium">{beatmap.bpm ?? m.not_available()}</span>
 					</span>
 					<span class="text-gray-300">
 						CS: <span class="text-white font-medium">{beatmap.cs}</span>
@@ -191,20 +194,20 @@
 							class="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-semibold transition-colors"
 						>
 							{#if isPlaying}
-								<SquareIcon size={16} /> Stop Preview
+								<SquareIcon size={16} /> {m.preview_stop()}
 							{:else}
-								<PlayIcon size={16} /> Play Preview
+								<PlayIcon size={16} /> {m.preview_play()}
 							{/if}
 						</button>
 					{/if}
 					{#if beatmap.url}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 						<a href={beatmap.url} target="_blank" rel="noopener noreferrer">
 							<button
 								type="button"
 								class="flex items-center gap-2 px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-sm font-semibold transition-colors"
 							>
-								View on osu! <ExternalLinkIcon size={16} />
+								{m.view_on_osu()}
+								<ExternalLinkIcon size={16} />
 							</button>
 						</a>
 					{/if}

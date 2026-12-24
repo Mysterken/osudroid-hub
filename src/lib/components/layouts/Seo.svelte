@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { baseLocale, getLocale, locales } from '#lib/paraglide/runtime.js';
+	import { localHref } from '#lib/utils/localHref.ts';
 
 	let {
 		title,
@@ -32,6 +34,11 @@
 			? { url: image, width: imageWidth, height: imageHeight }
 			: { url: `${page.url.origin}/og-image.png`, width: 1200, height: 630 }
 	);
+
+	function alternateUrl(locale: (typeof locales)[number]): string {
+		const { origin, pathname, search } = new URL(canonicalUrl);
+		return `${origin}${localHref(`${pathname as `/${string}`}${search}`, locale)}`;
+	}
 </script>
 
 <svelte:head>
@@ -46,8 +53,13 @@
 	{:else}
 		<link rel="canonical" href={canonicalUrl} />
 		<meta property="og:url" content={canonicalUrl} />
+		{#each locales as locale (locale)}
+			<link rel="alternate" hreflang={locale} href={alternateUrl(locale)} />
+		{/each}
+		<link rel="alternate" hreflang="x-default" href={alternateUrl(baseLocale)} />
 	{/if}
 	<meta property="og:type" content="website" />
+	<meta property="og:locale" content={getLocale() === 'fr' ? 'fr_FR' : 'en_US'} />
 	<meta property="og:site_name" content="osu!droid Hub" />
 	<meta property="og:title" content={title} />
 	<meta property="og:image" content={preview.url} />

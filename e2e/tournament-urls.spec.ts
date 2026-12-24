@@ -162,11 +162,14 @@ test('matches in the list can be opened with the keyboard', async ({ page }) => 
 
 test('a localized path is kept when switching tabs and closing a match', async ({ page }) => {
 	await page.goto(`/fr${CUP}`);
-	await tab(page, 'Bracket').click();
+	await page
+		.getByRole('navigation', { name: 'Sections du tournoi' })
+		.getByRole('link', { name: /^Bracket et/ })
+		.click();
 	await expectPath(page, `/fr${CUP}?tab=matches`);
 	await openMatch(page, 'GF-1');
 	await expectPath(page, `/fr${CUP}?tab=matches&match=GF-1`);
-	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Fermer les détails du match' }).click();
 	await expectPath(page, `/fr${CUP}?tab=matches`);
 });
 

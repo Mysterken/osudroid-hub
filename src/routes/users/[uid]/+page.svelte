@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatPercent } from '#lib/utils/format.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '#lib/models/player.ts';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
@@ -28,6 +30,8 @@
 	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 	import { buildRoleBadges, type ProfileBadge } from '#lib/models/badge.ts';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
+
+	import { getLocale } from '#lib/paraglide/runtime.js';
 
 	let { data }: PageProps = $props();
 
@@ -145,12 +149,12 @@
 		if (!user) return '';
 
 		const rank = globalRank
-			? `#${globalRank} Global`
+			? m.profile_global_rank({ rank: globalRank })
 			: countryRank
-				? `#${countryRank} Country`
+				? m.profile_country_rank({ rank: countryRank })
 				: '';
 
-		const accuracy = `${(user.OverallAccuracy * (user.Source === 'scraper' ? 1 : 100)).toFixed(2)}%`;
+		const accuracy = formatPercent(user.OverallAccuracy * (user.Source === 'scraper' ? 1 : 100));
 
 		let description = `${rank} • ${accuracy} • ${Math.round(user.OverallPP)} PP`;
 
@@ -158,7 +162,7 @@
 			const topPlaysInfo = user.Top50Plays.slice(0, 3)
 				.map((play, index) => {
 					const { songTitle, difficulty } = playUtils.convertTitleToBeatmapMetadata(play.Filename);
-					const ppValue = play.MapPP ? Math.round(play.MapPP) : 'N/A';
+					const ppValue = play.MapPP ? Math.round(play.MapPP) : m.not_available();
 					const mods = play.Mods.join('') || 'NM';
 
 					return `${index + 1}. ${songTitle} [${difficulty}] +${mods} • ${ppValue}pp`;
@@ -250,7 +254,8 @@
 		}
 
 		const targetUid = user.UserId;
-		const qs = user.Username ? `?username=${encodeURIComponent(user.Username)}` : '';
+		const username = user.Username ? `&username=${encodeURIComponent(user.Username)}` : '';
+		const qs = `?locale=${getLocale()}${username}`;
 		let cancelled = false;
 
 		Promise.all([
@@ -290,16 +295,16 @@
 </script>
 
 {#if isLoading}
-	<Seo title="Player Profile - osu!droid Hub" />
+	<Seo title="{m.profile_title_generic()} - osu!droid Hub" />
 {:else if user?.Username}
 	<Seo
-		title="{user.Username} - osu!droid Profile"
+		title={m.profile_title({ username: user.Username })}
 		description={getDescription()}
 		image={getPlayerAvatarUrl(user.UserId, 256)}
 		largeImage={false}
 	/>
 {:else}
-	<Seo title="User Not Found - osu!droid Hub" noindex />
+	<Seo title="{m.user_not_found()} - osu!droid Hub" noindex />
 {/if}
 
 <svelte:head>

@@ -1,3 +1,5 @@
+import { m } from '#lib/paraglide/messages.js';
+import { localHref } from '#lib/utils/localHref.ts';
 import type { Tournament, TournamentMatch, TournamentSummary } from '#lib/models/tournament.ts';
 import { getMatchOgFingerprint } from '#lib/services/og/matchOgFingerprint.ts';
 
@@ -21,12 +23,10 @@ export function buildTournamentArchiveSeo(
 ): TournamentSeoMeta {
 	const official = tournaments.filter((t) => (t.category ?? 'official') === 'official');
 	const latestBanner = tournaments.find((t) => t.bannerUrl)?.bannerUrl;
-	const canonicalUrl = `${origin}/tournaments`;
-	const title = 'Tournaments Archive - osu!droid Hub';
+	const canonicalUrl = `${origin}${localHref('/tournaments')}`;
+	const title = `${m.archive_title()} - osu!droid Hub`;
 	const description =
-		official.length > 0
-			? `Unified archive of ${official.length} osu!droid Discord Tournaments: standings, interactive brackets, mappools, qualifiers, and All-Time Hall of Fame.`
-			: 'Unified archive of osu!droid Discord Tournaments: standings, mappools, brackets, winners, and player histories.';
+		official.length > 0 ? m.archive_seo_count({ count: official.length }) : m.archive_seo();
 
 	const jsonLd = safeJsonLd({
 		'@context': 'https://schema.org',
@@ -42,7 +42,7 @@ export function buildTournamentArchiveSeo(
 				'@type': 'ListItem',
 				position: idx + 1,
 				name: t.name,
-				url: `${origin}/tournaments/${t.slug}`
+				url: `${origin}${localHref(`/tournaments/${t.slug}`)}`
 			}))
 		}
 	});
@@ -72,11 +72,20 @@ function buildMatchSeoMeta(
 	const scoreLine = `${match.teamA} ${match.scoreA}–${match.scoreB} ${match.teamB}`;
 	const title = `${idPrefix}${scoreLine} — ${tournament.shortName} - osu!droid Hub`;
 	const mapCount = match.maps?.length ?? 0;
-	const mapSuffix = mapCount > 0 ? ` across ${mapCount} maps` : '';
-	const description = `${match.round} match in ${tournament.name} (${tournament.year}). Final score: ${scoreLine}${mapSuffix}.`;
+	const summary = {
+		round: match.round,
+		tournament: tournament.name,
+		year: tournament.year,
+		score: scoreLine
+	};
+	const description =
+		mapCount > 0
+			? m.tournament_seo_match_maps({ ...summary, count: mapCount })
+			: m.tournament_seo_match(summary);
+	const tournamentUrl = `${origin}${localHref(`/tournaments/${tournament.slug}`)}`;
 	const canonicalUrl = match.id
-		? `${origin}/tournaments/${tournament.slug}?match=${encodeURIComponent(match.id)}`
-		: `${origin}/tournaments/${tournament.slug}`;
+		? `${tournamentUrl}?match=${encodeURIComponent(match.id)}`
+		: tournamentUrl;
 	const ogImageUrl = match.id
 		? `${origin}/api/og/tournaments/${encodeURIComponent(tournament.slug)}?match=${encodeURIComponent(match.id)}&v=${getMatchOgFingerprint(tournament, match)}`
 		: tournament.bannerUrl;
@@ -97,7 +106,7 @@ function buildMatchSeoMeta(
 		superEvent: {
 			'@type': 'SportsEvent',
 			name: tournament.name,
-			url: `${origin}/tournaments/${tournament.slug}`
+			url: tournamentUrl
 		}
 	});
 
@@ -123,13 +132,20 @@ export function buildTournamentDetailSeo(
 	const totalMaps = (tournament.mappools ?? []).reduce((sum, r) => sum + r.maps.length, 0);
 	const matchCount = tournament.matches?.length ?? 0;
 	const dateSpan = tournament.endDate
-		? `${tournament.startDate} to ${tournament.endDate}`
+		? m.tournament_date_range({ start: tournament.startDate, end: tournament.endDate })
 		: tournament.startDate;
 	const champion = formatStandingLabel(tournament);
-	const championSuffix = champion ? ` Champion: ${champion}.` : '';
+	const championSuffix = champion ? ` ${m.tournament_seo_champion({ champion })}` : '';
 	const title = `${tournament.name} (${tournament.shortName}) - osu!droid Hub`;
-	const description = `${tournament.name} (${tournament.format}, ${dateSpan}). ${tournament.standings.length} participants, ${totalMaps} mappool maps, ${matchCount} matches.${championSuffix}`;
-	const canonicalUrl = `${origin}/tournaments/${tournament.slug}`;
+	const description = `${m.tournament_seo({
+		name: tournament.name,
+		format: tournament.format,
+		dates: dateSpan,
+		participants: tournament.standings.length,
+		maps: totalMaps,
+		matches: matchCount
+	})}${championSuffix}`;
+	const canonicalUrl = `${origin}${localHref(`/tournaments/${tournament.slug}`)}`;
 
 	const jsonLd = safeJsonLd({
 		'@context': 'https://schema.org',

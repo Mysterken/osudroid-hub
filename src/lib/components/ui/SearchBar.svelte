@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { LoaderCircle, MedalIcon, Search, TrophyIcon } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { goto } from '$app/navigation';
 	import { toaster } from '#lib/utils/toaster.ts';
 
@@ -46,7 +47,7 @@
 		const { mapId, setId, hash } = parseBeatmapInput(input);
 
 		if (!mapId && !setId && !hash) {
-			throw new Error('Please enter a valid Beatmap ID, beatmap hash, or osu! link.');
+			throw new Error(m.search_error_invalid_beatmap());
 		}
 
 		// Route 1: Hash Resolution
@@ -88,7 +89,7 @@
 
 	async function fetchSetIdFromMapId(mapId: string): Promise<string> {
 		const res = await fetch(`/api/beatmaps/${mapId}`);
-		if (!res.ok) throw new Error('Beatmap not found on the server.');
+		if (!res.ok) throw new Error(m.search_error_beatmap_not_found());
 
 		const data = await res.json();
 		return String(data.beatmapset_id);
@@ -96,14 +97,14 @@
 
 	async function fetchFirstMapIdFromSet(setId: string): Promise<string> {
 		const res = await fetch(`/api/beatmapset/${setId}`);
-		if (!res.ok) throw new Error('Beatmapset not found on the server.');
+		if (!res.ok) throw new Error(m.search_error_beatmapset_not_found());
 
 		const data = await res.json();
 		if (data.beatmaps && data.beatmaps.length > 0) {
 			return String(data.beatmaps[0].id);
 		}
 
-		throw new Error('This beatmapset contains no maps.');
+		throw new Error(m.search_error_beatmapset_empty());
 	}
 
 	async function handleSearch(event: KeyboardEvent) {
@@ -117,23 +118,23 @@
 					const response = await fetch(`/api/users/search/${username}`);
 
 					if (!response.ok) {
-						await goto(resolve('users/not-found'));
+						await goto(localHref('/users/not-found'));
 						return;
 					}
 
 					const userData = await response.json();
 					sessionStorage.setItem(`user_${userData.UserId}`, JSON.stringify(userData));
-					await goto(resolve(`users/${userData.UserId}`));
+					await goto(localHref(`/users/${userData.UserId}`));
 				} else if (searchMode === 'beatmap') {
 					// Handle the robust beatmap resolution
 					const { setId, mapId } = await resolveBeatmapUrl(query);
-					await goto(resolve(`leaderboard/beatmapsets/${setId}/${mapId}`));
+					await goto(localHref(`/leaderboard/beatmapsets/${setId}/${mapId}`));
 				}
 			} catch (error) {
 				console.error('Search error:', error);
 				toaster.error({
-					title: 'Search Error',
-					description: error instanceof Error ? error.message : 'An error occurred while searching'
+					title: m.search_error_title(),
+					description: error instanceof Error ? error.message : m.search_error_generic()
 				});
 			} finally {
 				isSearching = false;
@@ -163,11 +164,11 @@
 >
 	<div class="max-w-300 mx-auto w-full flex items-center gap-2 tablet-sm:gap-4">
 		<a
-			href={resolve('/')}
+			href={localHref('/')}
 			class="flex items-center justify-center size-10 tablet-sm:size-12 shrink-0 p-1.5"
-			aria-label="Home"
+			aria-label={m.home()}
 		>
-			<img src="/favicon.png" alt="osu!droid hub logo" class="w-full h-full object-contain" />
+			<img src="/favicon.png" alt={m.logo_alt()} class="w-full h-full object-contain" />
 		</a>
 
 		<div
@@ -184,10 +185,10 @@
 			<input
 				class="flex-1 bg-transparent text-white outline-none placeholder-gray-400 text-sm h-full w-full min-w-0"
 				type="search"
-				aria-label="Search Input"
+				aria-label={m.search_input_label()}
 				placeholder={searchMode === 'user'
-					? 'Search username...'
-					: 'Paste beatmap ID, hash, or link...'}
+					? m.search_user_placeholder()
+					: m.search_beatmap_placeholder()}
 				bind:value={searchQuery}
 				onkeydown={handleSearch}
 				disabled={isSearching}
@@ -196,31 +197,31 @@
 			<div class="relative flex items-center bg-[#3C3C3C] h-full shrink-0">
 				<select
 					bind:value={searchMode}
-					aria-label="Search Mode"
+					aria-label={m.search_mode_label()}
 					class="appearance-none bg-transparent text-gray-200 font-semibold text-xs tablet-sm:text-sm outline-none border-none pl-3 pr-6 py-2 cursor-pointer focus:text-white h-full w-26 tablet-sm:w-32"
 				>
-					<option value="user" class="bg-[#2A2A2A]">Player</option>
-					<option value="beatmap" class="bg-[#2A2A2A]">Beatmap</option>
+					<option value="user" class="bg-[#2A2A2A]">{m.player()}</option>
+					<option value="beatmap" class="bg-[#2A2A2A]">{m.beatmap()}</option>
 				</select>
 			</div>
 		</div>
 
 		<a
-			href={resolve('tournaments')}
+			href={localHref('/tournaments')}
 			class="flex items-center justify-center tablet-sm:px-3.5 size-10 tablet-sm:size-auto tablet-sm:py-2 bg-[#3C3C3C] hover:bg-[#4A4A4A] text-white font-semibold rounded-[10px] transition-colors whitespace-nowrap shrink-0"
-			aria-label="Tournaments"
+			aria-label={m.tournaments()}
 		>
 			<MedalIcon size={18} class="tablet-sm:hidden" />
-			<span class="hidden tablet-sm:inline">Tournaments</span>
+			<span class="hidden tablet-sm:inline">{m.tournaments()}</span>
 		</a>
 
 		<a
-			href={resolve('leaderboard')}
+			href={localHref('/leaderboard')}
 			class="flex items-center justify-center tablet-sm:px-4 size-10 tablet-sm:size-auto tablet-sm:py-2 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-[10px] transition-colors whitespace-nowrap shrink-0"
-			aria-label="Leaderboard"
+			aria-label={m.leaderboard()}
 		>
 			<TrophyIcon size={20} class="tablet-sm:hidden" />
-			<span class="hidden tablet-sm:inline">Leaderboard</span>
+			<span class="hidden tablet-sm:inline">{m.leaderboard()}</span>
 		</a>
 	</div>
 </nav>

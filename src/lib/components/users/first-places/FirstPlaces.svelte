@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatPercent, formatDate, formatDateTime } from '#lib/utils/format.ts';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { SearchIcon, SquareIcon, LoaderCircleIcon, CrownIcon } from '@lucide/svelte';
 	import { Switch } from '@skeletonlabs/skeleton-svelte';
@@ -89,13 +91,13 @@
 	>
 		<div class="flex items-center gap-2 tablet-sm:gap-3 shrink-0">
 			<CrownIcon class="tablet-sm:size-8 text-yellow-400" />
-			<h1 class="font-bold text-lg text-white whitespace-nowrap">First Place Ranks</h1>
+			<h1 class="font-bold text-lg text-white whitespace-nowrap">{m.firsts_title()}</h1>
 
 			{#if scanner.stats.firstPlaces.length > 0}
 				<span
 					class="text-xs bg-[#2A2A2A] px-2 py-1 rounded text-gray-400 border border-[#3C3C3C] hidden phone-sm:inline-block ml-2"
 				>
-					{sortedFirstPlaces.length} scores
+					{m.firsts_scores({ count: sortedFirstPlaces.length })}
 				</span>
 			{/if}
 		</div>
@@ -106,11 +108,12 @@
 			>
 				<select
 					bind:value={sortBy}
+					aria-label={m.firsts_sort_label()}
 					class="select bg-[#2A2A2A] text-xs text-gray-300 border border-[#3C3C3C] rounded px-3 py-1.5 outline-none hover:border-gray-400 transition-colors cursor-pointer w-full tablet-sm:w-44 pr-8 shrink-0"
 				>
-					<option value="date-desc">Date (Latest)</option>
-					<option value="date-asc">Date (Earliest)</option>
-					<option value="pp">PP (Highest)</option>
+					<option value="date-desc">{m.firsts_sort_latest()}</option>
+					<option value="date-asc">{m.firsts_sort_earliest()}</option>
+					<option value="pp">{m.firsts_sort_pp()}</option>
 				</select>
 
 				<Switch
@@ -122,7 +125,7 @@
 					<Switch.Label
 						class="text-xs text-gray-400 font-medium cursor-pointer hover:text-white transition-colors whitespace-nowrap"
 					>
-						Include Unranked
+						{m.firsts_include_unranked()}
 					</Switch.Label>
 					<Switch.Control><Switch.Thumb /></Switch.Control>
 					<Switch.HiddenInput />
@@ -139,12 +142,13 @@
 				<LoaderCircleIcon size={18} class="text-pink-500 animate-spin" />
 				<span class="text-sm text-gray-300 font-medium">
 					{#if scanner.hashesTotal > 0}
-						Verifying map leaderboards: <span class="text-white font-bold">
+						{m.firsts_verifying()}
+						<span class="text-white font-bold">
 							{scanner.hashesChecked}
 						</span>
 						/ {scanner.hashesTotal}
 					{:else}
-						Fetching profile history...
+						{m.firsts_fetching()}
 					{/if}
 				</span>
 			</div>
@@ -153,7 +157,7 @@
 				onclick={() => scanner.stop()}
 			>
 				<SquareIcon size={14} class="fill-current shrink-0" />
-				<span class="hidden phone-sm:inline">Stop</span>
+				<span class="hidden phone-sm:inline">{m.stop()}</span>
 			</button>
 		</div>
 	{/if}
@@ -164,10 +168,10 @@
 				<div
 					class="text-center py-12 text-gray-500 text-sm bg-[#1E1E1E] rounded-lg border border-[#3C3C3C]/50"
 				>
-					No #1 scores match your current filters.
+					{m.firsts_no_match()}
 					{#if !showUnranked}
 						<br /><span class="text-xs text-gray-600 mt-1 block">
-							Try toggling "Include Unranked" to see Loved/Graveyard scores.
+							{m.firsts_no_match_hint()}
 						</span>
 					{/if}
 				</div>
@@ -207,14 +211,14 @@
 
 							<div class="text-right shrink-0 flex flex-col items-end min-w-max gap-1">
 								<p class="text-pink-400 font-bold text-sm phone-sm:text-base leading-none">
-									{fp.MapPP && fp.MapPP > 0 ? `${Math.round(fp.MapPP)}pp` : 'Unranked'}
+									{fp.MapPP && fp.MapPP > 0 ? `${Math.round(fp.MapPP)}pp` : m.unranked()}
 								</p>
 
 								{#if Array.isArray(fp.Mods) && fp.Mods.length > 0 && fp.Mods[0] !== 'NM'}
 									<span
 										class="bg-[#2A2A2A] text-gray-300 border border-[#3C3C3C] px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider"
 									>
-										+{fp.Mods.map((m) => (typeof m === 'string' ? m : m.acronym)).join('')}
+										+{fp.Mods.map((mod) => (typeof mod === 'string' ? mod : mod.acronym)).join('')}
 									</span>
 								{:else if typeof fp.Mods === 'string' && fp.Mods && fp.Mods !== 'NM'}
 									<span
@@ -227,15 +231,15 @@
 								<div
 									class="flex items-center justify-end gap-1.5 text-xs font-semibold text-gray-300"
 								>
-									<span>{(fp.MapAccuracy * 100).toFixed(2)}%</span>
+									<span>{formatPercent(fp.MapAccuracy * 100)}</span>
 
 									<span
 										class="text-gray-500 text-[10px] font-normal border-l border-[#3C3C3C] pl-1.5"
 										use:tooltip={{
-											text: fp.PlayedDate ? new Date(fp.PlayedDate).toLocaleString() : ''
+											text: fp.PlayedDate ? formatDateTime(fp.PlayedDate) : ''
 										}}
 									>
-										{fp.PlayedDate ? new Date(fp.PlayedDate).toLocaleDateString() : 'Unknown Date'}
+										{fp.PlayedDate ? formatDate(fp.PlayedDate) : m.unknown_date()}
 									</span>
 								</div>
 							</div>
@@ -248,13 +252,13 @@
 				class="text-center py-12 text-gray-500 text-sm bg-[#1E1E1E] rounded-lg border border-[#3C3C3C]/50 flex flex-col items-center justify-center gap-3"
 			>
 				<SearchIcon size={28} class="text-gray-600 animate-pulse" />
-				Searching for #1 scores...
+				{m.firsts_searching()}
 			</div>
 		{:else if scanner.mode === 'deep' && scanner.status === 'done'}
 			<div
 				class="text-center py-12 text-gray-500 text-sm bg-[#1E1E1E] rounded-lg border border-[#3C3C3C]/50"
 			>
-				No #1 scores found for this player.
+				{m.firsts_none()}
 			</div>
 		{:else}
 			<div
@@ -262,17 +266,17 @@
 			>
 				<CrownIcon size={36} class="text-gray-600 mb-1" />
 				<div class="space-y-1">
-					<p class="text-white font-bold text-sm">#1 Leaderboard Verification Required</p>
+					<p class="text-white font-bold text-sm">{m.firsts_required()}</p>
 					<p class="text-gray-400 text-xs max-w-sm mx-auto">
-						First place ranks are verified against the global leaderboards. This requires a full
-						history scan.
+						{m.firsts_required_hint()}
 					</p>
 				</div>
 				<button
 					class="btn preset-filled-primary-500 py-2 px-5 rounded-lg text-sm font-bold shadow-md shadow-pink-500/20 transition-transform hover:scale-[1.02] flex items-center"
 					onclick={() => scanner.start(false, 'deep')}
 				>
-					<SearchIcon size={16} class="mr-2 inline" /> Run Deep Scan
+					<SearchIcon size={16} class="mr-2 inline" />
+					{m.firsts_run()}
 				</button>
 			</div>
 		{/if}

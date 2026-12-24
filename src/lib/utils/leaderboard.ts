@@ -12,11 +12,6 @@ export function getRankIcon(rank: number): Component | null {
 	return rank <= 3 ? (Medal as unknown as Component) : null;
 }
 
-const numberFormatter = new Intl.NumberFormat();
-export function formatNumber(num: number): string {
-	return numberFormatter.format(Math.round(num));
-}
-
 /**
  * Computes the absolute rank of a player at `index` within `currentPage`.
  */

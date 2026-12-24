@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
@@ -9,7 +10,7 @@
 	import ChangelogContent from '../../../CHANGELOG.md';
 </script>
 
-<Seo title="Changelog - osu!droid Hub" description="Updates and new features of osu!droid Hub." />
+<Seo title="{m.changelog()} - osu!droid Hub" description={m.changelog_description()} />
 
 <SearchBar />
 
@@ -20,13 +21,14 @@
 				<FileTextIcon size={32} class="text-white" />
 			</div>
 			<div>
-				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">Changelog</h1>
-				<p class="text-gray-400 mt-1">Track updates and new features</p>
+				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">{m.changelog()}</h1>
+				<p class="text-gray-400 mt-1">{m.changelog_subtitle()}</p>
 			</div>
 		</div>
 
 		<div class="bg-[#2A2A2A] rounded-2xl p-6 tablet-sm:p-8">
-			<article class="changelog-prose prose prose-invert max-w-none">
+			<!-- Written in English only -->
+			<article lang="en" class="changelog-prose prose prose-invert max-w-none">
 				<ChangelogContent />
 			</article>
 		</div>

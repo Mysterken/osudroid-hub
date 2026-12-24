@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber } from '#lib/utils/format.ts';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { browser } from '$app/env';
 	import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
 	import type { AnalyticsStats } from '#lib/stores/analyticsScanner.svelte.ts';
@@ -8,6 +11,25 @@
 	import type ApexCharts from 'apexcharts';
 
 	let { stats }: { stats: AnalyticsStats } = $props();
+
+	// ApexCharts only knows English month and day names
+	function chartLocale(name: string) {
+		const names = (count: number, options: Intl.DateTimeFormatOptions, day: (i: number) => Date) =>
+			Array.from({ length: count }, (_, i) =>
+				new Intl.DateTimeFormat(name, { ...options, timeZone: 'UTC' }).format(day(i))
+			);
+		const month = (i: number) => new Date(Date.UTC(2024, i, 1));
+		const sundayPlus = (i: number) => new Date(Date.UTC(2024, 0, 7 + i));
+		return {
+			name,
+			options: {
+				months: names(12, { month: 'long' }, month),
+				shortMonths: names(12, { month: 'short' }, month),
+				days: names(7, { weekday: 'long' }, sundayPlus),
+				shortDays: names(7, { weekday: 'short' }, sundayPlus)
+			}
+		};
+	}
 
 	let activeTab = $state<'plays' | 'pp'>('plays');
 	let chartContainer = $state<HTMLElement | null>(null);
@@ -40,7 +62,7 @@
 		let isMounted = true;
 
 		const color = activeTab === 'plays' ? '#6366f1' : '#ec4899';
-		const name = activeTab === 'plays' ? 'Monthly Plays' : 'Total PP';
+		const name = activeTab === 'plays' ? m.timeline_monthly_plays() : m.timeline_total_pp();
 
 		const options: ApexOptions = {
 			series: [{ name, data: seriesData }],
@@ -48,6 +70,8 @@
 				type: 'area',
 				height: 300,
 				background: 'transparent',
+				locales: [chartLocale(getLocale())],
+				defaultLocale: getLocale(),
 				toolbar: { show: false },
 				animations: {
 					enabled: true,
@@ -118,7 +142,7 @@
 	<div
 		class="flex flex-col tablet-sm:flex-row justify-between items-start tablet-sm:items-center gap-4 mb-4 w-full"
 	>
-		<h3 class="text-xl font-bold text-white shrink-0">Progression Timeline</h3>
+		<h3 class="text-xl font-bold text-white shrink-0">{m.timeline_title()}</h3>
 
 		<SegmentedControl
 			value={activeTab}
@@ -128,11 +152,11 @@
 			<SegmentedControl.Control class="w-full flex">
 				<SegmentedControl.Indicator />
 				<SegmentedControl.Item value="plays" class="flex-1">
-					<SegmentedControl.ItemText>Playcount</SegmentedControl.ItemText>
+					<SegmentedControl.ItemText>{m.timeline_playcount()}</SegmentedControl.ItemText>
 					<SegmentedControl.ItemHiddenInput />
 				</SegmentedControl.Item>
 				<SegmentedControl.Item value="pp" class="flex-1">
-					<SegmentedControl.ItemText>Performance</SegmentedControl.ItemText>
+					<SegmentedControl.ItemText>{m.leaderboard_performance()}</SegmentedControl.ItemText>
 					<SegmentedControl.ItemHiddenInput />
 				</SegmentedControl.Item>
 			</SegmentedControl.Control>
@@ -147,7 +171,7 @@
 		<div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-[#3C3C3C]">
 			<div>
 				<p class="text-xs text-gray-400 mb-1">
-					{activeTab === 'plays' ? 'Total Plays' : 'Total PP'}
+					{activeTab === 'plays' ? m.timeline_total_plays() : m.timeline_total_pp()}
 				</p>
 				<p
 					class="text-lg font-bold {activeTab === 'plays'
@@ -155,14 +179,14 @@
 						: 'text-pink-400'} transition-colors duration-300"
 				>
 					{#if activeTab === 'plays'}
-						{stats.playCount.toLocaleString()}
+						{formatNumber(stats.playCount)}
 					{:else}
-						{Math.round(seriesData[seriesData.length - 1]?.y || 0).toLocaleString()} pp
+						{formatNumber(seriesData[seriesData.length - 1]?.y || 0)} pp
 					{/if}
 				</p>
 			</div>
 			<div>
-				<p class="text-xs text-gray-400 mb-1">Months Tracked</p>
+				<p class="text-xs text-gray-400 mb-1">{m.timeline_months()}</p>
 				<p class="text-lg font-bold text-white">{new Set(seriesData.map((d) => d.x)).size}</p>
 			</div>
 		</div>
@@ -170,9 +194,7 @@
 		<div
 			class="w-full bg-[#2A2A2A] rounded-lg border border-[#303030] p-4 min-h-[300px] flex items-center justify-center text-sm text-gray-400 text-center"
 		>
-			{activeTab === 'pp'
-				? 'Performance timeline will appear once history scan completes.'
-				: 'No monthly playcount data recorded yet.'}
+			{activeTab === 'pp' ? m.timeline_pp_empty() : m.timeline_plays_empty()}
 		</div>
 	{/if}
 </div>

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber } from '#lib/utils/format.ts';
+	import { formatPlacement, formatStaffRole } from '#lib/utils/tournamentLabels.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
@@ -11,7 +14,7 @@
 	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { buildTournamentDetailSeo } from '#lib/utils/tournamentSeo.ts';
 	import {
 		buildTournamentSearch,
@@ -110,7 +113,6 @@
 
 	function openMatch(match: TournamentMatch) {
 		if (!match.id) return;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, only the query changes
 		goto(currentViewHref({ match: match.id }), {
 			reset: false,
 			state: { openedMatch: true },
@@ -126,14 +128,12 @@
 			history.back();
 		} else {
 			// Opened from a direct link: the previous entry may be another site
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, only the query changes
 			goto(currentViewHref({ match: null }), { replace: true, reset: false });
 		}
 	}
 
 	function handleBracketRoundChange(round: string) {
 		if (activeTab !== 'matches' || selectedMatch) return;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, only the query changes
 		goto(currentViewHref({ round }), { replace: true, reset: false });
 	}
 
@@ -184,8 +184,12 @@
 			? list.filter(
 					(s) =>
 						s.placement.toLowerCase().includes(q) ||
+						formatPlacement(s.placement).toLowerCase().includes(q) ||
 						(s.teamName?.toLowerCase().includes(q) ?? false) ||
 						(s.country?.toLowerCase().includes(q) ?? false) ||
+						resolveTeamCountryDisplay(s.players, s.countryCode, s.country, tournament.format)
+							.tooltip.toLowerCase()
+							.includes(q) ||
 						s.players.some(
 							(p) =>
 								p.username.toLowerCase().includes(q) ||
@@ -296,10 +300,10 @@
 	let externalLinks = $derived.by(() => {
 		const links = tournament.links;
 		return [
-			links.sheet ? { label: 'Google Sheet', url: links.sheet } : null,
-			links.bracket ? { label: 'Bracket', url: links.bracket } : null,
+			links.sheet ? { label: m.link_google_sheet(), url: links.sheet } : null,
+			links.bracket ? { label: m.bracket(), url: links.bracket } : null,
 			links.discord ? { label: 'Discord', url: links.discord } : null,
-			links.stream ? { label: 'Stream', url: links.stream } : null
+			links.stream ? { label: m.link_stream(), url: links.stream } : null
 		].filter((item): item is { label: string; url: string } => item !== null);
 	});
 
@@ -353,20 +357,20 @@
 			return {
 				border: 'border-amber-500/50 bg-amber-500/5',
 				badge: 'bg-amber-500/20 text-amber-300',
-				label: '1st Place Champion'
+				label: m.podium_first()
 			};
 		}
 		if (rank === 2) {
 			return {
 				border: 'border-slate-400/40 bg-slate-400/5',
 				badge: 'bg-slate-400/20 text-slate-200',
-				label: '2nd Place Finalist'
+				label: m.podium_second()
 			};
 		}
 		return {
 			border: 'border-orange-500/40 bg-orange-500/5',
 			badge: 'bg-orange-500/20 text-orange-300',
-			label: '3rd Place'
+			label: m.podium_third()
 		};
 	}
 
@@ -392,7 +396,6 @@
 />
 
 {#snippet tabLink(tab: TournamentTab, label: string)}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
 		href={viewHref({ tab })}
 		aria-current={activeTab === tab ? 'page' : undefined}
@@ -403,11 +406,9 @@
 	>
 		{label}
 	</a>
-	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
 {#snippet qualifierViewLink(view: 'individual' | 'team', label: string)}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
 		href={viewHref({ tab: 'qualifiers', view: view === 'team' ? view : null })}
 		aria-current={qualifierView === view ? 'true' : undefined}
@@ -418,7 +419,6 @@
 	>
 		{label}
 	</a>
-	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
 <SearchBar />
@@ -434,11 +434,11 @@
 	<div class="flex flex-col gap-6 py-6">
 		<div>
 			<a
-				href={resolve('tournaments')}
+				href={localHref('/tournaments')}
 				class="inline-flex items-center gap-1.5 text-sm text-gray-400 hover:text-white transition-colors"
 			>
 				<ArrowLeftIcon size={15} />
-				Back to Tournaments
+				{m.tournament_back()}
 			</a>
 		</div>
 
@@ -477,7 +477,7 @@
 				>
 					<span class="flex items-center gap-2 text-sm font-bold text-white">
 						<BookOpenIcon size={16} class="text-pink-400" />
-						Format, Scoring & Rules
+						{m.rules_title()}
 					</span>
 					<ChevronDownIcon
 						size={16}
@@ -490,25 +490,25 @@
 					>
 						{#if tournament.rules.format}
 							<div>
-								<p class="text-gray-400 uppercase font-semibold mb-1">Format</p>
+								<p class="text-gray-400 uppercase font-semibold mb-1">{m.format()}</p>
 								<p class="text-gray-200 whitespace-pre-line">{tournament.rules.format}</p>
 							</div>
 						{/if}
 						{#if tournament.rules.elimination}
 							<div>
-								<p class="text-gray-400 uppercase font-semibold mb-1">Elimination</p>
+								<p class="text-gray-400 uppercase font-semibold mb-1">{m.rules_elimination()}</p>
 								<p class="text-gray-200 whitespace-pre-line">{tournament.rules.elimination}</p>
 							</div>
 						{/if}
 						{#if tournament.rules.scoring}
 							<div>
-								<p class="text-gray-400 uppercase font-semibold mb-1">Scoring</p>
+								<p class="text-gray-400 uppercase font-semibold mb-1">{m.rules_scoring()}</p>
 								<p class="text-gray-200 whitespace-pre-line">{tournament.rules.scoring}</p>
 							</div>
 						{/if}
 						{#if tournament.rules.winCondition}
 							<div>
-								<p class="text-gray-400 uppercase font-semibold mb-1">Win Conditions</p>
+								<p class="text-gray-400 uppercase font-semibold mb-1">{m.rules_win_condition()}</p>
 								<p class="text-gray-200 whitespace-pre-line">{tournament.rules.winCondition}</p>
 							</div>
 						{/if}
@@ -558,7 +558,7 @@
 									{#each entry.players as p, idx (`${p.uid ?? 'nouid'}:${p.username}:${idx}`)}
 										{#if p.uid}
 											<a
-												href={resolve(`users/${p.uid}`)}
+												href={localHref(`/users/${p.uid}`)}
 												class="text-lg font-bold text-white hover:text-pink-300 transition-colors truncate"
 											>
 												{p.username}
@@ -581,21 +581,21 @@
 		{/if}
 
 		<nav
-			aria-label="Tournament sections"
+			aria-label={m.tournament_sections()}
 			class="flex flex-wrap gap-2 border-b border-[#3C3C3C] pb-3"
 		>
-			{@render tabLink('standings', `Standings (${tournament.standings.length})`)}
+			{@render tabLink('standings', m.tab_standings({ count: tournament.standings.length }))}
 			{#if (tournament.matches?.length ?? 0) > 0}
-				{@render tabLink('matches', `Bracket & Matches (${tournament.matches?.length ?? 0})`)}
+				{@render tabLink('matches', m.tab_matches({ count: tournament.matches?.length ?? 0 }))}
 			{/if}
 			{#if (tournament.mappools?.length ?? 0) > 0}
-				{@render tabLink('mappools', `Mappools (${totalMaps})`)}
+				{@render tabLink('mappools', m.tab_mappools({ count: totalMaps }))}
 			{/if}
 			{#if hasIndvQualifiers || hasTeamQualifiers}
-				{@render tabLink('qualifiers', `Qualifiers (${activeQualifiers.length})`)}
+				{@render tabLink('qualifiers', m.tab_qualifiers({ count: activeQualifiers.length }))}
 			{/if}
 			{#if (tournament.staff?.length ?? 0) > 0}
-				{@render tabLink('staff', `Staff (${totalStaff})`)}
+				{@render tabLink('staff', m.tab_staff({ count: totalStaff }))}
 			{/if}
 		</nav>
 
@@ -606,15 +606,15 @@
 				>
 					<h2 class="text-lg font-bold text-white flex items-center gap-2">
 						<TrophyIcon size={18} class="text-pink-400" />
-						Final Standings
+						{m.standings_title()}
 					</h2>
 					<div class="relative w-full tablet-sm:w-72">
 						<SearchIcon size={15} class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
 						<input
 							type="search"
 							bind:value={standingsSearch}
-							placeholder="Filter players or placements..."
-							aria-label="Filter standings"
+							placeholder={m.standings_filter_placeholder()}
+							aria-label={m.standings_filter_label()}
 							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 						/>
 					</div>
@@ -622,9 +622,7 @@
 
 				{#if filteredStandings.length === 0}
 					<div class="py-12 text-center text-gray-400 text-sm">
-						{tournament.standings.length === 0
-							? 'Standings data is not structured in the archive sheet — check the original Google Sheet link above.'
-							: 'No matching participants found.'}
+						{tournament.standings.length === 0 ? m.standings_unavailable() : m.standings_empty()}
 					</div>
 				{:else}
 					<div class="overflow-x-auto">
@@ -639,7 +637,7 @@
 											onclick={() => toggleStandingsSort('placement')}
 											class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
 										>
-											<span>Placement</span>
+											<span>{m.standings_placement()}</span>
 											{#if standingsSortCol === 'placement'}
 												{#if standingsSortDir === 'asc'}
 													<ArrowUpIcon size={13} class="text-pink-400" />
@@ -679,7 +677,7 @@
 											onclick={() => toggleStandingsSort('country')}
 											class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
 										>
-											<span>Country</span>
+											<span>{m.country()}</span>
 											{#if standingsSortCol === 'country'}
 												{#if standingsSortDir === 'asc'}
 													<ArrowUpIcon size={13} class="text-pink-400" />
@@ -699,7 +697,7 @@
 											onclick={() => toggleStandingsSort('seed')}
 											class="inline-flex items-center justify-end gap-1 ml-auto hover:text-white cursor-pointer"
 										>
-											<span>Seed / Rank</span>
+											<span>{m.standings_seed_rank()}</span>
 											{#if standingsSortCol === 'seed'}
 												{#if standingsSortDir === 'asc'}
 													<ArrowUpIcon size={13} class="text-pink-400" />
@@ -734,7 +732,7 @@
 													entry
 												)}"
 											>
-												{entry.placement}
+												{formatPlacement(entry.placement)}
 											</span>
 										</td>
 										<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 w-full">
@@ -758,7 +756,7 @@
 															<span class="inline-flex items-center gap-1.5">
 																{#if p.uid}
 																	<a
-																		href={resolve(`users/${p.uid}`)}
+																		href={localHref(`/users/${p.uid}`)}
 																		class="text-white font-medium hover:text-pink-300 hover:underline flex items-center gap-1.5"
 																	>
 																		{#if entry.players.length === 1}
@@ -771,7 +769,7 @@
 																{/if}
 																{#if matchedAlias}
 																	<span class="text-[11px] text-gray-400 font-normal">
-																		aka {matchedAlias}
+																		{m.also_known_as({ name: matchedAlias })}
 																	</span>
 																{/if}
 															</span>
@@ -841,18 +839,18 @@
 					class="p-4 border-b border-[#383838] flex flex-col tablet-sm:flex-row tablet-sm:items-center justify-between gap-3"
 				>
 					<div class="flex flex-wrap items-center gap-3">
-						<h2 class="text-lg font-bold text-white">Qualifiers Results</h2>
+						<h2 class="text-lg font-bold text-white">{m.qualifiers_title()}</h2>
 						{#if hasIndvQualifiers && hasTeamQualifiers}
 							<div
 								class="flex items-center gap-1 bg-[#1D1D1D] border border-[#353535] rounded-lg p-0.5"
 							>
 								{@render qualifierViewLink(
 									'individual',
-									`Individual (${tournament.qualifiers?.length ?? 0})`
+									m.qualifiers_individual({ count: tournament.qualifiers?.length ?? 0 })
 								)}
 								{@render qualifierViewLink(
 									'team',
-									`Team (${tournament.teamQualifiers?.length ?? 0})`
+									m.qualifiers_team({ count: tournament.teamQualifiers?.length ?? 0 })
 								)}
 							</div>
 						{/if}
@@ -862,8 +860,8 @@
 						<input
 							type="search"
 							bind:value={qualifiersSearch}
-							placeholder="Filter qualifier players..."
-							aria-label="Filter qualifiers"
+							placeholder={m.qualifiers_filter_placeholder()}
+							aria-label={m.qualifiers_filter_label()}
 							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 						/>
 					</div>
@@ -878,7 +876,7 @@
 										onclick={() => toggleQualSort('seed')}
 										class="inline-flex items-center gap-1 hover:text-white cursor-pointer"
 									>
-										<span>Seed</span>
+										<span>{m.qualifiers_seed()}</span>
 										{#if qualSortKey === 'seed'}
 											{#if qualSortDir === 'asc'}
 												<ArrowUpIcon size={13} class="text-pink-400" />
@@ -891,7 +889,7 @@
 									</button>
 								</th>
 								<th class="px-4 py-3 text-left font-semibold">
-									{qualifierView === 'team' ? 'Team' : 'Player'}
+									{qualifierView === 'team' ? m.team() : m.player()}
 								</th>
 								<th class="px-4 py-3 text-right font-semibold">
 									<button
@@ -899,7 +897,7 @@
 										onclick={() => toggleQualSort('total')}
 										class="inline-flex items-center justify-end gap-1 ml-auto hover:text-white cursor-pointer"
 									>
-										<span>Total / Score</span>
+										<span>{m.qualifiers_total()}</span>
 										{#if qualSortKey === 'total'}
 											{#if qualSortDir === 'asc'}
 												<ArrowUpIcon size={13} class="text-pink-400" />
@@ -965,7 +963,7 @@
 											{/if}
 											{#if q.uid}
 												<a
-													href={resolve(`users/${q.uid}`)}
+													href={localHref(`/users/${q.uid}`)}
 													class="text-white font-medium hover:text-pink-300"
 												>
 													{q.username}
@@ -975,17 +973,13 @@
 											{/if}
 											{#if matchedQualAlias}
 												<span class="text-[11px] text-gray-400 font-normal">
-													aka {matchedQualAlias}
+													{m.also_known_as({ name: matchedQualAlias })}
 												</span>
 											{/if}
 										</span>
 									</td>
 									<td class="px-4 py-2.5 text-right font-semibold text-gray-200 whitespace-nowrap">
-										{q.totalScore
-											? q.totalScore.toLocaleString()
-											: q.zSum
-												? q.zSum.toFixed(2)
-												: '—'}
+										{q.totalScore ? formatNumber(q.totalScore) : q.zSum ? q.zSum.toFixed(2) : '—'}
 									</td>
 									{#each qualifierSlots as slot (slot)}
 										{@const ms = q.mapScores?.[slot]}
@@ -1000,7 +994,7 @@
 																? 'text-orange-300 font-semibold'
 																: 'text-gray-300'}
 												>
-													{ms.score.toLocaleString()}
+													{formatNumber(ms.score)}
 												</span>
 												{#if ms.rank}
 													<span
@@ -1032,14 +1026,14 @@
 					<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-4">
 						<h3 class="text-sm font-bold text-purple-300 flex items-center gap-1.5 mb-2.5">
 							<ShieldIcon size={14} />
-							{group.role}
+							{formatStaffRole(group.role)}
 						</h3>
 						<div class="flex flex-wrap gap-2">
 							{#each group.players as p, idx (`${p.uid ?? 'nouid'}:${p.username}:${idx}`)}
 								{@const staffHit = isStaffHighlighted(p.username)}
 								{#if p.uid}
 									<a
-										href={resolve(`users/${p.uid}`)}
+										href={localHref(`/users/${p.uid}`)}
 										data-highlight={staffHit ? 'true' : undefined}
 										class="px-2.5 py-1 rounded-lg text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors {staffHit
 											? 'bg-pink-500/25 ring-2 ring-pink-400'

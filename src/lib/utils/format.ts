@@ -1,0 +1,32 @@
+import { getLocale } from '#lib/paraglide/runtime.js';
+
+// The page's language is used rather than the browser's, so server and client render the same text.
+
+/** `1234567` as "1,234,567" in English and "1 234 567" in French. */
+export function formatNumber(value: number): string {
+	return new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(value);
+}
+
+/** `98.765` as "98.77%" in English and "98,77 %" in French. */
+export function formatPercent(value: number, digits = 2): string {
+	return new Intl.NumberFormat(getLocale(), {
+		style: 'percent',
+		minimumFractionDigits: digits,
+		maximumFractionDigits: digits
+	}).format(value / 100);
+}
+
+export function formatDate(date: string | number | Date): string {
+	return format(date, { dateStyle: 'medium' });
+}
+
+export function formatDateTime(date: string | number | Date): string {
+	return format(date, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function format(date: string | number | Date, options: Intl.DateTimeFormatOptions): string {
+	const parsed = new Date(date);
+	// Upstream dates are not always valid; show them as they are rather than fail
+	if (Number.isNaN(parsed.getTime())) return String(date);
+	return new Intl.DateTimeFormat(getLocale(), options).format(parsed);
+}

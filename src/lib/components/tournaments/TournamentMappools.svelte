@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { TournamentMappoolMap, TournamentMappoolRound } from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { roundSlug } from '#lib/utils/tournamentUrl.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -50,13 +51,16 @@
 		const q = mapSearch.trim().toLowerCase();
 		if (!q) return base;
 		return base
-			.map((r) => ({ ...r, maps: r.maps.filter((m) => matchesMapQuery(m, q)) }))
+			.map((r) => ({ ...r, maps: r.maps.filter((map) => matchesMapQuery(map, q)) }))
 			.filter((r) => r.maps.length > 0);
 	});
 
 	function isRoundOpen(roundGroup: TournamentMappoolRound, idx: number): boolean {
 		if (selectedRound !== 'ALL' || mapSearch.trim()) return true;
-		if (highlightedTarget && roundGroup.maps.some((m) => matchesMapQuery(m, highlightedTarget))) {
+		if (
+			highlightedTarget &&
+			roundGroup.maps.some((map) => matchesMapQuery(map, highlightedTarget))
+		) {
 			return true;
 		}
 		if (!hasInteracted) return idx === 0;
@@ -102,7 +106,6 @@
 </script>
 
 {#snippet roundLink(slug: string | null, label: string, active: boolean)}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
 		href={roundHref(slug)}
 		aria-current={active ? 'true' : undefined}
@@ -113,7 +116,6 @@
 	>
 		{label}
 	</a>
-	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
 <div class="flex flex-col gap-5">
@@ -121,7 +123,11 @@
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			{#if mappools.length > 1}
 				<div class="flex flex-wrap gap-2">
-					{@render roundLink(null, `All Rounds (${mappools.length})`, selectedRound === 'ALL')}
+					{@render roundLink(
+						null,
+						m.mappools_all_rounds({ count: mappools.length }),
+						selectedRound === 'ALL'
+					)}
 					{#each mappools as r (r.round)}
 						{@render roundLink(
 							roundSlug(r.round),
@@ -143,8 +149,8 @@
 					<input
 						type="search"
 						bind:value={mapSearch}
-						placeholder="Filter map, slot, mapper..."
-						aria-label="Filter mappools"
+						placeholder={m.mappools_filter_placeholder()}
+						aria-label={m.mappools_filter_label()}
 						class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#1C1C1C] border border-[#3B3B3B] text-xs text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 					/>
 				</div>
@@ -154,7 +160,7 @@
 						onclick={toggleExpandAll}
 						class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#2A2A2A] hover:bg-[#353535] text-gray-300 hover:text-white border border-[#3C3C3C] transition-colors cursor-pointer shrink-0"
 					>
-						{allExpanded ? 'Collapse All' : 'Expand All'}
+						{allExpanded ? m.mappools_collapse() : m.mappools_expand()}
 					</button>
 				{/if}
 			</div>
@@ -165,7 +171,7 @@
 		<div
 			class="bg-[#232329] border border-[#383842] rounded-2xl p-6 text-center text-sm text-gray-400"
 		>
-			No maps match "{mapSearch.trim()}".
+			{m.mappools_empty({ query: mapSearch.trim() })}
 		</div>
 	{/if}
 
@@ -189,7 +195,7 @@
 							{roundGroup.round}
 						</h3>
 						<span class="text-xs px-2 py-0.5 rounded bg-[#2C2C34] text-gray-300 shrink-0">
-							{roundGroup.maps.length} maps
+							{m.maps_count({ count: roundGroup.maps.length })}
 						</span>
 					</div>
 					{#if selectedRound === 'ALL'}
@@ -208,7 +214,7 @@
 						class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 transition-colors shadow-sm shrink-0"
 					>
 						<DownloadIcon size={13} />
-						Download Mappool Pack
+						{m.mappools_download()}
 					</ExternalLink>
 				{/if}
 			</header>
@@ -250,8 +256,8 @@
 									<div class="min-w-0">
 										{#if map.beatmapsetId && map.beatmapId}
 											<a
-												href={resolve(
-													`leaderboard/beatmapsets/${map.beatmapsetId}/${map.beatmapId}`
+												href={localHref(
+													`/leaderboard/beatmapsets/${map.beatmapsetId}/${map.beatmapId}`
 												)}
 												class="text-sm font-bold text-white hover:text-pink-300 hover:underline line-clamp-2"
 											>
@@ -269,10 +275,10 @@
 												</span>
 											{/if}
 											{#if map.mapper}
-												<span>mapped by <span class="text-gray-200">{map.mapper}</span></span>
+												<span>{m.mapped_by()} <span class="text-gray-200">{map.mapper}</span></span>
 											{/if}
 											{#if map.nominator}
-												<span>• picked by {map.nominator}</span>
+												<span>{m.mappools_picked_by({ name: map.nominator })}</span>
 											{/if}
 										</p>
 									</div>
@@ -282,7 +288,7 @@
 									<ExternalLink
 										href={map.url}
 										class="p-1.5 rounded-lg bg-black/40 hover:bg-black/70 text-gray-300 hover:text-white shrink-0"
-										ariaLabel="Open beatmap on osu!"
+										ariaLabel={m.mappools_open_on_osu()}
 									>
 										<ExternalLinkIcon size={13} />
 									</ExternalLink>

@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { optionalUsernameQuerySchema, uidSchema } from '#lib/validation/apiSchemas.ts';
+import { toLocale } from '#lib/paraglide/runtime.js';
 import { getPlayerBadges } from '#lib/services/badgeService.ts';
 
 export const GET: RequestHandler = ({ params, url }) => {
@@ -24,6 +25,11 @@ export const GET: RequestHandler = ({ params, url }) => {
 
 	const uid = Number(uidParsed.output);
 	return Response.json({
-		badges: getPlayerBadges(uid, queryParsed.output.username)
+		badges: getPlayerBadges(
+			uid,
+			queryParsed.output.username,
+			undefined,
+			toLocale(url.searchParams.get('locale'))
+		)
 	});
 };

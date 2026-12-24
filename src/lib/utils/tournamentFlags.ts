@@ -1,3 +1,6 @@
+import { m } from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { getCountryName } from '#lib/utils/countries.ts';
 import type { TournamentFormat, TournamentPlayer } from '#lib/models/tournament.ts';
 
 export interface TeamCountryDisplay {
@@ -5,6 +8,12 @@ export interface TeamCountryDisplay {
 	label: string;
 	isMixed: boolean;
 	tooltip: string;
+}
+
+/** The archives name countries in English, so other languages go by the country code. */
+function countryLabel(code: string | undefined, name: string | undefined): string | undefined {
+	if (code && /^[A-Z]{2}$/.test(code) && getLocale() !== 'en') return getCountryName(code);
+	return name?.trim() || code;
 }
 
 /**
@@ -20,7 +29,7 @@ export function resolveTeamCountryDisplay(
 ): TeamCountryDisplay {
 	if (format === 'country') {
 		const code = fallbackCode?.trim().toUpperCase();
-		const label = fallbackCountry?.trim() || code || '—';
+		const label = countryLabel(code, fallbackCountry) || '—';
 		return {
 			codes: code ? [code] : [],
 			label,
@@ -40,7 +49,7 @@ export function resolveTeamCountryDisplay(
 			seenCodes.add(code);
 			uniqueCodes.push(code);
 		}
-		const name = player.country?.trim() || code;
+		const name = countryLabel(code, player.country);
 		if (name && !seenNames.has(name)) {
 			seenNames.add(name);
 			uniqueNames.push(name);
@@ -50,7 +59,7 @@ export function resolveTeamCountryDisplay(
 	if (uniqueCodes.length > 1) {
 		return {
 			codes: uniqueCodes,
-			label: 'Mixed',
+			label: m.mixed_countries(),
 			isMixed: true,
 			tooltip: uniqueNames.join(' / ')
 		};
@@ -58,10 +67,10 @@ export function resolveTeamCountryDisplay(
 
 	if (uniqueCodes.length === 1) {
 		const code = uniqueCodes[0];
-		const label =
-			players?.find((p) => p.countryCode?.trim().toUpperCase() === code)?.country?.trim() ||
-			fallbackCountry?.trim() ||
-			code;
+		const playerCountry = players
+			?.find((p) => p.countryCode?.trim().toUpperCase() === code)
+			?.country?.trim();
+		const label = countryLabel(code, playerCountry || fallbackCountry) ?? code;
 		return {
 			codes: [code],
 			label,
@@ -71,7 +80,7 @@ export function resolveTeamCountryDisplay(
 	}
 
 	const code = fallbackCode?.trim().toUpperCase();
-	const label = fallbackCountry?.trim() || code || '—';
+	const label = countryLabel(code, fallbackCountry) || '—';
 	return {
 		codes: code ? [code] : [],
 		label,
@@ -84,9 +93,9 @@ export function resolveTeamCountryDisplay(
  * Returns the appropriate standings column header for a tournament format.
  */
 export function getStandingsEntityLabel(format?: TournamentFormat): string {
-	if (format === '1v1') return 'Player';
-	if (format === 'country') return 'Country';
-	return 'Team';
+	if (format === '1v1') return m.player();
+	if (format === 'country') return m.country();
+	return m.team();
 }
 
 /**

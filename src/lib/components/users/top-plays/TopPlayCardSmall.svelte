@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import { ChevronDownIcon } from '@lucide/svelte';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
@@ -41,9 +43,9 @@
 		isOpen = !isOpen;
 	}
 
-	let formattedScore = $derived(score.toLocaleString());
-	let formattedCombo = $derived(combo.toLocaleString());
-	let calculatedAccuracy = $derived((accuracy * 100).toFixed(2));
+	let formattedScore = $derived(formatNumber(score));
+	let formattedCombo = $derived(formatNumber(combo));
+	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
 	let formattedPP = $derived(pp ? Math.round(pp) : 0);
 	let rawPP = $derived(Math.round(playUtils.calculateRawPP(pp, index + 1)));
 
@@ -93,7 +95,7 @@
 		<button
 			onclick={toggleDetails}
 			class="transition-transform duration-300 ml-auto"
-			aria-label="Toggle Details"
+			aria-label={m.toggle_details()}
 			style="transform: rotate({isOpen ? '180deg' : '0deg'})"
 		>
 			<ChevronDownIcon size={35} />
@@ -122,7 +124,7 @@
 				{/each}
 			</div>
 		{/if}
-		<p>{calculatedAccuracy}%</p>
+		<p>{calculatedAccuracy}</p>
 		<p class="ml-auto" use:tooltip={{ text: pp?.toFixed(2) + 'pp' }}>
 			{formattedPP}<span class="text-[#505050]">pp</span>
 		</p>
@@ -134,7 +136,7 @@
 					<ModIcon {mod} />
 				{/each}
 			</div>
-			<p>{formattedScore} / {formattedCombo}x / {miss} miss</p>
+			<p>{formattedScore} / {formattedCombo}x / {m.miss_count({ count: miss })}</p>
 			<p
 				class="ml-auto"
 				use:tooltip={{ text: playUtils.calculateRawPP(pp, index + 1).toFixed(2) + 'pp' }}

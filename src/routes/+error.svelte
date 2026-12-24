@@ -1,15 +1,23 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import { page } from '$app/state';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import Footer from '#lib/components/layouts/Footer.svelte';
 	import { AlertCircleIcon } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 
 	const status = $derived(page.status);
-	const title = $derived(status === 404 ? 'Page Not Found' : 'Something went wrong');
-	const message = $derived(page.error?.message || 'An unexpected error occurred.');
+	const title = $derived(status === 404 ? m.error_not_found_title() : m.error_generic_title());
+	const message = $derived(
+		// SvelteKit's own messages ("Not Found", "Internal Error") are English and say nothing useful
+		page.error?.message && !['Not Found', 'Internal Error'].includes(page.error.message)
+			? page.error.message
+			: status === 404
+				? m.error_not_found_message()
+				: m.error_generic_message()
+	);
 </script>
 
 <Seo title="{title} - osu!droid Hub" noindex />
@@ -44,11 +52,11 @@
 				</p>
 
 				<a
-					href={resolve('/')}
+					href={localHref('/')}
 					data-sveltekit-preload-data
 					class="mt-4 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition"
 				>
-					Back to Home
+					{m.back_to_home()}
 				</a>
 			</div>
 		</ContentLayout>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import { Pagination } from '@skeletonlabs/skeleton-svelte';
 
@@ -26,7 +27,7 @@
 			class="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2A2A2A] hover:bg-[#333333] disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white"
 		>
 			<ChevronLeft size={20} />
-			<span class="font-medium hidden sm:inline">Previous</span>
+			<span class="font-medium hidden sm:inline">{m.pagination_previous()}</span>
 		</Pagination.PrevTrigger>
 
 		<Pagination.Context>
@@ -51,7 +52,7 @@
 		<Pagination.NextTrigger
 			class="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2A2A2A] hover:bg-[#333333] disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white"
 		>
-			<span class="font-medium hidden sm:inline">Next</span>
+			<span class="font-medium hidden sm:inline">{m.pagination_next()}</span>
 			<ChevronRight size={20} />
 		</Pagination.NextTrigger>
 	</Pagination>

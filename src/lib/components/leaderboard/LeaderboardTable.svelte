@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts" generics="TRow">
+	import { m } from '#lib/paraglide/messages.js';
 	import { LoaderCircle } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 	import LeaderboardPagination from './LeaderboardPagination.svelte';
@@ -39,8 +40,8 @@
 		totalPages,
 		pageSize,
 		totalCount,
-		emptyMessage = 'No results found',
-		loadingMessage = 'Loading...',
+		emptyMessage = m.table_empty(),
+		loadingMessage = m.table_loading(),
 		onPageChange,
 		row: rowSnippet,
 		card: cardSnippet,

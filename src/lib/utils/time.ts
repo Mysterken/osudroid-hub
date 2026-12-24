@@ -1,8 +1,12 @@
+import { m } from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { formatDateTime } from '#lib/utils/format.ts';
+
 export function timeAgo(dateString: string): string {
 	const date = new Date(dateString);
 	const now = new Date();
 	const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-	const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+	const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' });
 
 	const intervals = [
 		{ unit: 'year', seconds: 31536000 },
@@ -40,15 +44,15 @@ export function timeAgo(dateString: string): string {
 			);
 	}
 
-	return 'just now';
+	return m.just_now();
 }
 
 export function formatExactTime(timestamp: number): string {
-	return new Date(timestamp * 1000).toLocaleString();
+	return formatDateTime(timestamp * 1000);
 }
 
 export function formatRelativeTime(timestamp: number): string {
-	const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+	const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' });
 	const daysDiff = Math.round((timestamp * 1000 - Date.now()) / (1000 * 60 * 60 * 24));
 
 	if (Math.abs(daysDiff) < 30) return rtf.format(daysDiff, 'day');

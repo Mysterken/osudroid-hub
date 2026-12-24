@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import { formatNumber, getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
+	import { localHref } from '#lib/utils/localHref.ts';
+	import { getRankColor, getRankIcon } from '#lib/utils/leaderboard.ts';
 	import type { Snippet } from 'svelte';
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 
@@ -39,7 +41,7 @@
 </script>
 
 <a
-	href={resolve(`users/${userId}`)}
+	href={localHref(`/users/${userId}`)}
 	class="block border-b border-gray-800 p-4 hover:bg-[#333333] transition-colors"
 >
 	<div class="flex items-center gap-3">
@@ -73,8 +75,8 @@
 			</div>
 			<div class="flex items-center gap-3 text-xs text-gray-400">
 				<span>{formatNumber(primaryValue)} {primaryLabel}</span>
-				<span>{accuracy.toFixed(2)}%</span>
-				<span>{formatNumber(playcount)} plays</span>
+				<span>{formatPercent(accuracy)}</span>
+				<span>{m.plays_count({ count: playcount, n: formatNumber(playcount) })}</span>
 			</div>
 			{#if extraDetails}
 				{@render extraDetails()}

@@ -85,7 +85,7 @@ describe('tournamentSeo', () => {
 			sampleTournament.matches![0]
 		);
 		expect(matchSeo.title).toBe('GF-1: Asore 7–5 yeahbennou — ODDT 17 - osu!droid Hub');
-		expect(matchSeo.description).toContain('across 1 maps');
+		expect(matchSeo.description).toContain('across 1 map.');
 		expect(matchSeo.canonicalUrl).toBe('https://odp.mysterken.com/tournaments/oddt-17?match=GF-1');
 		expect(matchSeo.imageUrl).toMatch(
 			/^https:\/\/odp\.mysterken\.com\/api\/og\/tournaments\/oddt-17\?match=GF-1&v=[a-f0-9]{10}$/

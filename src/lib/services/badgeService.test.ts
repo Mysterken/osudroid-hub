@@ -93,6 +93,18 @@ describe('badgeService', () => {
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	});
 
+	it('describes badges in the requested language', () => {
+		const [english] = getPlayerBadges(406407);
+		const [french] = getPlayerBadges(406407, undefined, undefined, 'fr');
+		expect(english?.title).toContain('Champion');
+		expect(french?.description).toContain('osu!droid 17th Discord Tournament');
+		expect(french?.description).not.toBe(english?.description);
+		expect(french?.id).toBe(english?.id);
+
+		const [referee] = getPlayerBadges(43, undefined, undefined, 'fr');
+		expect(referee?.title).toContain('Arbitrage');
+	});
+
 	it('auto-grants tournament champion, custom standing, and role-specific staff badges', () => {
 		const championBadges = getPlayerBadges(406407);
 		expect(championBadges).toHaveLength(1);

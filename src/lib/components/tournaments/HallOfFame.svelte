@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatPlacement } from '#lib/utils/tournamentLabels.ts';
 	import type { HallOfFameEntry } from '#lib/models/tournament.ts';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
 	import { ChevronDownIcon, CrownIcon, MedalIcon } from '@lucide/svelte';
 
@@ -12,9 +14,9 @@
 	let showAllMobile = $state(false);
 
 	const SORT_OPTIONS: { key: HofSortKey; label: string }[] = [
-		{ key: 'titles', label: 'Titles' },
-		{ key: 'podiums', label: 'Podiums' },
-		{ key: 'appearances', label: 'Played' }
+		{ key: 'titles', label: m.hof_titles() },
+		{ key: 'podiums', label: m.hof_podiums() },
+		{ key: 'appearances', label: m.hof_played() }
 	];
 
 	let sortedEntries = $derived.by(() => {
@@ -50,14 +52,14 @@
 					<h2
 						class="text-lg font-bold text-white leading-tight flex items-center gap-1.5 group-hover:text-pink-300 transition-colors"
 					>
-						<span>All-Time Hall of Fame</span>
+						<span>{m.hof_title()}</span>
 						<ChevronDownIcon
 							size={16}
 							class="text-gray-400 transition-transform duration-200 {isOpen ? 'rotate-180' : ''}"
 						/>
 					</h2>
 					<p class="text-xs text-gray-400">
-						Most decorated osu!droid tournament competitors across archived editions
+						{m.hof_subtitle()}
 					</p>
 				</div>
 			</button>
@@ -84,7 +86,12 @@
 			<div class="grid grid-cols-1 tablet-sm:grid-cols-2 desktop-sm:grid-cols-4 gap-3">
 				{#each sortedEntries.slice(0, 8) as entry, idx (`${entry.uid ?? 'nouid'}:${entry.username}:${idx}`)}
 					<div
-						title="{entry.titles} titles · {entry.podiums} podiums · {entry.appearances} played · Best: {entry.bestPlacement}"
+						title={m.hof_summary({
+							titles: entry.titles,
+							podiums: entry.podiums,
+							appearances: entry.appearances,
+							best: formatPlacement(entry.bestPlacement)
+						})}
 						class="{idx >= 3 && !showAllMobile
 							? 'hidden tablet-sm:flex'
 							: 'flex'} items-center gap-3 p-3 rounded-xl bg-[#1F1F1F] border {idx === 0
@@ -119,7 +126,7 @@
 								{/if}
 								{#if entry.uid}
 									<a
-										href={resolve(`users/${entry.uid}`)}
+										href={localHref(`/users/${entry.uid}`)}
 										class="text-sm font-bold text-white hover:text-pink-300 truncate"
 									>
 										{entry.username}
@@ -133,19 +140,16 @@
 								{#if sortBy === 'podiums'}
 									<span class="text-slate-200 font-semibold flex items-center gap-1">
 										<MedalIcon size={12} class="text-slate-300" />
-										{entry.podiums}
-										{entry.podiums === 1 ? 'podium' : 'podiums'}
+										{m.podiums_count({ count: entry.podiums })}
 									</span>
 								{:else if sortBy === 'appearances'}
 									<span class="text-pink-300 font-semibold">
-										{entry.appearances}
-										{entry.appearances === 1 ? 'edition' : 'editions'} played
+										{m.hof_editions_played({ count: entry.appearances })}
 									</span>
 								{:else}
 									<span class="text-amber-300 font-semibold flex items-center gap-1">
 										<CrownIcon size={12} />
-										{entry.titles}
-										{entry.titles === 1 ? 'title' : 'titles'}
+										{m.titles_count({ count: entry.titles })}
 									</span>
 								{/if}
 							</div>
@@ -163,7 +167,9 @@
 						class="inline-flex items-center gap-1.5 h-[28px] px-3 rounded-full bg-white/[0.06] hover:bg-pink-500/15 border border-white/15 hover:border-pink-400/40 text-[11px] font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
 					>
 						<span>
-							{showAllMobile ? 'Show top 3' : `Show all ${Math.min(8, sortedEntries.length)}`}
+							{showAllMobile
+								? m.hof_show_top()
+								: m.hof_show_all({ count: Math.min(8, sortedEntries.length) })}
 						</span>
 						<ChevronDownIcon
 							size={13}

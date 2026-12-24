@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent, formatDate } from '#lib/utils/format.ts';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { timeAgo } from '#lib/utils/time.ts';
@@ -56,14 +58,12 @@
 	let isSimulated = $derived(performancePoints === 0 && simulatedPerformancePoints !== 0);
 	let formattedPerformancePoints = $derived(Math.round(displayedPerformancePoints));
 	let calculatedAccuracy = $derived(
-		source === 'api' || source === 'merged' ? (accuracy * 100).toFixed(2) : accuracy
+		formatPercent(source === 'api' || source === 'merged' ? accuracy * 100 : accuracy)
 	);
-	let formattedScore = $derived(score.toLocaleString());
-	let formattedPlaycount = $derived(playcount.toLocaleString());
-	let formattedRegistered = $derived(
-		registered ? new Date(registered).toLocaleDateString() : 'N/A'
-	);
-	let formattedLastLogin = $derived(lastLogin ? timeAgo(lastLogin) : 'N/A');
+	let formattedScore = $derived(formatNumber(score));
+	let formattedPlaycount = $derived(formatNumber(playcount));
+	let formattedRegistered = $derived(registered ? formatDate(registered) : m.not_available());
+	let formattedLastLogin = $derived(lastLogin ? timeAgo(lastLogin) : m.not_available());
 	let countryName = $derived(getCountryName(country));
 
 	let bannerLink = $derived(getPlayerBannerUrl(id, bannerHash));
@@ -74,15 +74,15 @@
 
 	const stats = $derived([
 		{
-			name: 'Performance Points',
+			name: m.performance_points(),
 			value: formattedPerformancePoints,
 			id: 'pp',
-			info: isSimulated ? 'simulated PP' : performancePoints,
+			info: isSimulated ? m.simulated_pp() : performancePoints,
 			isSimulated
 		},
-		{ name: 'Score', value: formattedScore, id: 'score' },
-		{ name: 'Hit Accuracy', value: `${calculatedAccuracy}%`, id: 'accuracy' },
-		{ name: 'Play Count', value: formattedPlaycount, id: 'playcount' }
+		{ name: m.score(), value: formattedScore, id: 'score' },
+		{ name: m.hit_accuracy(), value: calculatedAccuracy, id: 'accuracy' },
+		{ name: m.play_count(), value: formattedPlaycount, id: 'playcount' }
 	]);
 </script>
 
@@ -97,7 +97,7 @@
 			<img
 				src={getPlayerAvatarUrl(id)}
 				onload={handleAvatarLoad}
-				alt="User Avatar"
+				alt={m.user_avatar_alt()}
 				class="w-full h-full object-cover relative z-10 transition-opacity duration-300 {isAvatarLoading
 					? 'opacity-0'
 					: 'opacity-100'}"
@@ -116,7 +116,7 @@
 	<div class="global-ranking">
 		<h3 class="text-sm text-gray-300 drop-shadow-sm">{title}</h3>
 		<h1 class="font-bold text-lg text-white drop-shadow-md">
-			{isNaN(Number(value)) ? 'N/A' : `#${value ?? 0}`}
+			{isNaN(Number(value)) ? m.not_available() : `#${value ?? 0}`}
 		</h1>
 	</div>
 {/snippet}
@@ -124,13 +124,13 @@
 {#snippet userRankings()}
 	<div class="user-rankings flex gap-7 px-2 text-left">
 		{#if source === 'api' || source === 'merged'}
-			{@render userRanking('Global Ranking', globalRanking)}
-			{@render userRanking('Country Ranking', countryRanking)}
+			{@render userRanking(m.global_ranking(), globalRanking)}
+			{@render userRanking(m.country_ranking(), countryRanking)}
 		{:else if source === 'scraper'}
-			{@render userRanking('Score Ranking', scoreRanking)}
-			{@render userRanking('PP Ranking', ppRanking)}
+			{@render userRanking(m.score_ranking(), scoreRanking)}
+			{@render userRanking(m.pp_ranking(), ppRanking)}
 		{:else}
-			{@render userRanking('No ranking data available')}
+			{@render userRanking(m.no_ranking_data())}
 		{/if}
 	</div>
 {/snippet}
@@ -156,13 +156,13 @@
 
 {#snippet userDates()}
 	<div class="registered-date">
-		<h3 class="text-sm text-gray-300 drop-shadow-sm">Registered</h3>
+		<h3 class="text-sm text-gray-300 drop-shadow-sm">{m.registered()}</h3>
 		<h1 class="font-bold text-xs text-white drop-shadow-md" use:tooltip={{ text: registered }}>
 			{formattedRegistered}
 		</h1>
 	</div>
 	<div class="last-login">
-		<h3 class="text-sm text-gray-300 drop-shadow-sm">Last Login</h3>
+		<h3 class="text-sm text-gray-300 drop-shadow-sm">{m.last_login()}</h3>
 		<h1 class="font-bold text-xs text-white drop-shadow-md" use:tooltip={{ text: lastLogin }}>
 			{formattedLastLogin}
 		</h1>
@@ -178,7 +178,7 @@
 		>
 			<img
 				src={bannerLink}
-				alt="{username} banner"
+				alt={m.user_banner_alt({ username })}
 				class="w-full h-full object-cover object-center tablet-sm:object-left opacity-60 mask-[linear-gradient(to_bottom,black_50%,transparent_100%)] tablet-sm:mask-none"
 				onload={() => (isBannerLoaded = true)}
 				onerror={() => (isBannerError = true)}

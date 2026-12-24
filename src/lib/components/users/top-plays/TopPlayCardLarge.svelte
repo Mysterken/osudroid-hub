@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import blackCubePattern from '#lib/assets/backgrounds/black_cube_pattern.webp';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
@@ -35,9 +37,9 @@
 		openModal: (beatmap: BeatmapExtended | null | undefined, play?: Play | null) => void;
 	} = $props();
 
-	let formattedScore = $derived(score.toLocaleString());
-	let formattedCombo = $derived(combo.toLocaleString());
-	let calculatedAccuracy = $derived((accuracy * 100).toFixed(2));
+	let formattedScore = $derived(formatNumber(score));
+	let formattedCombo = $derived(formatNumber(combo));
+	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
 	let formattedPP = $derived(pp ? Math.round(pp) : 0);
 	let rawPP = $derived(Math.round(playUtils.calculateRawPP(pp, index + 1)));
 
@@ -115,12 +117,14 @@
 			</div>
 
 			<div>
-				<p class="text-sm">{formattedScore} / {formattedCombo}x / {miss} miss</p>
+				<p class="text-sm">
+					{formattedScore} / {formattedCombo}x / {m.miss_count({ count: miss })}
+				</p>
 			</div>
 		</div>
 
 		<div class="flex flex-col text-right h-full items-center justify-center py-2.5 ml-auto">
-			<p class="absolute text-xl font-bold self-end">{calculatedAccuracy}%</p>
+			<p class="absolute text-xl font-bold self-end">{calculatedAccuracy}</p>
 
 			<div class="flex gap-px mt-auto">
 				{#each mods as mod (mod)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m as msg } from '#lib/paraglide/messages.js';
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
 	import TeamAvatar from './TeamAvatar.svelte';
 	import { getMatchWinner, resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
@@ -369,21 +370,21 @@
 				{#if m.resultType === 'wbd'}
 					<span
 						class="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
-						title="Win by Default"
+						title={msg.result_wbd()}
 					>
 						WBD
 					</span>
 				{:else if m.resultType === 'forfeit'}
 					<span
 						class="px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-300 text-[10px] font-semibold"
-						title="Forfeit"
+						title={msg.result_forfeit()}
 					>
 						FF
 					</span>
 				{:else if m.resultType === 'dq'}
 					<span
 						class="px-1.5 py-0.2 rounded bg-red-500/20 text-red-300 text-[10px] font-semibold"
-						title="Disqualified"
+						title={msg.result_dq()}
 					>
 						DQ
 					</span>
@@ -392,7 +393,7 @@
 					<span
 						class="px-1.5 py-0.2 rounded bg-pink-500/15 text-pink-200 text-[10px] font-semibold"
 					>
-						{m.maps?.length} maps
+						{msg.maps_count({ count: m.maps?.length ?? 0 })}
 					</span>
 				{/if}
 				{#if m.vodUrl}
@@ -483,7 +484,7 @@
 									Math.max(0, activeIdx - 1),
 									isUpper
 								)}
-							aria-label="Previous round"
+							aria-label={msg.bracket_previous_round()}
 							class="p-1 rounded-lg bg-[#18181D] border border-[#32323A] text-gray-300 disabled:opacity-35 cursor-pointer disabled:cursor-default"
 						>
 							<ChevronLeftIcon size={14} />
@@ -497,7 +498,7 @@
 									Math.min(columns.length - 1, activeIdx + 1),
 									isUpper
 								)}
-							aria-label="Next round"
+							aria-label={msg.bracket_next_round()}
 							class="p-1 rounded-lg bg-[#18181D] border border-[#32323A] text-gray-300 disabled:opacity-35 cursor-pointer disabled:cursor-default"
 						>
 							<ChevronRightIcon size={14} />
@@ -511,7 +512,7 @@
 				<div
 					class="flex tablet-sm:hidden items-center gap-1 overflow-x-auto pb-2 mb-3 border-b border-white/10 no-scrollbar"
 					role="group"
-					aria-label="{title} rounds"
+					aria-label={msg.bracket_rounds({ title })}
 				>
 					{#each columns as col, idx (col.round)}
 						<button
@@ -609,14 +610,13 @@
 			<input
 				type="search"
 				bind:value={search}
-				placeholder="Search player, match ID, round..."
-				aria-label="Search matches"
+				placeholder={msg.matches_search_placeholder()}
+				aria-label={msg.matches_search_label()}
 				class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
 			/>
 		</div>
 
 		<div class="flex items-center gap-2">
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
 				href={bracketHref}
 				aria-current={viewMode === 'bracket' ? 'true' : undefined}
@@ -627,7 +627,7 @@
 					: 'bg-[#1D1D1D] text-gray-300 hover:bg-[#333333]'}"
 			>
 				<LayoutGridIcon size={14} />
-				Interactive Bracket
+				{msg.matches_view_bracket()}
 			</a>
 			<a
 				href={listHref}
@@ -639,9 +639,8 @@
 					: 'bg-[#1D1D1D] text-gray-300 hover:bg-[#333333]'}"
 			>
 				<ListIcon size={14} />
-				Match List
+				{msg.matches_view_list()}
 			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	</div>
 
@@ -649,16 +648,16 @@
 		<div
 			class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl py-12 text-center text-sm text-gray-400"
 		>
-			No matching matches found.
+			{msg.matches_empty()}
 		</div>
 	{:else if viewMode === 'bracket'}
-		{@render bracketTree('Upper Bracket & Finals', upperAndGrandFinalRounds, 'text-sky-300', true)}
-		{@render bracketTree('Lower Bracket', lowerRounds, 'text-rose-300', false)}
+		{@render bracketTree(msg.bracket_upper(), upperAndGrandFinalRounds, 'text-sky-300', true)}
+		{@render bracketTree(msg.bracket_lower(), lowerRounds, 'text-rose-300', false)}
 
 		{#if preliminaryRounds.length > 0}
 			<div class="bg-[#24242A] border border-[#383842] rounded-2xl p-4">
 				<h3 class="text-sm font-extrabold uppercase tracking-wider mb-3 text-purple-300">
-					Play-Off / Preliminary Stages
+					{msg.bracket_preliminary()}
 				</h3>
 				<div class="flex flex-col gap-4">
 					{#each preliminaryRounds as col (col.round)}
@@ -685,12 +684,12 @@
 				<table class="w-full text-sm">
 					<thead class="bg-[#1A1A1A] text-gray-400 border-b border-gray-700">
 						<tr>
-							<th class="px-4 py-3 text-left font-semibold">Match</th>
-							<th class="px-4 py-3 text-left font-semibold">Round</th>
-							<th class="px-4 py-3 text-right font-semibold">Player 1</th>
-							<th class="px-4 py-3 text-center font-semibold">Score</th>
-							<th class="px-4 py-3 text-left font-semibold">Player 2</th>
-							<th class="px-4 py-3 text-left font-semibold">Referee</th>
+							<th class="px-4 py-3 text-left font-semibold">{msg.match()}</th>
+							<th class="px-4 py-3 text-left font-semibold">{msg.round()}</th>
+							<th class="px-4 py-3 text-right font-semibold">{msg.match_player_1()}</th>
+							<th class="px-4 py-3 text-center font-semibold">{msg.score()}</th>
+							<th class="px-4 py-3 text-left font-semibold">{msg.match_player_2()}</th>
+							<th class="px-4 py-3 text-left font-semibold">{msg.referee()}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -707,7 +706,11 @@
 											e.stopPropagation();
 											selectMatch(m);
 										}}
-										aria-label="View match {m.id ?? m.round}: {m.teamA} vs {m.teamB}"
+										aria-label={msg.match_view({
+											id: m.id ?? m.round,
+											teamA: m.teamA,
+											teamB: m.teamB
+										})}
 										class="font-bold cursor-pointer hover:underline"
 									>
 										{m.id ?? '—'}
@@ -715,21 +718,21 @@
 									{#if m.resultType === 'wbd'}
 										<span
 											class="ml-1.5 px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
-											title="Win by Default"
+											title={msg.result_wbd()}
 										>
 											WBD
 										</span>
 									{:else if m.resultType === 'forfeit'}
 										<span
 											class="ml-1.5 px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-300 text-[10px] font-semibold"
-											title="Forfeit"
+											title={msg.result_forfeit()}
 										>
 											FF
 										</span>
 									{:else if m.resultType === 'dq'}
 										<span
 											class="ml-1.5 px-1.5 py-0.2 rounded bg-red-500/20 text-red-300 text-[10px] font-semibold"
-											title="Disqualified"
+											title={msg.result_dq()}
 										>
 											DQ
 										</span>
@@ -738,7 +741,7 @@
 										<span
 											class="ml-1.5 px-1.5 py-0.2 rounded bg-pink-500/15 text-pink-200 text-[10px] font-semibold"
 										>
-											{m.maps?.length} maps
+											{msg.maps_count({ count: m.maps?.length ?? 0 })}
 										</span>
 									{/if}
 								</td>

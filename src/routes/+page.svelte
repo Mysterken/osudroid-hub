@@ -1,14 +1,12 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import Footer from '#lib/components/layouts/Footer.svelte';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 </script>
 
-<Seo
-	title="osu!droid Hub"
-	description="The central hub for osu!droid. View detailed player statistics, leaderboards, and more."
-/>
+<Seo title="osu!droid Hub" description={m.home_description()} />
 
 <div class="flex min-h-dvh flex-col">
 	<SearchBar />
@@ -18,31 +16,30 @@
 			<h1 class="text-4xl tablet-sm:text-5xl font-extrabold text-white mb-4">osu!droid Hub</h1>
 
 			<p class="text-lg text-gray-400 max-w-lg">
-				The central hub for <span class="text-white font-bold">osu!droid</span>. View detailed
-				player statistics, leaderboards,
+				{m.home_intro_start()} <span class="text-white font-bold">osu!droid</span>. {m.home_intro_middle()}
 				<span
 					class="bg-linear-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent font-semibold"
 				>
-					and more
+					{m.home_intro_end()}
 				</span>.
 			</p>
 
 			<div class="mt-8 flex flex-wrap justify-center gap-4">
 				<a
-					href={resolve('leaderboard')}
+					href={localHref('/leaderboard')}
 					class="px-6 py-3 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-xl transition-colors shadow-lg"
 				>
-					Global Leaderboard
+					{m.home_global_leaderboard()}
 				</a>
 				<a
-					href={resolve('tournaments')}
+					href={localHref('/tournaments')}
 					class="px-6 py-3 bg-[#2A2A2A] hover:bg-[#353535] border border-[#3C3C3C] text-white font-semibold rounded-xl transition-colors shadow-lg"
 				>
-					Tournaments Archive
+					{m.archive_title()}
 				</a>
 			</div>
 
-			<p class="text-sm text-gray-500 mt-8">Or start by searching for a username above</p>
+			<p class="text-sm text-gray-500 mt-8">{m.home_search_hint()}</p>
 		</section>
 	</main>
 

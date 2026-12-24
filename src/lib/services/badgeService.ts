@@ -9,6 +9,9 @@ import {
 	type ProfileBadge
 } from '#lib/models/badge.ts';
 import { getPlayerTournamentHistory } from '#lib/services/tournamentService.ts';
+import { m } from '#lib/paraglide/messages.js';
+import type { Locale } from '#lib/paraglide/runtime.js';
+import { formatPlacement, formatStaffRole } from '#lib/utils/tournamentLabels.ts';
 import logger from '#lib/utils/logger.ts';
 
 let badgesPath = path.resolve('data/badges.json');
@@ -77,34 +80,34 @@ const PODIUM_BADGE_META: Record<
 	1 | 2 | 3,
 	{
 		suffix: string;
-		titleSuffix: string;
+		title: typeof m.badge_first_title;
+		description: typeof m.badge_first_description;
 		labelPrefix: string;
-		descPrefix: string;
 		accentColor: string;
 		icon: ProfileBadge['icon'];
 	}
 > = {
 	1: {
 		suffix: '1st',
-		titleSuffix: 'Champion',
+		title: m.badge_first_title,
+		description: m.badge_first_description,
 		labelPrefix: '1ST',
-		descPrefix: '1st place winner of',
 		accentColor: '#fbbf24',
 		icon: 'trophy'
 	},
 	2: {
 		suffix: '2nd',
-		titleSuffix: 'Runner-up',
+		title: m.badge_second_title,
+		description: m.badge_second_description,
 		labelPrefix: '2ND',
-		descPrefix: '2nd place finalist in',
 		accentColor: '#cbd5e1',
 		icon: 'medal'
 	},
 	3: {
 		suffix: '3rd',
-		titleSuffix: '3rd Place',
+		title: m.badge_third_title,
+		description: m.badge_third_description,
 		labelPrefix: '3RD',
-		descPrefix: '3rd place podium finisher in',
 		accentColor: '#e07a3c',
 		icon: 'medal'
 	}
@@ -112,7 +115,8 @@ const PODIUM_BADGE_META: Record<
 
 function buildPlayerTournamentBadge(
 	entry: TournamentHistoryEntry,
-	standingsHash: string
+	standingsHash: string,
+	locale: Locale
 ): ProfileBadge | null {
 	const rank = entry.placementRank ?? 999;
 	const href = `/tournaments/${entry.slug}${standingsHash}`;
@@ -125,7 +129,15 @@ function buildPlayerTournamentBadge(
 			title: entry.badgeGrant.title,
 			shortLabel: entry.badgeGrant.shortLabel ?? `${entry.placement} • ${entry.shortName}`,
 			description:
-				entry.badgeGrant.description ?? `${entry.placement} place in ${entry.name} (${entry.year})`,
+				entry.badgeGrant.description ??
+				m.badge_placement_description(
+					{
+						placement: formatPlacement(entry.placement ?? '', locale),
+						tournament: entry.name,
+						year: entry.year
+					},
+					{ locale }
+				),
 			category: 'tournament',
 			imageUrl: entry.badgeGrant.imageUrl ?? entry.badgeImageUrl,
 			backgroundImageUrl: entry.bannerUrl,
@@ -141,9 +153,9 @@ function buildPlayerTournamentBadge(
 
 	return {
 		id: `tournament-${entry.slug}-${podium.suffix}`,
-		title: `${entry.name} ${podium.titleSuffix}`,
+		title: podium.title({ tournament: entry.name }, { locale }),
 		shortLabel: `${podium.labelPrefix} • ${entry.shortName}`,
-		description: `${podium.descPrefix} ${entry.name} (${entry.year}).`,
+		description: podium.description({ tournament: entry.name, year: entry.year }, { locale }),
 		category: 'tournament',
 		imageUrl: entry.badgeImageUrl,
 		backgroundImageUrl: entry.bannerUrl,
@@ -157,19 +169,25 @@ function buildPlayerTournamentBadge(
 function buildStaffTournamentBadge(
 	entry: TournamentHistoryEntry,
 	roles: string[],
-	staffSuffix: string
+	staffSuffix: string,
+	locale: Locale
 ): ProfileBadge {
 	const isMulti = roles.length > 1;
 	const primaryRole = roles[0] ?? 'Staff';
 	const isSponsorOnly = !isMulti && /sponsor/i.test(primaryRole);
-	const rolesList = roles.join(', ');
+	const rolesList = [...new Set(roles.map((role) => formatStaffRole(role, locale)))].join(', ');
 	return {
 		id: `tournament-${entry.slug}-staff`,
-		title: isMulti ? `${entry.name} Staff (${rolesList})` : `${entry.name} ${primaryRole}`,
+		title: isMulti
+			? m.badge_staff_multi_title({ tournament: entry.name, roles: rolesList }, { locale })
+			: m.badge_staff_title({ tournament: entry.name, role: rolesList }, { locale }),
 		shortLabel: isMulti
 			? `STAFF • ${entry.shortName}`
 			: formatStaffShortLabel(primaryRole, entry.shortName),
-		description: `Served as ${rolesList} for ${entry.name} (${entry.year}).`,
+		description: m.badge_staff_description(
+			{ roles: rolesList, tournament: entry.name, year: entry.year },
+			{ locale }
+		),
 		category: 'staff',
 		imageUrl: entry.badgeImageUrl,
 		backgroundImageUrl: entry.bannerUrl,
@@ -201,7 +219,8 @@ function buildCustomBadge(
 export function getPlayerBadges(
 	uid: number,
 	username?: string,
-	flags?: PlayerRoleFlags
+	flags?: PlayerRoleFlags,
+	locale: Locale = 'en'
 ): ProfileBadge[] {
 	const badges: ProfileBadge[] = [];
 	const seenIds = new Set<string>();
@@ -219,7 +238,7 @@ export function getPlayerBadges(
 
 	for (const entry of getPlayerTournamentHistory(uid, username)) {
 		if (entry.kind === 'player') {
-			pushUnique(buildPlayerTournamentBadge(entry, standingsHash));
+			pushUnique(buildPlayerTournamentBadge(entry, standingsHash, locale));
 		} else if (entry.kind === 'staff' && entry.grantsBadge) {
 			const role = entry.staffRole ?? 'Staff';
 			const existing = staffBySlug.get(entry.slug);
@@ -232,10 +251,10 @@ export function getPlayerBadges(
 	}
 
 	for (const { entry, roles } of staffBySlug.values()) {
-		pushUnique(buildStaffTournamentBadge(entry, roles, staffSuffix));
+		pushUnique(buildStaffTournamentBadge(entry, roles, staffSuffix, locale));
 	}
 
-	for (const roleBadge of buildRoleBadges(flags)) {
+	for (const roleBadge of buildRoleBadges(flags, locale)) {
 		pushUnique(roleBadge);
 	}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { CircleAlert } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 </script>
 
 <div
@@ -12,20 +13,20 @@
 	"
 >
 	<CircleAlert class="size-16 text-red-500" />
-	<h2 class="text-2xl font-bold mt-4 animate-fade-in">User Not Found</h2>
+	<h2 class="text-2xl font-bold mt-4 animate-fade-in">{m.user_not_found()}</h2>
 	<p class="text-gray-400 text-sm mt-2 animate-fade-in delay-100">
-		Sorry, we couldn't find the player you're looking for. <br />
-		Please check the uid or try searching again.
+		{m.user_not_found_sorry()} <br />
+		{m.user_not_found_hint()}
 	</p>
 	<a
-		href={resolve('/')}
+		href={localHref('/')}
 		data-sveltekit-preload-data
 		class="
 			mt-4 px-4 py-2 bg-blue-500 text-white rounded-md
 			hover:bg-blue-600 transition
 		"
 	>
-		Back to Home
+		{m.back_to_home()}
 	</a>
 </div>
 

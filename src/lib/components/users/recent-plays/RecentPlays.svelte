@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { Disc3Icon } from '@lucide/svelte';
 	import RecentPlayCardSmall from '#lib/components/users/recent-plays/RecentPlayCardSmall.svelte';
@@ -39,7 +40,7 @@
 			tablet-lg:gap-6"
 	>
 		<Disc3Icon class="tablet-sm:size-8" />
-		<h1 class="font-bold text-lg">Recent Plays</h1>
+		<h1 class="font-bold text-lg">{m.recent_plays()}</h1>
 	</div>
 
 	<!-- Recent Plays -->

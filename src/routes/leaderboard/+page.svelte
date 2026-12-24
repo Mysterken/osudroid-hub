@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
@@ -12,7 +13,7 @@
 	import type { FilterDef } from '#lib/components/leaderboard/LeaderboardFilters.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { localHref } from '#lib/utils/localHref.ts';
 	import { getLeaderboardCountries } from '#lib/utils/countries.ts';
 	import { computeRank } from '#lib/utils/leaderboard.ts';
 
@@ -35,17 +36,17 @@
 	const filters = $derived<FilterDef[]>([
 		{
 			id: 'ranking-type',
-			label: 'Ranking Type',
+			label: m.leaderboard_ranking_type(),
 			value: rankingType,
 			options: [
-				{ value: 'pp', label: 'PP Ranking' },
-				{ value: 'score', label: 'Score Ranking' }
+				{ value: 'pp', label: m.leaderboard_pp_ranking() },
+				{ value: 'score', label: m.leaderboard_score_ranking() }
 			],
 			onChange: (v) => handleFilterChange(v as 'pp' | 'score', selectedCountry)
 		},
 		{
 			id: 'country-filter',
-			label: 'Country Filter',
+			label: m.leaderboard_country_filter(),
 			value: selectedCountry,
 			options: countries.map((c) => ({ value: c.code, label: c.name })),
 			onChange: (v) => handleFilterChange(rankingType, v)
@@ -53,15 +54,15 @@
 	]);
 
 	const columns = $derived([
-		{ key: 'rank', label: 'Rank', align: 'left' as const, width: 'w-20' },
-		{ key: 'player', label: 'Player', align: 'left' as const },
+		{ key: 'rank', label: m.rank(), align: 'left' as const, width: 'w-20' },
+		{ key: 'player', label: m.player(), align: 'left' as const },
 		{
 			key: 'primary',
-			label: rankingType === 'score' ? 'Score' : 'Performance',
+			label: rankingType === 'score' ? m.score() : m.leaderboard_performance(),
 			align: 'right' as const
 		},
-		{ key: 'accuracy', label: 'Accuracy', align: 'right' as const },
-		{ key: 'playcount', label: 'Playcount', align: 'right' as const }
+		{ key: 'accuracy', label: m.accuracy(), align: 'right' as const },
+		{ key: 'playcount', label: m.leaderboard_playcount(), align: 'right' as const }
 	]);
 
 	async function fetchLeaderboard() {
@@ -100,8 +101,7 @@
 		if (selectedCountry !== 'all') params.set('country', selectedCountry);
 		if (currentPage !== 1) params.set('page', currentPage.toString());
 		const qs = params.toString();
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		goto(qs ? `${resolve('leaderboard')}?${qs}` : resolve('leaderboard'), {
+		goto(qs ? `${localHref('/leaderboard')}?${qs}` : localHref('/leaderboard'), {
 			reset: false,
 			replaceState: false
 		});
@@ -144,10 +144,7 @@
 	});
 </script>
 
-<Seo
-	title="Leaderboard - osu!droid Hub"
-	description="View the top osu!droid players ranked by performance points, score, and more."
-/>
+<Seo title="{m.leaderboard()} - osu!droid Hub" description={m.leaderboard_description()} />
 
 <SearchBar />
 
@@ -158,8 +155,8 @@
 				<TrophyIcon size={32} class="text-white" />
 			</div>
 			<div>
-				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">Leaderboard</h1>
-				<p class="text-gray-400 mt-1">Top players in the osu!droid community</p>
+				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">{m.leaderboard()}</h1>
+				<p class="text-gray-400 mt-1">{m.leaderboard_subtitle()}</p>
 			</div>
 		</div>
 
@@ -173,8 +170,8 @@
 			{totalPages}
 			pageSize={PLAYERS_PER_PAGE}
 			{totalCount}
-			emptyMessage="No players found"
-			loadingMessage="Loading leaderboard..."
+			emptyMessage={m.leaderboard_empty()}
+			loadingMessage={m.leaderboard_loading()}
 			onPageChange={handlePageChange}
 			getRowKey={(player) => player.userId}
 		>
@@ -185,7 +182,7 @@
 					country={player.country}
 					rank={computeRank(currentPage, PLAYERS_PER_PAGE, i)}
 					primaryValue={rankingType === 'score' ? (player.score ?? 0) : (player.pp ?? 0)}
-					primaryLabel={rankingType === 'score' ? 'score' : 'pp'}
+					primaryLabel={rankingType === 'score' ? m.leaderboard_score_unit() : 'pp'}
 					accuracy={player.accuracy}
 					playcount={player.playcount}
 				/>
@@ -197,7 +194,7 @@
 					country={player.country}
 					rank={computeRank(currentPage, PLAYERS_PER_PAGE, i)}
 					primaryValue={rankingType === 'score' ? (player.score ?? 0) : (player.pp ?? 0)}
-					primaryLabel={rankingType === 'score' ? 'score' : 'pp'}
+					primaryLabel={rankingType === 'score' ? m.leaderboard_score_unit() : 'pp'}
 					accuracy={player.accuracy}
 					playcount={player.playcount}
 				/>
