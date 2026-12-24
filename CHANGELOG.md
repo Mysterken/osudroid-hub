@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-24 (The "Medals" Update)
+
+### Added
+
+- **Medals (`/medals`):** players collect medals from their plays, ranks and tournament results. A profile card shows the latest ones, and `/medals?uid=…` lists every medal with what a player has earned and by when. Available in English and French.
+- Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), without extra requests to osu!droid. A locked medal may simply not have been seen yet.
+- **Bring your own medals:** each deployment supplies its medal file and icons, reloaded on change. See `examples/medals/README.md`. Earned medals are stored in `data/medals.db`.
+
+### Fixed
+
+- **Analytics:** quick sync now picks up improved scores on maps already played.
+- **Analytics:** mods that osu!droid does not report are no longer shown as no-mod.
+- **Leaderboard API:** page sizes above 50, which osu!droid refuses, are now rejected.
+
+<br>
+
 ## [1.3.0] - 2026-12-09 (The "Tournaments" Update)
 
 ### Added

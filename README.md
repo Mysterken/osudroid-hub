@@ -119,6 +119,11 @@ App will be available at `http://127.0.0.1:3000`
 - **Advanced Filtering** - Filter by region/country and ranking type
 - **Beatmap Leaderboards** - Individual beatmap scoreboards with order by score or PP
 
+### 🎖️ Medals
+
+- **Medals** earned from plays, ranks and tournament results, on profiles and on `/medals`
+- The medal set is yours to write: see [examples/medals](examples/medals/README.md)
+
 ### 🏆 Tournaments Archive
 
 - **Official (ODDT) & Unofficial Tabs** - Browse archived official osu!droid Discord Tournaments alongside community/unofficial events
