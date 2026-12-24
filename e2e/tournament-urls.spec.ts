@@ -149,6 +149,17 @@ test('closing after a reload still returns to the entry before the match', async
 	await expectPath(page, CUP);
 });
 
+test('matches in the list can be opened with the keyboard', async ({ page }) => {
+	await page.goto(`${CUP}?tab=matches&view=list`);
+	const match = page.getByRole('button', { name: /^View match GF-1/ });
+	await match.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expectPath(page, `${CUP}?tab=matches&view=list`);
+	await expect(match).toBeFocused();
+});
+
 test('a localized path is kept when switching tabs and closing a match', async ({ page }) => {
 	await page.goto(`/fr${CUP}`);
 	await tab(page, 'Bracket').click();

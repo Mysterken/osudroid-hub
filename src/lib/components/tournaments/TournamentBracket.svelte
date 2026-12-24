@@ -735,7 +735,18 @@
 								class="border-b border-gray-800 hover:bg-[#333333] cursor-pointer transition-colors"
 							>
 								<td class="px-4 py-3 font-bold text-pink-300 whitespace-nowrap">
-									<span>{m.id ?? '—'}</span>
+									<!-- The row click is a mouse convenience; this button is what keyboards and screen readers use -->
+									<button
+										type="button"
+										onclick={(e) => {
+											e.stopPropagation();
+											selectMatch(m);
+										}}
+										aria-label="View match {m.id ?? m.round}: {m.teamA} vs {m.teamB}"
+										class="font-bold cursor-pointer hover:underline"
+									>
+										{m.id ?? '—'}
+									</button>
 									{#if m.resultType === 'wbd'}
 										<span
 											class="ml-1.5 px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold"
