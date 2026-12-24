@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/layouts/Seo.svelte';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { tooltip } from '#lib/actions/tooltip.ts';
@@ -22,6 +23,9 @@
 	import { formatExactTime, formatRelativeTime } from '#lib/utils/time.ts';
 	import BeatmapHeader from '#lib/components/leaderboard/BeatmapHeader.svelte';
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const CACHE_TTL_1H = 60 * 60 * 1000;
 	const SCORES_PER_PAGE = 100;
@@ -63,10 +67,26 @@
 			: currentPage * SCORES_PER_PAGE + scores.length
 	);
 
-	let pageTitle = $derived(
-		beatmap
-			? `${beatmapset?.title ?? 'Beatmap'} [${beatmap.version}] - osu!droid`
-			: 'Beatmap Leaderboard - osu!droid'
+	// What the visitor loaded, or what the server looked up for a link preview
+	const seoMap = $derived(
+		beatmap && beatmapset
+			? {
+					title: beatmapset.title,
+					artist: beatmapset.artist,
+					creator: beatmapset.creator,
+					version: beatmap.version
+				}
+			: data.preview
+	);
+	const pageTitle = $derived(
+		seoMap
+			? `${seoMap.artist} - ${seoMap.title} [${seoMap.version}] - osu!droid Hub`
+			: 'Beatmap Leaderboard - osu!droid Hub'
+	);
+	const seoDescription = $derived(
+		seoMap
+			? `Top osu!droid scores on ${seoMap.artist} - ${seoMap.title} [${seoMap.version}], mapped by ${seoMap.creator}.`
+			: 'Top osu!droid scores on this beatmap.'
 	);
 
 	const filters = $derived<FilterDef[]>([
@@ -352,10 +372,12 @@
 	});
 </script>
 
-<svelte:head>
-	<title>{pageTitle}</title>
-	<meta property="og:title" content={pageTitle} />
-</svelte:head>
+<Seo
+	title={pageTitle}
+	description={seoDescription}
+	canonicalUrl={data.preview ? `${page.url.origin}${data.preview.path}` : undefined}
+	image={data.preview?.cover}
+/>
 
 <SearchBar />
 

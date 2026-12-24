@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/layouts/Seo.svelte';
 	import { page } from '$app/state';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
@@ -11,10 +12,7 @@
 	const message = $derived(page.error?.message || 'An unexpected error occurred.');
 </script>
 
-<svelte:head>
-	<title>{title} - osu!droid Hub</title>
-	<meta name="robots" content="noindex" />
-</svelte:head>
+<Seo title="{title} - osu!droid Hub" noindex />
 
 <div class="flex min-h-dvh flex-col">
 	<SearchBar />

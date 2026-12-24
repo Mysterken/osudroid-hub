@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
@@ -207,24 +208,13 @@
 	let seo = $derived(buildTournamentArchiveSeo(tournaments, data.origin ?? page.url.origin));
 </script>
 
-<svelte:head>
-	<title>{seo.title}</title>
-	<meta name="description" content={seo.description} />
-	<link rel="canonical" href={seo.canonicalUrl} />
-	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="osu!droid Hub" />
-	<meta property="og:title" content={seo.title} />
-	<meta property="og:description" content={seo.description} />
-	<meta property="og:url" content={seo.canonicalUrl} />
-	{#if seo.imageUrl}
-		<meta property="og:image" content={seo.imageUrl} />
-		<meta name="twitter:image" content={seo.imageUrl} />
-	{/if}
-	<meta name="twitter:card" content={seo.twitterCard} />
-	<meta name="twitter:title" content={seo.title} />
-	<meta name="twitter:description" content={seo.description} />
-	<svelte:element this={'script'} type="application/ld+json">{seo.jsonLd}</svelte:element>
-</svelte:head>
+<Seo
+	title={seo.title}
+	description={seo.description}
+	canonicalUrl={seo.canonicalUrl}
+	image={seo.imageUrl}
+	jsonLd={seo.jsonLd}
+/>
 
 <SearchBar />
 

@@ -8,7 +8,6 @@ export interface TournamentSeoMeta {
 	imageUrl?: string;
 	imageWidth?: number;
 	imageHeight?: number;
-	twitterCard: 'summary_large_image' | 'summary';
 	jsonLd: string;
 }
 
@@ -53,7 +52,6 @@ export function buildTournamentArchiveSeo(
 		description,
 		canonicalUrl,
 		imageUrl: latestBanner,
-		twitterCard: latestBanner ? 'summary_large_image' : 'summary',
 		jsonLd
 	};
 }
@@ -109,7 +107,6 @@ function buildMatchSeoMeta(
 		canonicalUrl,
 		imageUrl: ogImageUrl,
 		...(match.id ? { imageWidth: 1200, imageHeight: 630 } : {}),
-		twitterCard: ogImageUrl ? 'summary_large_image' : 'summary',
 		jsonLd
 	};
 }
@@ -155,7 +152,6 @@ export function buildTournamentDetailSeo(
 		description,
 		canonicalUrl,
 		imageUrl: tournament.bannerUrl,
-		twitterCard: tournament.bannerUrl ? 'summary_large_image' : 'summary',
 		jsonLd
 	};
 }

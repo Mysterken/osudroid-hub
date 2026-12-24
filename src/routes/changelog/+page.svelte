@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import Footer from '#lib/components/layouts/Footer.svelte';
@@ -8,9 +9,7 @@
 	import ChangelogContent from '../../../CHANGELOG.md';
 </script>
 
-<svelte:head>
-	<title>Changelog - osu!droid Hub</title>
-</svelte:head>
+<Seo title="Changelog - osu!droid Hub" description="Updates and new features of osu!droid Hub." />
 
 <SearchBar />
 

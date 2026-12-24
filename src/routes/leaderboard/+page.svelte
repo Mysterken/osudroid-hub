@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import Footer from '#lib/components/layouts/Footer.svelte';
@@ -143,16 +144,10 @@
 	});
 </script>
 
-<svelte:head>
-	<title>Leaderboard - osu!droid</title>
-
-	<meta property="og:title" content="Leaderboard - osu!droid" />
-
-	<meta
-		property="og:description"
-		content="View the top osu!droid players ranked by performance points, score, and more."
-	/>
-</svelte:head>
+<Seo
+	title="Leaderboard - osu!droid Hub"
+	description="View the top osu!droid players ranked by performance points, score, and more."
+/>
 
 <SearchBar />
 

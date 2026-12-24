@@ -371,6 +371,24 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.locator('table tbody')).toContainText('PpLeaderboardHero');
 	});
 
+	test('every public page has complete link preview metadata', async ({ request }) => {
+		const paths = ['/', '/leaderboard', '/tournaments', '/changelog', '/users/1'];
+		for (const path of [...paths, '/leaderboard/beatmapsets/100/200']) {
+			const html = await (await request.get(path)).text();
+			expect(html.match(/<title>/g), path).toHaveLength(1);
+			for (const tag of ['property="og:title"', 'property="og:image"', 'name="twitter:card"']) {
+				expect(html, `${path} ${tag}`).toContain(`<meta ${tag}`);
+			}
+			expect(html, path).toMatch(
+				new RegExp(`rel="canonical" href="https?://127.0.0.1:4173${path}"`)
+			);
+		}
+		for (const path of paths.slice(0, 4)) {
+			expect(await (await request.get(path)).text(), path).toContain('<meta name="description"');
+		}
+		expect((await request.get('/og-image.png')).status()).toBe(200);
+	});
+
 	test('changelog page renders MDsveX markdown content', async ({ page }) => {
 		await page.goto('/changelog');
 

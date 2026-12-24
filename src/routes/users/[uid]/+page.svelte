@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/layouts/Seo.svelte';
 	import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '#lib/models/player.ts';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
@@ -288,19 +289,22 @@
 	});
 </script>
 
+{#if isLoading}
+	<Seo title="Player Profile - osu!droid Hub" />
+{:else if user?.Username}
+	<Seo
+		title="{user.Username} - osu!droid Profile"
+		description={getDescription()}
+		image={getPlayerAvatarUrl(user.UserId, 256)}
+		largeImage={false}
+	/>
+{:else}
+	<Seo title="User Not Found - osu!droid Hub" noindex />
+{/if}
+
 <svelte:head>
-	{#if isLoading}
-		<title>Loading... - osu!droid</title>
-	{:else if user?.Username}
-		<title>{user.Username} - osu!droid Profile</title>
-		<meta property="og:title" content="{user.Username} - osu!droid Profile" />
+	{#if user?.Username}
 		<meta property="profile:username" content={user.Username} />
-		<meta property="og:description" content={getDescription()} />
-		<meta property="og:image" content={getPlayerAvatarUrl(user.UserId, 256)} />
-	{:else}
-		<title>User Not Found - osu!droid</title>
-		<meta property="og:title" content="User Not Found - osu!droid" />
-		<meta property="og:description" content="User not found on osu!droid." />
 	{/if}
 </svelte:head>
 

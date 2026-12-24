@@ -69,7 +69,6 @@ describe('tournamentSeo', () => {
 		expect(seo.title).toBe('Tournaments Archive - osu!droid Hub');
 		expect(seo.canonicalUrl).toBe('https://odp.mysterken.com/tournaments');
 		expect(seo.description).toContain('1 osu!droid Discord Tournaments');
-		expect(seo.twitterCard).toBe('summary_large_image');
 		expect(seo.jsonLd).toContain('"@type":"CollectionPage"');
 	});
 
