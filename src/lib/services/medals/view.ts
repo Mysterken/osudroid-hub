@@ -63,6 +63,19 @@ function earnedBy(uid: number): Map<
 	return earned;
 }
 
+/** What of a medal's texts and icon may be shown, earned or not. */
+function publicFields(medal: MedalDefinition, locale: Locale, earned: boolean) {
+	// A hint is what lets a secret medal be listed by name before it is earned
+	const hidden = medal.secret && !medal.hint && !earned;
+	return {
+		secret: medal.secret,
+		name: hidden ? null : medal.name[locale],
+		description: medal.secret && !earned ? null : medal.description[locale],
+		hint: medal.hint?.[locale] ?? null,
+		iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`
+	};
+}
+
 /** Every medal in one language, marked with what `uid` has earned. */
 export function getMedalView(uid: number | null, locale: Locale): MedalPageView {
 	const set = getMedalSet();
@@ -86,17 +99,11 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 	const toView = (medal: (typeof set.medals)[number]): MedalView => {
 		const dates = earned.get(medal.id);
 		if (dates) earnedCount++;
-		// A hint is what lets a secret medal be listed by name before it is earned
-		const hidden = medal.secret && !medal.hint && !dates;
 		// What a locked secret asks for never leaves the server
 		const locked = medal.secret && !dates;
 		return {
+			...publicFields(medal, locale, Boolean(dates)),
 			id: locked ? `locked-${++lockedSecrets}` : medal.id,
-			secret: medal.secret,
-			name: hidden ? null : medal.name[locale],
-			description: locked ? null : medal.description[locale],
-			hint: medal.hint?.[locale] ?? null,
-			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
 			earned: Boolean(dates),
 			milestone: Boolean(dates && (milestoneOf(medal) || datedByEvidence.has(medal.rule.type))),
 			progress:

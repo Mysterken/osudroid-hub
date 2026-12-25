@@ -535,27 +535,35 @@ export class PlayerAnalyticsScanner {
 			this.stats.duplicateHashes = (this.stats.duplicateHashes || 0) + 1;
 		}
 
+		this.keepBest(hash, play, prevBest);
+	}
+
+	private keepBest(hash: string, play: BeatmapScore, prevBest?: BestScoreSummary): void {
 		if (!prevBest || play.score > prevBest.score) {
-			const parsedMods = Array.isArray(play.mods)
-				? playUtils.parseModsArray(play.mods).join('') || 'NM'
-				: undefined;
-			this.bestScores.set(hash, {
-				score: play.score,
-				pp: play.pp ?? prevBest?.pp ?? 0,
-				mark: play.mark || prevBest?.mark || 'S',
-				id: play.id,
-				filename: play.filename || prevBest?.filename,
-				date: play.date ?? prevBest?.date,
-				accuracy: play.accuracy ?? prevBest?.accuracy,
-				combo: play.combo ?? prevBest?.combo,
-				mods: parsedMods
-			});
+			this.bestScores.set(hash, this.summarize(play, prevBest));
 			this.bestPlayByHash.set(hash, play);
 			// A new personal best score may have claimed #1 on this map
 			this.checkedHashes.delete(hash);
 		} else if ((play.pp ?? 0) > prevBest.pp) {
 			this.bestScores.set(hash, { ...prevBest, pp: play.pp });
 		}
+	}
+
+	private summarize(play: BeatmapScore, prevBest?: BestScoreSummary): BestScoreSummary {
+		const parsedMods = Array.isArray(play.mods)
+			? playUtils.parseModsArray(play.mods).join('') || 'NM'
+			: undefined;
+		return {
+			score: play.score,
+			pp: play.pp ?? prevBest?.pp ?? 0,
+			mark: play.mark || prevBest?.mark || 'S',
+			id: play.id,
+			filename: play.filename || prevBest?.filename,
+			date: play.date ?? prevBest?.date,
+			accuracy: play.accuracy ?? prevBest?.accuracy,
+			combo: play.combo ?? prevBest?.combo,
+			mods: parsedMods
+		};
 	}
 
 	private collectMergedTimelinePlays(top50Plays: Play[]): RawPpPlay[] {
@@ -632,40 +640,13 @@ export class PlayerAnalyticsScanner {
 	private async verifyFirstPlaces(signal: AbortSignal, rankedOnly: boolean): Promise<void> {
 		this.status = 'scanning_firsts';
 
-		const candidates: { hash: string; bestScore: number }[] = [];
-		for (const [hash, summary] of this.bestScores.entries()) {
-			if (this.checkedHashes.has(hash)) continue;
-			if (rankedOnly && summary.pp <= 0) continue;
-			candidates.push({ hash, bestScore: summary.score });
-		}
+		const candidates = this.unverifiedCandidates(rankedOnly);
 
 		const existingFirstHashes = new SvelteSet(
 			this.stats.firstPlaces.map((fp) => fp.Hash?.toLowerCase()).filter((h): h is string => !!h)
 		);
 
-		// Re-check previously verified #1s via shared leader cache so sniped #1s are evicted
-		const existingFirstToRecheck: { hash: string; bestScore: number }[] = [];
-		for (const fp of this.stats.firstPlaces) {
-			const h = fp.Hash?.toLowerCase();
-			if (!h || !this.checkedHashes.has(h)) continue;
-			const bestScore = this.bestScores.get(h)?.score ?? fp.MapScore ?? 0;
-			existingFirstToRecheck.push({ hash: h, bestScore });
-		}
-
-		const staleFirstHashesToVerify: string[] = [];
-		if (existingFirstToRecheck.length > 0) {
-			const recheck = await this.pruneCandidates(existingFirstToRecheck, signal);
-			if (recheck.skipped.length > 0) {
-				const snipedSet = new SvelteSet(recheck.skipped);
-				this.stats.firstPlaces = this.stats.firstPlaces.filter(
-					(fp) => !snipedSet.has(fp.Hash?.toLowerCase() ?? '')
-				);
-				for (const sniped of recheck.skipped) {
-					existingFirstHashes.delete(sniped);
-				}
-			}
-			staleFirstHashesToVerify.push(...recheck.toVerify);
-		}
+		const staleFirstHashesToVerify = await this.recheckFirstPlaces(existingFirstHashes, signal);
 
 		this.hashesTotal = this.checkedHashes.size + candidates.length;
 		this.hashesChecked = this.checkedHashes.size;
@@ -684,7 +665,59 @@ export class PlayerAnalyticsScanner {
 			this.hashesChecked++;
 		}
 
-		for (const confirmedHash of pruned.confirmed) {
+		await this.addConfirmedFirsts(pruned.confirmed, existingFirstHashes, signal);
+
+		this.saveState();
+
+		const toVerify = [...staleFirstHashesToVerify, ...pruned.toVerify];
+		await this.verifyInBatches(this.likeliestFirst(toVerify), signal, existingFirstHashes);
+	}
+
+	private unverifiedCandidates(rankedOnly: boolean): { hash: string; bestScore: number }[] {
+		const candidates: { hash: string; bestScore: number }[] = [];
+		for (const [hash, summary] of this.bestScores.entries()) {
+			if (this.checkedHashes.has(hash)) continue;
+			if (rankedOnly && summary.pp <= 0) continue;
+			candidates.push({ hash, bestScore: summary.score });
+		}
+		return candidates;
+	}
+
+	/** Returns the previously verified #1s which have to be checked again. */
+	private async recheckFirstPlaces(
+		existingFirstHashes: SvelteSet<string>,
+		signal: AbortSignal
+	): Promise<string[]> {
+		// Re-check previously verified #1s via shared leader cache so sniped #1s are evicted
+		const existingFirstToRecheck: { hash: string; bestScore: number }[] = [];
+		for (const fp of this.stats.firstPlaces) {
+			const h = fp.Hash?.toLowerCase();
+			if (!h || !this.checkedHashes.has(h)) continue;
+			const bestScore = this.bestScores.get(h)?.score ?? fp.MapScore ?? 0;
+			existingFirstToRecheck.push({ hash: h, bestScore });
+		}
+
+		if (existingFirstToRecheck.length === 0) return [];
+
+		const recheck = await this.pruneCandidates(existingFirstToRecheck, signal);
+		if (recheck.skipped.length > 0) {
+			const snipedSet = new SvelteSet(recheck.skipped);
+			this.stats.firstPlaces = this.stats.firstPlaces.filter(
+				(fp) => !snipedSet.has(fp.Hash?.toLowerCase() ?? '')
+			);
+			for (const sniped of recheck.skipped) {
+				existingFirstHashes.delete(sniped);
+			}
+		}
+		return recheck.toVerify;
+	}
+
+	private async addConfirmedFirsts(
+		confirmed: string[],
+		existingFirstHashes: SvelteSet<string>,
+		signal: AbortSignal
+	): Promise<void> {
+		for (const confirmedHash of confirmed) {
 			if (signal.aborted) break;
 			this.checkedHashes.add(confirmedHash);
 			this.prunedCount++;
@@ -708,10 +741,10 @@ export class PlayerAnalyticsScanner {
 				}
 			}
 		}
+	}
 
-		this.saveState();
-
-		const toVerify = [...staleFirstHashesToVerify, ...pruned.toVerify].sort((a, b) => {
+	private likeliestFirst(hashes: string[]): string[] {
+		return [...hashes].sort((a, b) => {
 			const sa = this.bestScores.get(a);
 			const sb = this.bestScores.get(b);
 			const gradeDiff = gradePriority(sb?.mark ?? '') - gradePriority(sa?.mark ?? '');
@@ -720,7 +753,13 @@ export class PlayerAnalyticsScanner {
 			if (ppDiff !== 0) return ppDiff;
 			return (sb?.score ?? 0) - (sa?.score ?? 0);
 		});
+	}
 
+	private async verifyInBatches(
+		toVerify: string[],
+		signal: AbortSignal,
+		existingFirstHashes: SvelteSet<string>
+	): Promise<void> {
 		const leaderBuffer: LeaderBufferEntry[] = [];
 		let idx = 0;
 
@@ -769,40 +808,7 @@ export class PlayerAnalyticsScanner {
 			const top = Array.isArray(leaderboard.Top50Plays) ? leaderboard.Top50Plays[0] : null;
 
 			if (top) {
-				const bestSummary = this.bestScores.get(hash);
-				const localBest = this.bestPlayByHash.get(hash);
-				const isFirst =
-					(localBest && top.ScoreId === localBest.id) ||
-					(bestSummary?.id !== undefined && top.ScoreId === bestSummary.id);
-
-				leaderBuffer.push({
-					hash,
-					topUid: isFirst ? this.uid : null,
-					topUsername: top.Username ?? null,
-					topScore: top.MapTotalScore ?? 0,
-					topPp: top.MapPP ?? null,
-					topScoreId: top.ScoreId ?? null
-				});
-
-				if (isFirst && !existingFirstHashes.has(hash)) {
-					const resolvedPlay = localBest
-						? this.mapBeatmapScoreToApiPlay(localBest)
-						: (this.buildApiPlayFromSummary(hash, bestSummary) ??
-							(await this.fetchFirstPlayFallback(hash, signal)));
-					if (resolvedPlay) {
-						// The game leaderboard knows the mods that score-search leaves out
-						if (resolvedPlay.Mods.length === 0 && Array.isArray(top.Mods)) {
-							resolvedPlay.Mods = top.Mods.length ? (top.Mods as ApiPlay['Mods']) : ['NM'];
-						}
-						this.stats.firstPlaces.push(resolvedPlay);
-						existingFirstHashes.add(hash);
-					}
-				} else if (!isFirst && existingFirstHashes.has(hash)) {
-					this.stats.firstPlaces = this.stats.firstPlaces.filter(
-						(fp) => fp.Hash?.toLowerCase() !== hash
-					);
-					existingFirstHashes.delete(hash);
-				}
+				await this.applyLeader(hash, top, signal, existingFirstHashes, leaderBuffer);
 			}
 
 			this.checkedHashes.add(hash);
@@ -811,6 +817,58 @@ export class PlayerAnalyticsScanner {
 		} finally {
 			if (!wasAlreadyChecked) this.hashesChecked++;
 		}
+	}
+
+	private async applyLeader(
+		hash: string,
+		top: NonNullable<GameLeaderboardResponse['Top50Plays']>[number],
+		signal: AbortSignal,
+		existingFirstHashes: SvelteSet<string>,
+		leaderBuffer: LeaderBufferEntry[]
+	): Promise<void> {
+		const bestSummary = this.bestScores.get(hash);
+		const localBest = this.bestPlayByHash.get(hash);
+		const isFirst =
+			(localBest && top.ScoreId === localBest.id) ||
+			(bestSummary?.id !== undefined && top.ScoreId === bestSummary.id);
+
+		leaderBuffer.push({
+			hash,
+			topUid: isFirst ? this.uid : null,
+			topUsername: top.Username ?? null,
+			topScore: top.MapTotalScore ?? 0,
+			topPp: top.MapPP ?? null,
+			topScoreId: top.ScoreId ?? null
+		});
+
+		if (isFirst && !existingFirstHashes.has(hash)) {
+			await this.addFirstPlace(hash, top.Mods, signal, existingFirstHashes);
+		} else if (!isFirst && existingFirstHashes.has(hash)) {
+			this.stats.firstPlaces = this.stats.firstPlaces.filter(
+				(fp) => fp.Hash?.toLowerCase() !== hash
+			);
+			existingFirstHashes.delete(hash);
+		}
+	}
+
+	private async addFirstPlace(
+		hash: string,
+		topMods: unknown,
+		signal: AbortSignal,
+		existingFirstHashes: SvelteSet<string>
+	): Promise<void> {
+		const localBest = this.bestPlayByHash.get(hash);
+		const resolvedPlay = localBest
+			? this.mapBeatmapScoreToApiPlay(localBest)
+			: (this.buildApiPlayFromSummary(hash, this.bestScores.get(hash)) ??
+				(await this.fetchFirstPlayFallback(hash, signal)));
+		if (!resolvedPlay) return;
+		// The game leaderboard knows the mods that score-search leaves out
+		if (resolvedPlay.Mods.length === 0 && Array.isArray(topMods)) {
+			resolvedPlay.Mods = topMods.length ? (topMods as ApiPlay['Mods']) : ['NM'];
+		}
+		this.stats.firstPlaces.push(resolvedPlay);
+		existingFirstHashes.add(hash);
 	}
 
 	private async fetchSingleBestScore(

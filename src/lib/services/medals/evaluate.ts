@@ -205,39 +205,59 @@ function applyRule(rule: MedalRule, facts: Facts, scores: ScoreFact[]): Omit<Awa
 		}
 		case 'streak':
 			return applyStreak(rule, scores) ?? null;
-		case 'gap': {
-			if ((facts.player?.playcount ?? 0) < rule.minPlaycount) return null;
-			const recent = scores.filter((s) => s.recent);
-			const back = recent.find((s, i) => i > 0 && s.date - recent[i - 1].date >= rule.days * 86400);
-			return back ? { achievedAt: back.date, scoreId: back.scoreId } : null;
-		}
-		case 'tenure': {
-			const { registeredAt, lastLoginAt } = facts.account ?? {};
-			if (registeredAt === undefined) return null;
-			const from = yearsAfter(registeredAt, rule.years);
-			const play = scores.find((s) => s.date >= from);
-			const login = lastLoginAt !== undefined && lastLoginAt >= from ? lastLoginAt : undefined;
-			if (login !== undefined && !(play && play.date <= login)) return { achievedAt: login };
-			return play ? { achievedAt: play.date, scoreId: play.scoreId } : null;
-		}
+		case 'gap':
+			return applyGap(rule, facts, scores);
+		case 'tenure':
+			return applyTenure(rule, facts, scores);
 		// Needs what earlier visits saw: see `collectSightings` and `completeCollection`
 		case 'collect':
 		case 'sets':
 			return null;
-		case 'tournament': {
-			// The date is that of the record which first made every condition true
-			const records = [...(facts.tournament ?? [])].sort((a, b) => a.date - b.date);
-			for (let end = 1; end <= records.length; end++) {
-				const totals = tournamentTotals(records.slice(0, end));
-				if (rule.all.every((c) => holds(totals[c.metric], c))) {
-					return { achievedAt: records[end - 1].date };
-				}
-			}
-			return null;
-		}
+		case 'tournament':
+			return applyTournament(rule, facts);
 		case 'builtin':
 			return applyBuiltin(rule, facts, scores) ?? null;
 	}
+}
+
+function applyGap(
+	rule: Extract<MedalRule, { type: 'gap' }>,
+	facts: Facts,
+	scores: ScoreFact[]
+): Omit<Award, 'id'> | null {
+	if ((facts.player?.playcount ?? 0) < rule.minPlaycount) return null;
+	const recent = scores.filter((s) => s.recent);
+	const back = recent.find((s, i) => i > 0 && s.date - recent[i - 1].date >= rule.days * 86400);
+	return back ? { achievedAt: back.date, scoreId: back.scoreId } : null;
+}
+
+function applyTenure(
+	rule: Extract<MedalRule, { type: 'tenure' }>,
+	facts: Facts,
+	scores: ScoreFact[]
+): Omit<Award, 'id'> | null {
+	const { registeredAt, lastLoginAt } = facts.account ?? {};
+	if (registeredAt === undefined) return null;
+	const from = yearsAfter(registeredAt, rule.years);
+	const play = scores.find((s) => s.date >= from);
+	const login = lastLoginAt !== undefined && lastLoginAt >= from ? lastLoginAt : undefined;
+	if (login !== undefined && !(play && play.date <= login)) return { achievedAt: login };
+	return play ? { achievedAt: play.date, scoreId: play.scoreId } : null;
+}
+
+function applyTournament(
+	rule: Extract<MedalRule, { type: 'tournament' }>,
+	facts: Facts
+): Omit<Award, 'id'> | null {
+	// The date is that of the record which first made every condition true
+	const records = [...(facts.tournament ?? [])].sort((a, b) => a.date - b.date);
+	for (let end = 1; end <= records.length; end++) {
+		const totals = tournamentTotals(records.slice(0, end));
+		if (rule.all.every((c) => holds(totals[c.metric], c))) {
+			return { achievedAt: records[end - 1].date };
+		}
+	}
+	return null;
 }
 
 function applyStreak(
