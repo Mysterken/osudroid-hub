@@ -80,6 +80,7 @@ Rules over several scores:
 | `type`     | Fields                                 | Awarded for                                                            |
 | ---------- | -------------------------------------- | ---------------------------------------------------------------------- |
 | `collect`  | `all`, `count`, `equal` (`accuracy`)   | qualifying scores on `count` different maps, remembered between visits |
+| `sets`     | `sets`: lists of map MD5s              | a score on at least one map of every list, remembered between visits   |
 | `sequence` | `steps`: a list of condition lists     | one score per step, in date order, within one response                 |
 | `streak`   | `count`, `same` (`artist` or `mapper`) | consecutive recent plays on different songs                            |
 | `gap`      | `days`, `minPlaycount`                 | a recent play following a break of that length                         |
@@ -108,6 +109,11 @@ earned:
   undone:
   `DELETE FROM medal_scan_dates WHERE uid = 123;` (or without `WHERE`, for every player).
 - The same scan dates a play count medal only when the server's own request failed.
+- **`sets` medals:** besides the plays the hub happens to see, a Deep Scan upload is used as a hint.
+  The server reads the pages of the player's history which should hold the claimed scores, and counts
+  only what osu!droid returns. It does this in the background: one request every 12 seconds for the
+  whole server, at most one per claimed set, and it gives up after 3 in a row which find nothing. The
+  queue is in memory, so a restart drops it; the next scan queues it again.
 
 Both dates are upper bounds: an improved score carries the date of the improvement. A medal whose
 threshold the history never adds up to keeps "First seen".

@@ -138,6 +138,12 @@ export function saveSightings(uid: number, sightings: Sighting[]): Sighting[] {
 	);
 }
 
+export function getSightings(uid: number, medalId: string): Array<{ map: string; date: number }> {
+	return getDb()
+		.prepare('SELECT map, date FROM medal_progress WHERE uid = ? AND medal_id = ?')
+		.all(uid, medalId) as unknown as Array<{ map: string; date: number }>;
+}
+
 export function getStoredMedals(uid: number): StoredMedal[] {
 	return getDb()
 		.prepare(

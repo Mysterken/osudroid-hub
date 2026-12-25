@@ -1,11 +1,17 @@
-import type { MedalPageView, MedalView } from '#lib/models/medal.ts';
+import type { MedalDefinition, MedalPageView, MedalView } from '#lib/models/medal.ts';
 import type { Locale } from '#lib/paraglide/runtime.js';
 import logger from '#lib/utils/logger.ts';
 import { milestoneOf } from './dating.ts';
 import { getMedalSet } from './definitions.ts';
-import { evaluateMedals, type TournamentFact } from './evaluate.ts';
+import { evaluateMedals, setDates, type TournamentFact } from './evaluate.ts';
 import { progressOf } from './progress.ts';
-import { getStoredMedals, getTotals, type PlayerTotals, type StoredMedal } from './store.ts';
+import {
+	getSightings,
+	getStoredMedals,
+	getTotals,
+	type PlayerTotals,
+	type StoredMedal
+} from './store.ts';
 import { getTournamentFacts } from './tournamentFacts.ts';
 
 function tournamentFacts(uid: number): TournamentFact[] {
@@ -14,6 +20,22 @@ function tournamentFacts(uid: number): TournamentFact[] {
 	} catch (err) {
 		logger.warn({ err }, '⚠️ Could not read tournament records');
 		return [];
+	}
+}
+
+/** Rules dated from the plays the hub has seen, which may not be the first ones. */
+const datedByEvidence = new Set(['tenure', 'sets']);
+
+/** Sets covered so far. Never set on a secret medal, like any progress. */
+function setProgress(uid: number, { id, rule, secret }: MedalDefinition) {
+	if (secret || rule.type !== 'sets') return null;
+	try {
+		const dates = setDates(rule.sets, getSightings(uid, id));
+		const current = dates.filter((date) => date !== undefined).length;
+		return current < rule.sets.length ? { current, target: rule.sets.length } : null;
+	} catch (err) {
+		logger.warn({ err }, '⚠️ Could not read set progress');
+		return null;
 	}
 }
 
@@ -76,8 +98,11 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 			hint: medal.hint?.[locale] ?? null,
 			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
 			earned: Boolean(dates),
-			milestone: Boolean(dates && (milestoneOf(medal) || medal.rule.type === 'tenure')),
-			progress: uid === null || dates ? null : progressOf(medal, totals, tournament),
+			milestone: Boolean(dates && (milestoneOf(medal) || datedByEvidence.has(medal.rule.type))),
+			progress:
+				uid === null || dates
+					? null
+					: (setProgress(uid, medal) ?? progressOf(medal, totals, tournament)),
 			achievedAt: dates?.achievedAt ?? null,
 			firstSeenAt: dates?.firstSeenAt ?? null
 		};

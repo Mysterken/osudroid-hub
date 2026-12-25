@@ -5,6 +5,7 @@ import { saveSharedPlayerAnalytics } from '#lib/services/analyticsStore.ts';
 import { forgetSnapshot, openDownload } from '#lib/services/analyticsDownload.ts';
 import { addPart, clientKey, takeUpload, tooComplex } from '#lib/services/analyticsUpload.ts';
 import { dateFromScan } from '#lib/services/medals/dating.ts';
+import { queueSetCheck } from '#lib/services/medals/setCheck.ts';
 import type { AnalyticsStats } from '#lib/models/analytics.ts';
 import logger from '#lib/utils/logger.ts';
 import {
@@ -52,7 +53,7 @@ export const GET: RequestHandler = async ({ params, request, platform, getClient
 const invalid = (error: string, status = 400) => Response.json({ error }, { status });
 
 /** Check a whole snapshot, then store it and date medals from it. */
-function saveSnapshot(uid: number, body: unknown): Response {
+function saveSnapshot(uid: number, client: string, body: unknown): Response {
 	// Only the first issue is reported
 	const parsedBody = v.safeParse(sharedAnalyticsSaveSchema, body, { abortEarly: true });
 	if (!parsedBody.success) {
@@ -78,6 +79,8 @@ function saveSnapshot(uid: number, body: unknown): Response {
 			uid,
 			scores.map(({ score, date }) => ({ score, date }))
 		);
+		// A deep scan says where scores sit: a hint only, checked against upstream in the background
+		if (parsedBody.output.mode === 'deep') queueSetCheck(uid, client, bestScores);
 		// Said, so that the visitor is not told their scan was shared when it was not
 		if (stored === false) return invalid('A more complete snapshot is already stored', 409);
 		return Response.json({ ok: true });
@@ -127,5 +130,5 @@ export const POST: RequestHandler = async ({ params, request, url, getClientAddr
 	} catch {
 		return invalid('Invalid JSON body');
 	}
-	return saveSnapshot(uid, body);
+	return saveSnapshot(uid, client, body);
 };

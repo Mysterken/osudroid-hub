@@ -254,6 +254,7 @@ export async function fetchUserScoresByDate(uid: number, page: number): Promise<
 				params: { uid, order: 'date', page }
 			});
 			if (!Array.isArray(scores)) throw new ApiError('Unexpected score-search response');
+			observePlayerScores(uid, scores);
 			return scores;
 		} catch (error: unknown) {
 			handleScoreSearchError(error, `uid ${uid}`);

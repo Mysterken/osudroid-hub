@@ -103,6 +103,14 @@ const ruleSchema = v.variant('type', [
 	 * Dated from the earliest such evidence, never from the anniversary alone.
 	 */
 	v.object({ type: v.literal('tenure'), years: count }),
+	/** A score on at least one map (by MD5) of every set, remembered from one visit to the next. */
+	v.object({
+		type: v.literal('sets'),
+		sets: v.pipe(
+			v.array(v.pipe(v.array(v.pipe(v.string(), v.regex(/^[a-f0-9]{32}$/))), v.minLength(1))),
+			v.minLength(1)
+		)
+	}),
 	v.object({ type: v.literal('tournament'), all: conditions(tournamentMetrics) }),
 	v.variant('check', [
 		v.object({ type: v.literal('builtin'), check: v.literal('combo-matches-uid') }),

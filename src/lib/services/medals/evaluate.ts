@@ -222,6 +222,7 @@ function applyRule(rule: MedalRule, facts: Facts, scores: ScoreFact[]): Omit<Awa
 		}
 		// Needs what earlier visits saw: see `collectSightings` and `completeCollection`
 		case 'collect':
+		case 'sets':
 			return null;
 		case 'tournament': {
 			// The date is that of the record which first made every condition true
@@ -315,6 +316,12 @@ export function evaluateMedals(medals: MedalDefinition[], facts: Facts): Award[]
 /** The scores among `facts` that count towards a `collect` medal. */
 export function collectSightings(medals: MedalDefinition[], facts: Facts): Sighting[] {
 	return medals.flatMap(({ id, rule }) => {
+		if (rule.type === 'sets') {
+			const wanted = new Set(rule.sets.flat());
+			return (facts.scores ?? []).flatMap(({ map, date, scoreId }) =>
+				map && wanted.has(map) ? [{ id, map, value: 0, date, scoreId }] : []
+			);
+		}
 		if (rule.type !== 'collect') return [];
 		return (facts.scores ?? []).flatMap((score) => {
 			const shared = rule.equal ? score[rule.equal] : 0;
@@ -325,9 +332,25 @@ export function collectSightings(medals: MedalDefinition[], facts: Facts): Sight
 	});
 }
 
-/** The award for a `collect` medal, once enough maps have been seen. */
+/** For each set, the earliest date one of its maps was seen with; `undefined` when none was. */
+export function setDates(sets: string[][], seen: Array<{ map: string; date: number }>) {
+	const earliest = new Map<string, number>();
+	for (const { map, date } of seen) earliest.set(map, Math.min(date, earliest.get(map) ?? date));
+	return sets.map((maps) => {
+		const dates = maps.flatMap((map) => earliest.get(map) ?? []);
+		return dates.length ? Math.min(...dates) : undefined;
+	});
+}
+
+/** The award for a medal collected over several visits, once enough maps have been seen. */
 export function completeCollection(medal: MedalDefinition, seen: Sighting[]): Award | undefined {
 	const { rule, id } = medal;
+	if (rule.type === 'sets') {
+		const dates = setDates(rule.sets, seen);
+		return dates.every((date) => date !== undefined)
+			? { id, achievedAt: Math.max(...(dates as number[])) }
+			: undefined;
+	}
 	if (rule.type !== 'collect') return undefined;
 	const groups = new Map<number, Map<string, number>>();
 	for (const { map, value, date } of [...seen].sort((a, b) => a.date - b.date)) {

@@ -10,9 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Medals (`/medals`):** players collect medals from their plays, ranks and tournament results. A profile card shows the earned ones as icons by category, with a "Show locked" toggle and details on hover, focus or tap, and `/medals?uid=…` lists every medal with what a player has earned and by when. Available in English and French.
-- Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), without extra requests to osu!droid. A locked medal may simply not have been seen yet.
+- Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), mostly without extra requests to osu!droid. A locked medal may simply not have been seen yet.
 - Medal rules can look at the map played (hash, artist, title, mapper, difficulty), combine or exclude mods, count several maps over time and follow recent plays. On a large set the medal categories start folded, and secret medals without a hint share one card per category.
 - Play count and ranked score medals show "Reached by" a date. The server reads play count dates itself, one page of scores per threshold; ranked score dates come from a player scan, checked against the profile.
+- A medal can ask for a score in each of several groups of maps and shows how many are done. After a Deep Scan the server checks the claimed scores with osu!droid itself, slowly and in the background.
 - Locked play count, ranked score, PP and tournament count medals show how far a player is, from what the hub already knows. Secret medals never do.
 - Large scan results are now shared in several parts instead of being refused, and the page says when sharing fails.
 - **Deploying:** behind a reverse proxy, set `ADDRESS_HEADER=X-Forwarded-For` (`compose.prod.yml` does) so that the limits count each visitor, and lower `net.ipv4.tcp_wmem` as that file's `sysctls` does. Visitors behind Cloudflare are told apart without further configuration.
