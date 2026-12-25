@@ -36,3 +36,19 @@ test('the home and error pages do not scroll when their content fits', async ({ 
 		expect(overflow, path).toBe(0);
 	}
 });
+
+test('the header search looks like one control, with a focus ring for the keyboard', async ({
+	page
+}) => {
+	await page.goto('/changelog');
+	const input = page.getByRole('searchbox');
+	await input.focus();
+	await expect(input).toHaveCSS('border-top-width', '0px');
+	// Every part of a ring that is not there is fully transparent
+	expect(await input.evaluate((el) => getComputedStyle(el).boxShadow)).not.toMatch(
+		/ 0px 0px 0px [1-9]px/
+	);
+	expect(await input.evaluate((el) => getComputedStyle(el.parentElement!).boxShadow)).toMatch(
+		/ 0px 0px 0px 2px/
+	);
+});

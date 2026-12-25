@@ -172,7 +172,7 @@
 		</a>
 
 		<div
-			class="flex items-center h-10 tablet-sm:h-12 grow max-w-3xl bg-[#565656] rounded-[10px] overflow-hidden"
+			class="flex items-center h-10 tablet-sm:h-12 grow max-w-3xl bg-[#565656] rounded-[10px] overflow-hidden has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-pink-500"
 		>
 			<!-- On phones the icon only shows while searching, to leave room to type -->
 			<div
@@ -188,7 +188,7 @@
 			</div>
 
 			<input
-				class="flex-1 bg-transparent text-white outline-none placeholder-gray-400 text-sm h-full w-full min-w-0 pl-3 tablet-sm:pl-0"
+				class="flex-1 bg-transparent border-0 focus:ring-0 text-white outline-none placeholder-gray-400 text-sm h-full w-full min-w-0 pl-3 tablet-sm:pl-0"
 				type="search"
 				aria-label={m.search_input_label()}
 				placeholder={searchMode === 'user'
@@ -203,7 +203,7 @@
 				<select
 					bind:value={searchMode}
 					aria-label={m.search_mode_label()}
-					class="appearance-none bg-transparent text-gray-200 font-semibold text-xs tablet-sm:text-sm outline-none border-none pl-3 pr-6 py-2 cursor-pointer focus:text-white h-full w-24 tablet-sm:w-32"
+					class="appearance-none bg-transparent text-gray-200 font-semibold text-xs tablet-sm:text-sm outline-none border-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pink-500 pl-3 pr-6 py-2 cursor-pointer focus:text-white h-full w-24 tablet-sm:w-32"
 				>
 					<option value="user" class="bg-[#2A2A2A]">{m.player()}</option>
 					<option value="beatmap" class="bg-[#2A2A2A]">{m.beatmap()}</option>

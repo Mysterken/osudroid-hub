@@ -151,7 +151,7 @@
 						bind:value={mapSearch}
 						placeholder={m.mappools_filter_placeholder()}
 						aria-label={m.mappools_filter_label()}
-						class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#1C1C1C] border border-[#3B3B3B] text-xs text-white placeholder-gray-400 focus:outline-none focus:border-pink-500"
+						class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#1C1C1C] border border-[#3B3B3B] text-xs text-white placeholder-gray-400 focus:outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500"
 					/>
 				</div>
 				{#if selectedRound === 'ALL' && mappools.length > 1 && !mapSearch.trim()}
