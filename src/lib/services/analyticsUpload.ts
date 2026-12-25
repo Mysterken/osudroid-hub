@@ -1,3 +1,6 @@
+import { isIP } from 'node:net';
+import { isCloudflare } from './cloudflare.ts';
+
 /**
  * Limits on the unauthenticated snapshot upload, and the parts of those sent in several requests.
  * They are counted per client address, never per player: the player in the URL is whoever the
@@ -48,14 +51,20 @@ export function tooComplex(json: string): boolean {
 	return containers > MAX_CONTAINERS || separators > MAX_SEPARATORS;
 }
 
+/** The visitor's address as Cloudflare names it, believed only when Cloudflare is what connected. */
+function visitor(peer: string, headers?: Headers): string {
+	const named = headers?.get('cf-connecting-ip')?.trim();
+	return named && isIP(named) && isCloudflare(peer) ? named : peer;
+}
+
 /**
  * What the limits count an address as: IPv6 by its /64, the block one subscriber holds. The
  * address comes from the adapter, which reads a proxy header only when told to (`ADDRESS_HEADER`).
  */
-export function clientKey(getAddress: (() => string) | undefined): string {
+export function clientKey(getAddress: (() => string) | undefined, headers?: Headers): string {
 	let address: string;
 	try {
-		address = getAddress?.() || 'unknown';
+		address = visitor(getAddress?.() || 'unknown', headers);
 	} catch {
 		// The configured header is missing: the request did not come through the proxy
 		return 'unknown';

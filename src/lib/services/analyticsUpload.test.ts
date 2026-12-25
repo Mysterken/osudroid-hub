@@ -271,6 +271,19 @@ describe('snapshot upload', () => {
 		expect(addPart('b', uid, 'x', 1, 2, byte)).toMatchObject({ done: true });
 	});
 
+	it('believes the visitor address only from Cloudflare', () => {
+		const named = (peer: string, header: string) =>
+			clientKey(() => peer, new Headers({ 'CF-Connecting-IP': header }));
+		expect(named('172.64.1.1', '198.51.100.7')).toBe('198.51.100.7');
+		expect(named('::ffff:104.16.0.9', '198.51.100.7')).toBe('198.51.100.7');
+		expect(named('2606:4700::1', '2001:db8:1:2::9')).toBe('2001:db8:1:2');
+		// Anyone who reaches the server directly can send the header
+		expect(named('203.0.113.2', '198.51.100.7')).toBe('203.0.113.2');
+		expect(named('2001:db8:5:6::1', '198.51.100.7')).toBe('2001:db8:5:6');
+		expect(named('172.64.1.1', 'not an address')).toBe('172.64.1.1');
+		expect(clientKey(() => '172.64.1.1', new Headers())).toBe('172.64.1.1');
+	});
+
 	it('counts IPv6 addresses by subscriber and survives a missing header', () => {
 		const of = (address: string) => clientKey(() => address);
 		expect(of('2001:db8:1:2:aaaa::1')).toBe(of('2001:0db8:0001:0002:ffff:1:2:3'));

@@ -76,7 +76,7 @@ export const POST: RequestHandler = async ({ params, request, url, getClientAddr
 		return invalid(parsedUid.issues[0]?.message ?? 'Invalid user ID');
 	}
 	const uid = Number(parsedUid.output);
-	const client = clientKey(getClientAddress);
+	const client = clientKey(getClientAddress, request.headers);
 	let text: string;
 
 	if (url?.searchParams.has('upload')) {
