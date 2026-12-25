@@ -1,8 +1,28 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // This server loads the example medal set and the tournament fixtures (see playwright.config.ts)
 const BASE = 'http://127.0.0.1:4174';
 const PLAYER = 406407;
+
+async function mockProfile(page: Page) {
+	await page.route(`**/api/users/${PLAYER}`, (route) =>
+		route.fulfill({
+			json: {
+				Source: 'api',
+				UserId: PLAYER,
+				Username: 'MedalTester',
+				Region: 'FR',
+				OverallPP: 1,
+				OverallScore: 1,
+				OverallAccuracy: 0.9,
+				OverallPlaycount: 1,
+				Top50Plays: [],
+				Last50Scores: []
+			}
+		})
+	);
+	await page.route('https://new.osudroid.moe/**', (route) => route.abort());
+}
 
 test.describe('medals', () => {
 	// Headless Chrome counts as a crawler, for which the server itself fetches the profile upstream
@@ -91,23 +111,7 @@ test.describe('medals', () => {
 	});
 
 	test('the profile shows a medal card linking to the full list', async ({ page }) => {
-		await page.route(`**/api/users/${PLAYER}`, (route) =>
-			route.fulfill({
-				json: {
-					Source: 'api',
-					UserId: PLAYER,
-					Username: 'MedalTester',
-					Region: 'FR',
-					OverallPP: 1,
-					OverallScore: 1,
-					OverallAccuracy: 0.9,
-					OverallPlaycount: 1,
-					Top50Plays: [],
-					Last50Scores: []
-				}
-			})
-		);
-		await page.route('https://new.osudroid.moe/**', (route) => route.abort());
+		await mockProfile(page);
 
 		await page.goto(`${BASE}/users/${PLAYER}`);
 
@@ -127,6 +131,54 @@ test.describe('medals', () => {
 		}
 		await page.getByRole('link', { name: 'View all medals' }).first().click();
 		await expect(page).toHaveURL(`${BASE}/medals?uid=${PLAYER}`);
+	});
+
+	test('profile medal icons open a card on hover, focus and tap', async ({ browser }) => {
+		for (const hasTouch of [false, true]) {
+			const context = await browser.newContext({
+				hasTouch,
+				viewport: hasTouch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+				userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/140.0'
+			});
+			const page = await context.newPage();
+			await mockProfile(page);
+			await page.goto(`${BASE}/users/${PLAYER}`);
+
+			const earned = page.getByRole('button', { name: 'Example: took part' });
+			const locked = page.getByRole('button', { name: 'Example: riddle (Locked)' });
+			const card = page.getByRole('article');
+			await expect(earned).toBeVisible();
+			await expect(locked).toHaveCount(0);
+			await expect(card).toHaveCount(0);
+
+			if (hasTouch) await earned.tap();
+			else await earned.hover();
+			await expect(card).toContainText('Earned by');
+			const box = await card.boundingBox();
+			expect(box?.x).toBeGreaterThanOrEqual(0);
+			expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+			// Tapping or moving elsewhere closes it
+			const heading = page.getByRole('heading', { level: 2, name: 'Medals' });
+			if (hasTouch) await heading.tap();
+			else await heading.hover();
+			await expect(card).toHaveCount(0);
+
+			await page.getByRole('button', { name: 'Show locked' }).click();
+			await locked.focus();
+			await expect(card).toContainText('Count down.');
+			await expect(card).not.toContainText('exactly 321');
+			await page.keyboard.press('Escape');
+			await expect(card).toHaveCount(0);
+
+			// An earned secret keeps its condition closed, reachable from the keyboard
+			await page.getByRole('button', { name: 'Example: the invitation' }).focus();
+			await page.keyboard.press('Tab');
+			await expect(card.locator('summary')).toBeFocused();
+			await page.keyboard.press('Enter');
+			await expect(card.getByText('Play in one tournament edition.')).toBeVisible();
+			await context.close();
+		}
 	});
 
 	test('French page, navigation link, sitemap and phone width', async ({ page, request }) => {

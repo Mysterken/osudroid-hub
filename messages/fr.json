@@ -573,6 +573,7 @@
 	"medals_page_description": "Les médailles que les joueurs d’osu!droid peuvent obtenir avec leurs scores et leurs résultats en tournoi.",
 	"medals_progress": "{earned} sur {total} obtenues",
 	"medals_view_all": "Voir toutes les médailles",
+	"medals_show_locked": "Afficher les verrouillées",
 	"medals_none_yet": "Aucune médaille obtenue pour l’instant.",
 	"medals_earned": "Obtenue",
 	"medals_locked": "Verrouillée",
