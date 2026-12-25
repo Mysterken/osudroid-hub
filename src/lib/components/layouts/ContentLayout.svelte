@@ -5,7 +5,7 @@
 <main
 	class="
 	bg-[#1E1E1E]
-	flex flex-col
+	flex flex-col grow w-full
 	max-w-[1240px]
 	mx-auto
 
