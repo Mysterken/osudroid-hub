@@ -3,6 +3,13 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Award, Sighting } from './evaluate.ts';
 
+/** The last totals upstream reported for a player; a missing one was never seen. */
+export interface PlayerTotals {
+	playcount?: number;
+	rankedScore?: number;
+	pp?: number;
+}
+
 export interface StoredMedal {
 	medalId: string;
 	achievedAt: number | null;
@@ -57,6 +64,12 @@ function getDb(): DatabaseSync {
 			checked_at INTEGER NOT NULL,
 			PRIMARY KEY (uid, medal_id)
 		) WITHOUT ROWID;
+		CREATE TABLE IF NOT EXISTS player_totals (
+			uid INTEGER PRIMARY KEY,
+			playcount INTEGER,
+			ranked_score INTEGER,
+			pp REAL
+		);
 	`);
 	db = opened;
 	return db;
@@ -156,4 +169,40 @@ export function saveScannerDate(uid: number, medalId: string, date: number): voi
 			 WHERE uid = ? AND medal_id = ? AND ? < COALESCE(achieved_at, first_seen_at)`
 		)
 		.run(date, uid, medalId, date);
+}
+
+/** Keep the newest totals; one a response did not carry stays as it was. */
+export function saveTotals(entries: Array<{ uid: number; totals: PlayerTotals }>): void {
+	const known = entries.filter(({ totals }) => Object.values(totals).some((v) => v !== undefined));
+	if (!known.length) return;
+
+	const database = getDb();
+	const upsert = database.prepare(
+		`INSERT INTO player_totals (uid, playcount, ranked_score, pp) VALUES (?, ?, ?, ?)
+		 ON CONFLICT (uid) DO UPDATE SET
+			playcount = COALESCE(excluded.playcount, playcount),
+			ranked_score = COALESCE(excluded.ranked_score, ranked_score),
+			pp = COALESCE(excluded.pp, pp)`
+	);
+	database.exec('BEGIN');
+	try {
+		for (const { uid, totals } of known) {
+			upsert.run(uid, totals.playcount ?? null, totals.rankedScore ?? null, totals.pp ?? null);
+		}
+		database.exec('COMMIT');
+	} catch (error) {
+		database.exec('ROLLBACK');
+		throw error;
+	}
+}
+
+export function getTotals(uid: number): PlayerTotals {
+	const row = getDb()
+		.prepare(`SELECT playcount, ranked_score AS rankedScore, pp FROM player_totals WHERE uid = ?`)
+		.get(uid) as Record<keyof PlayerTotals, number | null> | undefined;
+	return {
+		playcount: row?.playcount ?? undefined,
+		rankedScore: row?.rankedScore ?? undefined,
+		pp: row?.pp ?? undefined
+	};
 }

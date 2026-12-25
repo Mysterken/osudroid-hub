@@ -15,7 +15,7 @@ import {
 	type Facts,
 	type ScoreFact
 } from './evaluate.ts';
-import { saveAwards, saveSightings } from './store.ts';
+import { saveAwards, saveSightings, saveTotals } from './store.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -37,8 +37,16 @@ function record(build: () => Facts[]): void {
 	try {
 		const medals: MedalDefinition[] | undefined = getMedalSet()?.medals;
 		if (!medals?.length) return;
+		const observed = build();
+		saveTotals(
+			observed.flatMap(({ uid, player }) => {
+				if (!uid || !player) return [];
+				const { playcount, rankedScore, pp } = player;
+				return [{ uid, totals: { playcount, rankedScore, pp } }];
+			})
+		);
 		saveAwards(
-			build().flatMap((facts) => {
+			observed.flatMap((facts) => {
 				const { uid } = facts;
 				if (!uid) return [];
 				const awards = [...evaluateMedals(medals, facts), ...collected(medals, uid, facts)];

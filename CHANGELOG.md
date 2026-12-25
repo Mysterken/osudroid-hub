@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), without extra requests to osu!droid. A locked medal may simply not have been seen yet.
 - Medal rules can look at the map played (hash, artist, title, mapper, difficulty), combine or exclude mods, count several maps over time and follow recent plays. On a large set the medal categories start folded, and secret medals without a hint share one card per category.
 - Play count and ranked score medals show "Reached by" a date. The server reads play count dates itself, one page of scores per threshold; ranked score dates come from a player scan, checked against the profile.
+- Locked play count, ranked score, PP and tournament count medals show how far a player is, from what the hub already knows. Secret medals never do.
 - A medal can carry a hint. A locked secret medal shows its hint and never its condition; once earned, the condition sits behind a "Reveal condition" control.
 - **Bring your own medals:** each deployment supplies its medal file and icons, reloaded on change. See `examples/medals/README.md`. Earned medals are stored in `data/medals.db`.
 

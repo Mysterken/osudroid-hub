@@ -260,4 +260,70 @@ describe('medal system', () => {
 		expect(view.total).toBe(2);
 		expect(getMedalView(null, 'en').categories[0].medals[0].earned).toBe(false);
 	});
+
+	describe('progress on locked medals', () => {
+		const stat = (metric: string, value: number) => ({
+			type: 'player',
+			all: [{ metric, op: '>=', value }]
+		});
+		const progress = (uid: number | null) =>
+			Object.fromEntries(
+				getMedalView(uid, 'en').categories[0].medals.map((medal) => [
+					medal.name ?? medal.id,
+					medal.progress
+				])
+			);
+		const seen = (UserId: number) =>
+			observeProfile({ UserId, OverallPlaycount: 1213, OverallScore: 500, OverallPP: 0 });
+
+		it('counts from the last totals seen', () => {
+			write([
+				def('plays', stat('playcount', 5000)),
+				def('done', stat('playcount', 100)),
+				def('score', stat('rankedScore', 1000)),
+				def('pp', stat('pp', 2000)),
+				def('editions', {
+					type: 'tournament',
+					all: [{ metric: 'editions', op: '>=', value: 50 }]
+				})
+			]);
+			seen(7);
+			// A later response without a total keeps the earlier one
+			observeProfile({ UserId: 7 } as never);
+
+			expect(progress(7)).toMatchObject({
+				'plays en': { current: 1213, target: 5000 },
+				'done en': null,
+				'score en': { current: 500, target: 1000 },
+				// Upstream sends 0 for a PP it does not have
+				'pp en': null,
+				'editions en': { current: 0, target: 50 }
+			});
+			expect(progress(8)['plays en']).toBeNull();
+			expect(progress(null)['plays en']).toBeNull();
+		});
+
+		it('never says how far a secret or hidden-place medal is', () => {
+			const hint = { en: 'h', fr: 'h' };
+			write([
+				def('secret', stat('playcount', 5000), { secret: true }),
+				def('hinted', stat('rankedScore', 1000), { secret: true, hint }),
+				def(
+					'place',
+					{ type: 'collect', count: 5, all: [{ metric: 'combo', op: '>=', value: 1 }] },
+					{ secret: true, hint }
+				),
+				def(
+					'tourney',
+					{ type: 'tournament', all: [{ metric: 'wins', op: '>=', value: 9 }] },
+					{ secret: true }
+				)
+			]);
+			seen(7);
+
+			const medals = getMedalView(7, 'en').categories[0].medals;
+			expect(medals.map((medal) => medal.progress)).toEqual([null, null, null, null]);
+			expect(JSON.stringify(medals)).not.toMatch(/5000|1000|"target"/);
+		});
+	});
 });

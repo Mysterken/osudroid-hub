@@ -181,6 +181,8 @@ export interface MedalView {
 	earned: boolean;
 	/** A play count or ranked score medal: its date says "reached by". */
 	milestone?: boolean;
+	/** How far a locked countable medal is. Never set on a secret medal. */
+	progress?: { current: number; target: number } | null;
 	/** Unix seconds: the qualifying play or event happened no later than this. */
 	achievedAt: number | null;
 	/** Unix seconds: when this hub first saw the player qualify. */

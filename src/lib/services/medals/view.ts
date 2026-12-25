@@ -3,9 +3,19 @@ import type { Locale } from '#lib/paraglide/runtime.js';
 import logger from '#lib/utils/logger.ts';
 import { milestoneOf } from './dating.ts';
 import { getMedalSet } from './definitions.ts';
-import { evaluateMedals } from './evaluate.ts';
-import { getStoredMedals, type StoredMedal } from './store.ts';
+import { evaluateMedals, type TournamentFact } from './evaluate.ts';
+import { progressOf } from './progress.ts';
+import { getStoredMedals, getTotals, type PlayerTotals, type StoredMedal } from './store.ts';
 import { getTournamentFacts } from './tournamentFacts.ts';
+
+function tournamentFacts(uid: number): TournamentFact[] {
+	try {
+		return getTournamentFacts(uid);
+	} catch (err) {
+		logger.warn({ err }, '⚠️ Could not read tournament records');
+		return [];
+	}
+}
 
 /** Stored awards plus tournament medals, which are worked out from the files every time. */
 function earnedBy(uid: number): Map<
@@ -41,6 +51,16 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 
 	let lockedSecrets = 0;
 
+	let totals: PlayerTotals = {};
+	if (uid !== null) {
+		try {
+			totals = getTotals(uid);
+		} catch (err) {
+			logger.warn({ err }, '⚠️ Could not read player totals');
+		}
+	}
+	const tournament = uid === null ? [] : tournamentFacts(uid);
+
 	const toView = (medal: (typeof set.medals)[number]): MedalView => {
 		const dates = earned.get(medal.id);
 		if (dates) earnedCount++;
@@ -57,6 +77,7 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
 			earned: Boolean(dates),
 			milestone: Boolean(dates && milestoneOf(medal)),
+			progress: uid === null || dates ? null : progressOf(medal, totals, tournament),
 			achievedAt: dates?.achievedAt ?? null,
 			firstSeenAt: dates?.firstSeenAt ?? null
 		};

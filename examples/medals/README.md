@@ -107,3 +107,9 @@ earned:
 
 Both dates are upper bounds: an improved score carries the date of the improvement. A medal whose
 threshold the history never adds up to keeps "First seen".
+
+## Progress on locked medals
+
+A medal which is not secret, with one `>=` condition on `playcount`, `rankedScore`, `pp` or a
+tournament count above 1, shows how far a player is. Totals are the last ones seen in a profile or
+leaderboard response; no request is made for them.

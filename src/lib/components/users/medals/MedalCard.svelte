@@ -2,7 +2,7 @@
 	import { AwardIcon, CheckIcon, LockIcon } from '@lucide/svelte';
 	import type { MedalView } from '#lib/models/medal.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatDate } from '#lib/utils/format.ts';
+	import { formatDate, formatNumber } from '#lib/utils/format.ts';
 
 	let { medal, showState = false }: { medal: MedalView; showState?: boolean } = $props();
 
@@ -56,6 +56,16 @@
 			{/if}
 		{:else}
 			<p class="text-xs text-gray-300">{medal.description ?? m.medals_secret_description()}</p>
+		{/if}
+		{#if medal.progress && !medal.earned}
+			{@const { current, target } = medal.progress}
+			<p class="mt-1 text-[11px] font-semibold text-gray-300 tabular-nums">
+				<span class="sr-only">{m.medals_progress_label()}: </span>
+				{formatNumber(current)} / {formatNumber(target)}
+			</p>
+			<div class="h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+				<div class="h-full bg-pink-400/70" style="width:{(current / target) * 100}%"></div>
+			</div>
 		{/if}
 		{#if showState}
 			<p

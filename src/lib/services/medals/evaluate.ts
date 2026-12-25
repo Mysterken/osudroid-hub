@@ -154,7 +154,7 @@ function scoreValue(score: ScoreFact, metric: string, maxCombo?: MaxCombos): unk
 const meets = (score: ScoreFact, all: ScoreCondition[], maxCombo?: MaxCombos) =>
 	all.every((c) => holds(scoreValue(score, c.metric, maxCombo), c));
 
-function tournamentTotals(facts: TournamentFact[]) {
+export function tournamentTotals(facts: TournamentFact[]) {
 	const slugs = (keep: (f: TournamentFact) => boolean) =>
 		new Set(facts.filter(keep).map((f) => f.slug)).size;
 	const ranks = facts.flatMap((f) => (f.kind === 'player' ? (f.placementRank ?? []) : []));
