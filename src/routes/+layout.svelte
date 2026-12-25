@@ -5,7 +5,10 @@
 	import '../app.css';
 </script>
 
-{@render children()}
+<!-- At least as tall as the window, so that the footer of a short page sits at its bottom -->
+<div class="flex min-h-dvh flex-col">
+	{@render children()}
+</div>
 
 <Toast.Group {toaster}>
 	{#snippet children(toast)}

@@ -4,6 +4,12 @@ import { ApiError, NotFoundError } from '#lib/services/errors/userErrors.ts';
 import logger from '#lib/utils/logger.ts';
 import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
 import { wrapCache } from '#lib/services/cache.ts';
+import {
+	observeBeatmapScores,
+	observeLeaderboard,
+	observePlayerScores,
+	observeProfile
+} from '#lib/services/medals/observe.ts';
 
 const API_BASE_URL = 'https://new.osudroid.moe/api2/frontend';
 const GAME_API_BASE_URL = 'https://new.osudroid.moe/api2/game';
@@ -54,6 +60,7 @@ export async function fetchUserFromApi(uid: string) {
 			const data = await httpGetJson<Parameters<typeof parsePlayerFromApi>[0]>(
 				`${API_BASE_URL}/profile-uid/${encodeURIComponent(uid)}`
 			);
+			observeProfile(data);
 			return parsePlayerFromApi(data);
 		} catch (error: unknown) {
 			// same error handling as before
@@ -82,6 +89,7 @@ export async function fetchUserFromApiByUsername(username: string) {
 			const data = await httpGetJson<Parameters<typeof parsePlayerFromApi>[0]>(
 				`${API_BASE_URL}/profile-username/${encodeURIComponent(username)}`
 			);
+			observeProfile(data);
 			return parsePlayerFromApi(data);
 		} catch (error: unknown) {
 			if (isHttpError(error)) {
@@ -116,9 +124,11 @@ export async function fetchLeaderboardFromApi(
 			logger.debug(
 				`Fetching leaderboard from osu!droid API: ${type}, ${region}, ${page}, ${limit}`
 			);
-			return await httpGetJson<ApiLeaderboardResponse>(
+			const leaderboard = await httpGetJson<ApiLeaderboardResponse>(
 				`${API_BASE_URL}/leaderboard/type=${encodeURIComponent(type)}/region=${encodeURIComponent(region)}/page=${page}/limit=${limit}`
 			);
+			observeLeaderboard(leaderboard.Results, { type, region, page, limit });
+			return leaderboard;
 		} catch (error: unknown) {
 			if (isHttpError(error)) {
 				const status = error.status;
@@ -199,11 +209,12 @@ export async function fetchBeatmapScoresFromApi(
 				params: { hash, order, page }
 			});
 
-			if (page === 0 && scores.some((score) => score.mods == null)) {
-				return await enrichScoreModsFromGameLeaderboard(hash, order, scores);
-			}
-
-			return scores;
+			const enriched =
+				page === 0 && scores.some((score) => score.mods == null)
+					? await enrichScoreModsFromGameLeaderboard(hash, order, scores)
+					: scores;
+			observeBeatmapScores(enriched, order, page);
+			return enriched;
 		} catch (error: unknown) {
 			handleScoreSearchError(error, `hash ${hash}`);
 		}
@@ -220,9 +231,31 @@ export async function fetchUserTopScoresFromApi(
 	return wrapCache(key, ttl, async () => {
 		try {
 			logger.debug(`Fetching top scores from osu!droid API: uid=${uid}, page=${page}`);
-			return await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
+			const scores = await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
 				params: { uid, order: 'pp', page }
 			});
+			observePlayerScores(Number(uid), scores);
+			return scores;
+		} catch (error: unknown) {
+			handleScoreSearchError(error, `uid ${uid}`);
+		}
+	});
+}
+
+/** One page of a player's best scores, newest first. */
+export async function fetchUserScoresByDate(uid: number, page: number): Promise<BeatmapScore[]> {
+	const key = `osudroid:user:datescores:${uid}:page=${page}`;
+	const ttl = 15 * 60 * 1000; // 15 minutes
+
+	return wrapCache(key, ttl, async () => {
+		try {
+			logger.debug(`Fetching scores by date from osu!droid API: uid=${uid}, page=${page}`);
+			const scores = await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
+				params: { uid, order: 'date', page }
+			});
+			if (!Array.isArray(scores)) throw new ApiError('Unexpected score-search response');
+			observePlayerScores(uid, scores);
+			return scores;
 		} catch (error: unknown) {
 			handleScoreSearchError(error, `uid ${uid}`);
 		}

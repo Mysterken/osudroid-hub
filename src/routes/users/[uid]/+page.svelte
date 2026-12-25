@@ -30,6 +30,8 @@
 	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 	import { buildRoleBadges, type ProfileBadge } from '#lib/models/badge.ts';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
+	import type { MedalPageView } from '#lib/models/medal.ts';
+	import ProfileMedals from '#lib/components/users/medals/ProfileMedals.svelte';
 
 	import { getLocale } from '#lib/paraglide/runtime.js';
 
@@ -281,6 +283,22 @@
 		};
 	});
 
+	// Asked for here, once: the desktop and mobile layouts both show the card
+	let medals = $state<MedalPageView | null>(null);
+	const medalUid = $derived(user?.UserId);
+
+	$effect(() => {
+		const uid = medalUid;
+		medals = null;
+		if (!uid) return;
+		const controller = new AbortController();
+		fetch(`/api/users/${uid}/medals?locale=${getLocale()}`, { signal: controller.signal })
+			.then((r) => (r.ok ? r.json() : null))
+			.then((data: MedalPageView | null) => (medals = data))
+			.catch(() => {});
+		return () => controller.abort();
+	});
+
 	$effect(() => {
 		if (user?.UserId) {
 			if (scanner && scanner.uid !== user.UserId) {
@@ -378,6 +396,7 @@
 				{#if scanner}
 					<FirstPlaces {scanner} {beatmaps} {openModal} />
 				{/if}
+				<ProfileMedals uid={user.UserId} view={medals} />
 			</div>
 		</div>
 
@@ -435,6 +454,7 @@
 			{#if scanner}
 				<FirstPlaces {scanner} {beatmaps} {openModal} />
 			{/if}
+			<ProfileMedals uid={user.UserId} view={medals} />
 		</div>
 	{:else}
 		<UserNotFound />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { playUtils } from '#lib/utils/playUtils.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import {
@@ -123,17 +124,9 @@
 		return parts.length > 0 ? parts.join('') : 'NM';
 	}
 
-	const hasUsableHistoryMods = $derived.by(() => {
-		const entries = Object.entries(scanner.stats.mods);
-		if (entries.length === 0) return false;
-		// Older cached snapshots stored all score-search rows (mods: null) as NM
-		const onlyFakeNm =
-			entries.length === 1 &&
-			entries[0][0] === 'NM' &&
-			entries[0][1].count === scanner.stats.playCount &&
-			top50Plays.some((p) => extractPlayModKey(p.Mods) !== 'NM');
-		return !onlyFakeNm;
-	});
+	const hasUsableHistoryMods = $derived(
+		!playUtils.isUnknownModBreakdown(scanner.stats.mods, top50Plays)
+	);
 
 	let topMods = $derived.by(() => {
 		const merged: Record<string, { count: number; avgPp: number }> = {};
@@ -271,6 +264,14 @@
 	</div>
 {/snippet}
 
+{#snippet uploadWarning()}
+	{#if scanner.uploadFailed}
+		<p role="alert" class="px-6 pb-4 text-left text-xs font-medium text-yellow-400">
+			{m.analytics_upload_failed()}
+		</p>
+	{/if}
+{/snippet}
+
 {#snippet progressBar()}
 	{#if scanner.status !== 'idle'}
 		<div class="mb-6">
@@ -331,7 +332,7 @@
 		class="flex flex-col xl:flex-row justify-between items-start xl:items-center w-full hover:bg-[#252525] transition-colors"
 	>
 		<Collapsible.Trigger
-			class="p-6 flex-1 flex w-full items-start xl:items-center gap-4 cursor-pointer text-left focus:outline-none"
+			class="p-6 flex-1 flex w-full items-start xl:items-center gap-4 cursor-pointer text-left"
 		>
 			<div class="flex items-center gap-3">
 				<Collapsible.Indicator>
@@ -382,6 +383,9 @@
 		</div>
 	</div>
 
+	<!-- Outside the content, so a folded dashboard still says it -->
+	{@render uploadWarning()}
+
 	<Collapsible.Content class="w-full p-6 pt-0 border-t border-[#3C3C3C]">
 		<div class="pt-6">
 			<div
@@ -393,7 +397,7 @@
 						type="checkbox"
 						bind:checked={rankedOnly}
 						disabled={isScanning}
-						class="checkbox h-3.5 w-3.5 rounded border-[#4A4A4A] bg-[#1E1E1E] text-pink-500 focus:ring-pink-500 disabled:opacity-50"
+						class="checkbox h-3.5 w-3.5 rounded border-[#4A4A4A] bg-[#1E1E1E] text-pink-500 disabled:opacity-50"
 					/>
 					<span>{m.analytics_ranked_only()}</span>
 				</label>

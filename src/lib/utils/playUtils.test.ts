@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { convertTitleToBeatmapMetadata, parseModsArray, playUtils } from './playUtils.ts';
 
 describe('playUtils', () => {
+	it('recognises a saved "everything is no-mod" breakdown as made up', () => {
+		const bucket = { count: 90, ppCount: 0, totalPp: 0, avgPp: 0 };
+		const modded = [{ Mods: ['HD'] }];
+		const noMod = [{ Mods: ['NM'] }];
+
+		// Fewer than the play count: later syncs skip rows without mods
+		expect(playUtils.isUnknownModBreakdown({ NM: bucket }, modded)).toBe(true);
+		expect(playUtils.isUnknownModBreakdown({ NM: bucket }, noMod)).toBe(false);
+		expect(playUtils.isUnknownModBreakdown({ NM: bucket, HD: bucket }, modded)).toBe(false);
+		expect(playUtils.isUnknownModBreakdown({}, modded)).toBe(true);
+	});
+
 	it('parses standard, .osu, and underscore-separated beatmap filenames', () => {
 		expect(
 			convertTitleToBeatmapMetadata('EGOIST - Ame, Kimi o Tsurete (Speed up ver.) (xAsuna) [Pedri]')
@@ -70,6 +82,8 @@ describe('playUtils', () => {
 		});
 
 		expect(parseModsArray([])).toEqual(['NM']);
+		// Upstream leaves mods out of most score rows: that is unknown, not "no mod"
+		expect(parseModsArray(null)).toEqual([]);
 		expect(
 			parseModsArray([{ acronym: 'HD' }, { acronym: 'DT', settings: { rateMultiplier: 1.5 } }])
 		).toEqual(['HD', 'DT', 'x1.5']);

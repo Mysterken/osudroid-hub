@@ -85,3 +85,10 @@ describe('API validation schemas', () => {
 		expect(v.safeParse(batchBeatmapsBodySchema, { lookups: tooMany }).success).toBe(false);
 	});
 });
+
+describe('leaderboard page size', () => {
+	it('accepts at most 50, the most osu!droid will return', () => {
+		expect(v.safeParse(leaderboardQuerySchema, { limit: '50' }).success).toBe(true);
+		expect(v.safeParse(leaderboardQuerySchema, { limit: '51' }).success).toBe(false);
+	});
+});

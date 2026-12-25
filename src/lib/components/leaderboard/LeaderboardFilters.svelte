@@ -31,7 +31,7 @@
 			id={filter.id}
 			value={filter.value}
 			onchange={(e) => filter.onChange((e.target as HTMLSelectElement).value)}
-			class="select w-full bg-[#3D3D3D] border-gray-600 focus:border-pink-600 focus:ring-pink-600 rounded-xl"
+			class="select w-full bg-[#3D3D3D] border-gray-600 rounded-xl"
 		>
 			{#each filter.options as option (option.value)}
 				<option value={option.value}>{option.label}</option>

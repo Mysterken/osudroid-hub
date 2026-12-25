@@ -16,7 +16,7 @@ export type SharedAnalyticsRecord = Omit<SavedAnalyticsState, 'status'> & {
 	uid: number;
 };
 
-let dbPath = path.resolve('data/analytics.db');
+let dbPath = path.resolve(process.env.ANALYTICS_DB || 'data/analytics.db');
 let dbInstance: DatabaseSync | null = null;
 
 /**
@@ -122,10 +122,12 @@ export function getSharedPlayerAnalytics(uid: number): SharedAnalyticsRecord | n
 	};
 }
 
-export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): void {
+/** Returns whether it was stored: an older or smaller snapshot than the one held is not. */
+export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): boolean {
 	const db = getDb();
-	db.prepare(
-		`INSERT INTO player_analytics (
+	const { changes } = db
+		.prepare(
+			`INSERT INTO player_analytics (
 			uid, mode, stats_json, last_score_id, pages_fetched, hashes_total, hashes_checked,
 			checked_hashes_json, raw_pp_plays_json, best_scores_json, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -148,19 +150,21 @@ export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): void {
 			updated_at = excluded.updated_at
 		WHERE excluded.last_score_id >= player_analytics.last_score_id
 			OR excluded.hashes_checked >= player_analytics.hashes_checked`
-	).run(
-		record.uid,
-		record.mode,
-		JSON.stringify(record.stats),
-		record.lastScoreId,
-		record.pagesFetched,
-		record.hashesTotal,
-		record.hashesChecked,
-		JSON.stringify(record.checkedHashes),
-		JSON.stringify(record.rawPpPlays),
-		JSON.stringify(record.bestScores),
-		record.lastUpdated
-	);
+		)
+		.run(
+			record.uid,
+			record.mode,
+			JSON.stringify(record.stats),
+			record.lastScoreId,
+			record.pagesFetched,
+			record.hashesTotal,
+			record.hashesChecked,
+			JSON.stringify(record.checkedHashes),
+			JSON.stringify(record.rawPpPlays),
+			JSON.stringify(record.bestScores),
+			record.lastUpdated
+		);
+	return Number(changes) > 0;
 }
 
 export function upsertBeatmapLeaders(leaders: BeatmapLeaderRecord[]): number {
@@ -267,4 +271,41 @@ export function pruneFirstPlaceCandidates(
 	}
 
 	return { confirmed, skipped, toVerify };
+}
+
+/** The size of a stored snapshot, without loading it. */
+export function getSharedAnalyticsSize(uid: number): number | null {
+	const row = getDb()
+		.prepare(
+			`SELECT octet_length(stats_json) + octet_length(checked_hashes_json)
+			   + octet_length(raw_pp_plays_json) + octet_length(best_scores_json) AS size
+			 FROM player_analytics WHERE uid = ?`
+		)
+		.get(uid) as { size: number } | undefined;
+	return row?.size ?? null;
+}
+
+/**
+ * The JSON of `getSharedPlayerAnalytics`, put together by SQLite: nothing is parsed, and a large
+ * snapshot is held once, outside the JavaScript heap.
+ */
+export function getSharedAnalyticsJson(uid: number): Uint8Array | null {
+	const row = getDb()
+		.prepare(
+			`SELECT CAST('{"uid":' || uid
+			   || ',"mode":"' || CASE mode WHEN 'quick' THEN 'quick' ELSE 'deep' END
+			   || '","stats":' || stats_json
+			   || ',"lastScoreId":' || last_score_id
+			   || ',"pagesFetched":' || pages_fetched
+			   || ',"hashesTotal":' || hashes_total
+			   || ',"hashesChecked":' || hashes_checked
+			   || ',"checkedHashes":' || checked_hashes_json
+			   || ',"rawPpPlays":' || raw_pp_plays_json
+			   || ',"bestScores":' || best_scores_json
+			   || ',"lastUpdated":' || updated_at
+			   || '}' AS BLOB) AS json
+			 FROM player_analytics WHERE uid = ?`
+		)
+		.get(uid) as { json: Uint8Array } | undefined;
+	return row?.json ?? null;
 }

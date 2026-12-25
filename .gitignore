@@ -21,6 +21,8 @@ data/tournaments/.player-cache.json
 data/tournaments/overrides/
 data/tournaments/discord-exports/
 data/badges.json
+data/medals/
+data/medals.db*
 
 # OS
 .DS_Store

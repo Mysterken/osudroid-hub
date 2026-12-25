@@ -522,4 +522,113 @@ describe('PlayerAnalyticsScanner', () => {
 		await scanner.start(false, 'deep', [], { rankedOnly: false });
 		expect(scanner.hashesChecked).toBe(2);
 	});
+
+	it('delta sync picks up an improved score that kept its old id', async () => {
+		// osu!droid keeps one row per map: a new best keeps its id and gets a new date
+		const [hashA, hashB] = ['a'.repeat(32), 'b'.repeat(32)];
+		const snapshot = {
+			mode: 'quick',
+			stats: {
+				playCount: 2,
+				maxCombo: 300,
+				maxComboPlay: null,
+				highestScore: null,
+				grades: { XH: 0, SH: 0, X: 0, S: 0, A: 2, B: 0, C: 0, D: 0 },
+				hits: { perfect: 400, geki: 100, good: 20, katu: 10, bad: 0, miss: 0 },
+				mods: {},
+				timeline: { '2025-10': 2 },
+				ppTimeline: [],
+				mappers: {},
+				artists: {},
+				firstPlaces: [],
+				duplicateHashes: 0
+			},
+			lastScoreId: 10,
+			pagesFetched: 1,
+			hashesTotal: 2,
+			hashesChecked: 0,
+			checkedHashes: [],
+			rawPpPlays: [],
+			bestScores: {
+				[hashA]: { score: 100_000, pp: 300, mark: 'A', id: 5, date: 1_760_000_000, mods: 'HD' },
+				[hashB]: { score: 100_000, pp: 200, mark: 'A', id: 10, date: 1_760_000_100 }
+			},
+			lastUpdated: 1_760_000_100
+		};
+		let saved: { bestScores: Record<string, { score: number; mods?: string }> } | undefined;
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = String(input);
+				if (url === '/api/users/42/analytics') {
+					if (init?.method === 'POST') saved = JSON.parse(String(init.body));
+					else return new Response(JSON.stringify(snapshot), { status: 200 });
+				}
+				if (url.includes('order=date&page=0')) {
+					const noMods = null as unknown as BeatmapScore['mods'];
+					return new Response(
+						JSON.stringify([
+							makeScore({
+								id: 5,
+								hash: hashA,
+								score: 180_000,
+								mark: 'S',
+								mods: noMods,
+								date: 1_762_000_000
+							}),
+							makeScore({ id: 12, hash: 'c'.repeat(32), mark: 'S', date: 1_761_000_000 }),
+							makeScore({ id: 10, hash: hashB, mark: 'A', date: 1_760_000_100 })
+						]),
+						{ status: 200 }
+					);
+				}
+				return new Response(JSON.stringify([]), { status: 200 });
+			})
+		);
+
+		const scanner = new PlayerAnalyticsScanner(42);
+		await scanner.start(false, 'quick');
+
+		// Only the new map is one more play; the improved one moves from A to S
+		expect(scanner.stats.playCount).toBe(3);
+		expect(scanner.stats.grades).toMatchObject({ A: 1, S: 2 });
+		expect(scanner.stats.hits.perfect).toBe(600);
+		expect(saved?.bestScores[hashA].score).toBe(180_000);
+		// The old score's mods say nothing about the new one
+		expect(saved?.bestScores[hashA].mods).toBeUndefined();
+	});
+
+	it('takes the mods of a #1 from the game leaderboard when score-search has none', async () => {
+		const hash = 'd'.repeat(32);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url === '/api/users/42/analytics') return new Response('{}', { status: 404 });
+				if (url.includes('order=sid&page=0')) {
+					const mods = null as unknown as BeatmapScore['mods'];
+					return new Response(JSON.stringify([makeScore({ id: 30, hash, mods })]), {
+						status: 200
+					});
+				}
+				if (url === '/api/analytics/prune-firsts') {
+					return new Response(JSON.stringify({ confirmed: [], skipped: [], toVerify: [hash] }));
+				}
+				if (url.includes('/api2/game/leaderboard/')) {
+					return new Response(
+						JSON.stringify({
+							Top50Plays: [{ ScoreId: 30, Mods: [{ acronym: 'HD' }], MapTotalScore: 100_000 }]
+						})
+					);
+				}
+				return new Response(JSON.stringify([]));
+			})
+		);
+
+		const scanner = new PlayerAnalyticsScanner(42);
+		await scanner.start(false, 'deep');
+
+		expect(scanner.stats.firstPlaces[0].Mods).toEqual([{ acronym: 'HD' }]);
+	});
 });
