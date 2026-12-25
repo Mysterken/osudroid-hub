@@ -188,6 +188,7 @@ test.describe('medals', () => {
 
 	test('a scan bigger than the body limit is saved in parts', async ({ request }) => {
 		const url = `${BASE}/api/users/900001/analytics`;
+		const hashes = Array.from({ length: 27_000 }, (_, i) => i.toString(16).padStart(32, '0'));
 		const bytes = Buffer.from(
 			JSON.stringify({
 				mode: 'quick',
@@ -202,15 +203,15 @@ test.describe('medals', () => {
 					timeline: {},
 					ppTimeline: [],
 					mappers: {},
-					artists: { ['x'.repeat(900_000)]: 1 },
+					artists: {},
 					firstPlaces: [],
 					duplicateHashes: 0
 				},
 				lastScoreId: 1,
 				pagesFetched: 1,
-				hashesTotal: 0,
-				hashesChecked: 0,
-				checkedHashes: [],
+				hashesTotal: hashes.length,
+				hashesChecked: hashes.length,
+				checkedHashes: hashes,
 				rawPpPlays: [],
 				bestScores: {},
 				lastUpdated: 1
@@ -226,7 +227,7 @@ test.describe('medals', () => {
 			});
 			expect(response.status()).toBe(200);
 		}
-		expect((await (await request.get(url)).json()).lastScoreId).toBe(1);
+		expect((await (await request.get(url)).json()).hashesChecked).toBe(hashes.length);
 	});
 
 	test('the profile says when a scan could not be shared', async ({ page }) => {
