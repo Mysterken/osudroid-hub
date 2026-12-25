@@ -10,6 +10,7 @@
  */
 import { fetchUserScoresByDate } from '#lib/services/osudroidApi.ts';
 import logger from '#lib/utils/logger.ts';
+import { backgroundWait } from '#lib/utils/upstreamBudget.ts';
 import { getMedalSet } from './definitions.ts';
 import { setDates } from './evaluate.ts';
 import { getSightings, getStoredMedals } from './store.ts';
@@ -164,6 +165,9 @@ function schedule(delay: number): void {
 /** One request for the job at the head of the queue, which then goes to the back. */
 async function step(): Promise<void> {
 	timer = undefined;
+	// Pages go first
+	const wait = backgroundWait();
+	if (wait > 0) return schedule(wait);
 	const job = queue.shift();
 	if (!job) return;
 	running = job.uid;

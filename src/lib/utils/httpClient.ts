@@ -1,3 +1,5 @@
+import { noteUpstreamRequest, noteUpstreamResponse } from './upstreamBudget.ts';
+
 export const DEFAULT_TIMEOUT_MS = 15_000;
 
 export type QueryParams = Record<string, string | number | boolean | undefined>;
@@ -65,11 +67,15 @@ async function executeRequest(
 	const targetUrl = buildUrl(url, options?.params);
 	const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
+	const limited = targetUrl.startsWith('https://new.osudroid.moe/');
+	if (limited) noteUpstreamRequest();
+
 	const response = await fetch(targetUrl, {
 		...init,
 		headers: options?.headers,
 		signal: AbortSignal.timeout(timeoutMs)
 	});
+	if (limited) noteUpstreamResponse(response);
 
 	if (!response.ok) {
 		const body = await readErrorBody(response);

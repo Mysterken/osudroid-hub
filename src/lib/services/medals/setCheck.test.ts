@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCache } from '#lib/services/cache.ts';
+import { noteUpstreamRequest, resetUpstreamBudget } from '#lib/utils/upstreamBudget.ts';
 import { configureMedalsPath } from './definitions.ts';
 import {
 	JOBS_PER_CLIENT_PER_HOUR,
@@ -65,6 +66,7 @@ describe('set checks', () => {
 		configureMedalsDbPath(path.join(dir, 'medals.db'));
 		resetSetChecks();
 		clearCache();
+		resetUpstreamBudget();
 		uid++;
 		history = Array.from({ length: 250 }, (_, i) => row(i));
 		pages = [];
@@ -175,6 +177,15 @@ describe('set checks', () => {
 		// Only the set which has no score claimed is left
 		expect(queueSetCheck(uid, 'a', scan(history))).toBe(false);
 		expect(pages).toEqual([]);
+	});
+
+	it('lets pages go first', async () => {
+		for (let i = 0; i < 10; i++) noteUpstreamRequest();
+		queueSetCheck(uid, 'a', scan(history));
+		await vi.advanceTimersByTimeAsync(59_000);
+		expect(pages).toEqual([]);
+		await run();
+		expect(getStoredMedals(uid).map((m) => m.medalId)).toEqual(['one']);
 	});
 
 	it('backs off and gives up when upstream refuses', async () => {

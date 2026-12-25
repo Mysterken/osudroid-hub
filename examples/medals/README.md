@@ -110,10 +110,12 @@ earned:
   `DELETE FROM medal_scan_dates WHERE uid = 123;` (or without `WHERE`, for every player).
 - The same scan dates a play count medal only when the server's own request failed.
 - **`sets` medals:** besides the plays the hub happens to see, a Deep Scan upload is used as a hint.
-  The server reads the pages of the player's history which should hold the claimed scores, and counts
-  only what osu!droid returns. It does this in the background: one request every 12 seconds for the
-  whole server, at most one per claimed set, and it gives up after 3 in a row which find nothing. The
-  queue is in memory, so a restart drops it; the next scan queues it again.
+  The server reads the pages of the player's history which should hold the claimed scores, and
+  counts only what osu!droid returns. It does this in the background: one request every 12 seconds
+  for the whole server, at most one per claimed set, and it gives up after 3 in a row which find
+  nothing. It also waits while the server has made 10 or more requests to osu!droid in the last
+  minute, or osu!droid says few remain. The queue is in memory, so a restart drops it; the next scan
+  queues it again.
 
 Both dates are upper bounds: an improved score carries the date of the improvement. A medal whose
 threshold the history never adds up to keeps "First seen".

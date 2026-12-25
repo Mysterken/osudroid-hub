@@ -11,6 +11,7 @@
 import type { MedalDefinition } from '#lib/models/medal.ts';
 import { fetchUserFromApi, fetchUserScoresByDate } from '#lib/services/osudroidApi.ts';
 import logger from '#lib/utils/logger.ts';
+import { backgroundWait } from '#lib/utils/upstreamBudget.ts';
 import { getMedalSet } from './definitions.ts';
 import { yearsAfter } from './evaluate.ts';
 import { getStoredMedals, isDateChecked, saveScannerDate, saveServerDate } from './store.ts';
@@ -115,7 +116,8 @@ export async function datePlaycountMedals(uid: number): Promise<Set<string>> {
 				let rows = pages.get(page);
 				if (!rows) {
 					// Over budget is not a failure: a later visit asks again
-					if (!takeRequest()) break;
+					// Nor is a busy upstream: pages go first
+					if (backgroundWait() > 0 || !takeRequest()) break;
 					rows = await fetchUserScoresByDate(uid, page);
 					pages.set(page, rows);
 				}

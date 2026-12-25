@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCache } from '#lib/services/cache.ts';
+import { noteUpstreamRequest, resetUpstreamBudget } from '#lib/utils/upstreamBudget.ts';
 import { POST } from '../../../routes/api/users/[id]/analytics/+server.ts';
 import {
 	dateFromScan,
@@ -57,6 +58,7 @@ describe('reached-by dates', () => {
 		configureMedalsDbPath(path.join(dir, 'medals.db'));
 		resetDatingLimits();
 		clearCache();
+		resetUpstreamBudget();
 		uid++;
 		pages = [];
 		historyDown = false;
@@ -105,6 +107,16 @@ describe('reached-by dates', () => {
 		await dateFromScan(uid, scan);
 		expect(getStoredMedals(uid)).toEqual([]);
 		expect(pages).toEqual([]);
+	});
+
+	it('asks nothing while pages are using the allowance', async () => {
+		earn('plays-10');
+		for (let i = 0; i < 10; i++) noteUpstreamRequest();
+		await datePlaycountMedals(uid);
+		expect(pages).toEqual([]);
+		resetUpstreamBudget();
+		await datePlaycountMedals(uid);
+		expect(stored('plays-10')?.achievedAt).toBe(day(10));
 	});
 
 	it('stays within the upstream budget', async () => {
