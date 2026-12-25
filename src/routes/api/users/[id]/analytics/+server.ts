@@ -43,9 +43,14 @@ function saveSnapshot(uid: number, body: unknown): Response {
 	}
 
 	try {
-		saveSharedPlayerAnalytics({
+		// The stored totals are taken from the content
+		const { bestScores, checkedHashes, lastScoreId, hashesChecked } = parsedBody.output;
+		const highestId = Object.values(bestScores).reduce((max, b) => Math.max(max, b.id ?? 0), 0);
+		const stored = saveSharedPlayerAnalytics({
 			uid,
 			...parsedBody.output,
+			lastScoreId: Math.min(lastScoreId, highestId),
+			hashesChecked: Math.min(hashesChecked, checkedHashes.length),
 			stats: parsedBody.output.stats as unknown as AnalyticsStats
 		});
 		// Not awaited: saving the snapshot must not wait on upstream
@@ -55,6 +60,8 @@ function saveSnapshot(uid: number, body: unknown): Response {
 			uid,
 			scores.map(({ score, date }) => ({ score, date }))
 		);
+		// Said, so that the visitor is not told their scan was shared when it was not
+		if (stored === false) return invalid('A more complete snapshot is already stored', 409);
 		return Response.json({ ok: true });
 	} catch (err) {
 		logger.error({ err }, `❌ Failed to save shared analytics for UID ${uid}`);

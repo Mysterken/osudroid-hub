@@ -183,6 +183,16 @@ describe('snapshot upload', () => {
 		expect(Object.keys(getSharedPlayerAnalytics(uid)!.bestScores)).toHaveLength(10);
 	});
 
+	it('holds stored totals to the content, and says when nothing is stored', async () => {
+		const skewed = { ...snapshot(1), lastScoreId: 100, hashesChecked: 100 };
+		expect(await upload(skewed)).toBe(true);
+		expect(await upload(snapshot(10))).toBe(true);
+		expect(getSharedPlayerAnalytics(uid)!.lastScoreId).toBe(9);
+
+		expect(await upload(snapshot(5))).toBe(false);
+		expect(Object.keys(getSharedPlayerAnalytics(uid)!.bestScores)).toHaveLength(10);
+	});
+
 	it.each([
 		['list entries', JSON.stringify({ checkedHashes: Array(800_002).fill(0) })],
 		['objects', JSON.stringify({ ...snapshot(1), extra: Array(200_001).fill({}) })]

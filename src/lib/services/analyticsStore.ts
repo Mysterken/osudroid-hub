@@ -122,10 +122,12 @@ export function getSharedPlayerAnalytics(uid: number): SharedAnalyticsRecord | n
 	};
 }
 
-export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): void {
+/** Returns whether it was stored: an older or smaller snapshot than the one held is not. */
+export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): boolean {
 	const db = getDb();
-	db.prepare(
-		`INSERT INTO player_analytics (
+	const { changes } = db
+		.prepare(
+			`INSERT INTO player_analytics (
 			uid, mode, stats_json, last_score_id, pages_fetched, hashes_total, hashes_checked,
 			checked_hashes_json, raw_pp_plays_json, best_scores_json, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -148,19 +150,21 @@ export function saveSharedPlayerAnalytics(record: SharedAnalyticsRecord): void {
 			updated_at = excluded.updated_at
 		WHERE excluded.last_score_id >= player_analytics.last_score_id
 			OR excluded.hashes_checked >= player_analytics.hashes_checked`
-	).run(
-		record.uid,
-		record.mode,
-		JSON.stringify(record.stats),
-		record.lastScoreId,
-		record.pagesFetched,
-		record.hashesTotal,
-		record.hashesChecked,
-		JSON.stringify(record.checkedHashes),
-		JSON.stringify(record.rawPpPlays),
-		JSON.stringify(record.bestScores),
-		record.lastUpdated
-	);
+		)
+		.run(
+			record.uid,
+			record.mode,
+			JSON.stringify(record.stats),
+			record.lastScoreId,
+			record.pagesFetched,
+			record.hashesTotal,
+			record.hashesChecked,
+			JSON.stringify(record.checkedHashes),
+			JSON.stringify(record.rawPpPlays),
+			JSON.stringify(record.bestScores),
+			record.lastUpdated
+		);
+	return Number(changes) > 0;
 }
 
 export function upsertBeatmapLeaders(leaders: BeatmapLeaderRecord[]): number {
