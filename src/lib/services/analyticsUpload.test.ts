@@ -222,7 +222,7 @@ describe('snapshot upload', () => {
 		expect(addPart('a', uid, 'c', 0, 2, huge)).toMatchObject({ status: 413 });
 
 		resetUploads();
-		for (let i = 0; i < MAX_PENDING_UPLOADS; i++) addPart(`client-${i}`, uid, 'x', 0, 2, byte);
+		for (let i = 0; i < MAX_PENDING_UPLOADS; i++) addPart(`client-${i}`, uid, `x${i}`, 0, 2, byte);
 		expect(addPart('late', uid, 'x', 0, 2, byte)).toMatchObject({ status: 429 });
 
 		const bad = await fetchStub(`/api/users/${uid}/analytics?upload=zz&part=0&parts=999`, {
@@ -263,6 +263,12 @@ describe('snapshot upload', () => {
 		vi.advanceTimersByTime(IDLE_MS - 1_000);
 		expect(add('1', part)).toMatchObject({ status: 409 });
 		vi.useRealTimers();
+	});
+
+	it('keeps an upload together when the address changes between parts', () => {
+		const byte = new Uint8Array(1);
+		expect(addPart('a', uid, 'x', 0, 2, byte)).toEqual({ done: false });
+		expect(addPart('b', uid, 'x', 1, 2, byte)).toMatchObject({ done: true });
 	});
 
 	it('counts IPv6 addresses by subscriber and survives a missing header', () => {

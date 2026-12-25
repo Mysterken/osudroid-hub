@@ -1,7 +1,8 @@
 /**
  * Limits on the unauthenticated snapshot upload, and the parts of those sent in several requests.
  * They are counted per client address, never per player: the player in the URL is whoever the
- * caller says. Everything is held in memory with a fixed ceiling, and lost on restart.
+ * caller says. An unfinished upload is known by its player and its random id only: behind a CDN,
+ * one visitor's parts can come from different addresses. Everything is held in memory with a fixed ceiling, and lost on restart.
  */
 export const MAX_PARTS = 30;
 /** A player with 20,000 maps and thousands of first places needs about 10 MB. */
@@ -109,7 +110,7 @@ export function addPart(
 		if (now - upload.touched > IDLE_MS || now - upload.started > LIFETIME_MS) pending.delete(key);
 	}
 
-	const key = `${client}|${uid}|${id}`;
+	const key = `${uid}|${id}`;
 	let upload = pending.get(key);
 	if (!upload) {
 		if (part !== 0) return { error: 'Unknown upload', status: 409 };
