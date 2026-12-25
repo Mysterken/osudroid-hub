@@ -91,6 +91,16 @@ describe('medal system', () => {
 		expect(getMedalSet()).toBeNull();
 	});
 
+	// Root reads any file, whatever its mode
+	it.skipIf(process.getuid?.() === 0)('loads a file once its permissions are fixed', async () => {
+		write([def('a', plays(1))]);
+		fs.chmodSync(file, 0o000);
+		expect(getMedalSet()).toBeNull();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		fs.chmodSync(file, 0o644);
+		expect(getMedalSet()?.medals).toHaveLength(1);
+	});
+
 	it('rejects a category listed twice', () => {
 		const category = { id: 'c', name: { en: 'Cat', fr: 'Cat' } };
 		fs.writeFileSync(

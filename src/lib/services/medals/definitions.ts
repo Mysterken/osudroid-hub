@@ -29,7 +29,8 @@ export function getMedalSet(): MedalFile | null {
 		return current;
 	}
 
-	const next = `${stat.mtimeMs}:${stat.size}`;
+	// ctime too: fixing the permissions or owner of an unreadable file changes only that
+	const next = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
 	if (next === signature) return current;
 	signature = next;
 
