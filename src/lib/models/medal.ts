@@ -47,6 +47,7 @@ const scoreMetrics = [
 	'speed',
 	'mapRank',
 	'monthDay',
+	'rate',
 	'minute',
 	'accuracyTail',
 	'comboShort',
@@ -100,6 +101,12 @@ const ruleSchema = v.variant('type', [
 	v.object({ type: v.literal('tournament'), all: conditions(tournamentMetrics) }),
 	v.variant('check', [
 		v.object({ type: v.literal('builtin'), check: v.literal('combo-matches-uid') }),
+		v.object({ type: v.literal('builtin'), check: v.literal('registration-anniversary') }),
+		v.object({
+			type: v.literal('builtin'),
+			check: v.literal('palindrome-score'),
+			params: v.object({ min: v.number() })
+		}),
 		v.object({
 			type: v.literal('builtin'),
 			check: v.literal('repeated-digits'),
@@ -127,9 +134,14 @@ const medalSchema = v.object({
 	category: slug,
 	name: localizedText,
 	description: localizedText,
+	/**
+	 * Shown while the medal is locked, with the description behind a "reveal" control. A secret medal
+	 * with a hint also shows its name and icon; without one it shows nothing until earned.
+	 */
+	hint: v.optional(localizedText),
 	/** SVG file name inside the `icons/` folder next to the medal file. */
 	icon: v.optional(v.pipe(v.string(), v.regex(/^[a-z0-9-]+\.svg$/))),
-	/** Name and description stay hidden until the player earns it. */
+	/** Without a `hint`, name and description stay hidden until the player earns it. */
 	secret: v.optional(v.boolean(), false),
 	rule: ruleSchema
 });
@@ -158,6 +170,8 @@ export interface MedalView {
 	/** `null` for a secret medal that has not been earned. */
 	name: string | null;
 	description: string | null;
+	/** What to show instead of the description while the medal is locked. */
+	hint: string | null;
 	iconUrl: string | null;
 	earned: boolean;
 	/** Unix seconds: the qualifying play or event happened no later than this. */

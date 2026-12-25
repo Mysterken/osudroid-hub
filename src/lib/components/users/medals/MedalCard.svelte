@@ -6,6 +6,9 @@
 
 	let { medal, showState = false }: { medal: MedalView; showState?: boolean } = $props();
 
+	/** Locked medals with a hint keep their condition out of sight until asked. */
+	const teaser = $derived(medal.earned ? null : medal.hint);
+
 	const dateLine = $derived(
 		medal.achievedAt
 			? m.medals_earned_by({ date: formatDate(medal.achievedAt * 1000) })
@@ -36,7 +39,17 @@
 	</div>
 	<div class="min-w-0 flex-1">
 		<h3 class="text-sm font-bold break-words text-white">{medal.name ?? m.medals_secret()}</h3>
-		<p class="text-xs text-gray-300">{medal.description ?? m.medals_secret_description()}</p>
+		{#if teaser}
+			<p class="text-xs text-gray-300 italic">{teaser}</p>
+			<details class="text-xs">
+				<summary class="cursor-pointer py-1 font-semibold text-pink-400 hover:text-pink-300">
+					{m.medals_reveal()}<span class="sr-only">: {medal.name}</span>
+				</summary>
+				<p class="text-gray-300">{medal.description}</p>
+			</details>
+		{:else}
+			<p class="text-xs text-gray-300">{medal.description ?? m.medals_secret_description()}</p>
+		{/if}
 		{#if showState}
 			<p
 				class="mt-1 flex items-center gap-1 text-[11px] font-semibold {medal.earned

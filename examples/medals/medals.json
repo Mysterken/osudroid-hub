@@ -32,6 +32,19 @@
 			"rule": { "type": "score", "all": [{ "metric": "score", "op": "==", "value": 1234567 }] }
 		},
 		{
+			"id": "example-teaser",
+			"category": "getting-started",
+			"name": { "en": "Example: riddle", "fr": "Exemple : énigme" },
+			"hint": { "en": "Count down.", "fr": "Comptez à rebours." },
+			"description": {
+				"en": "A combo of exactly 321.",
+				"fr": "Un combo d'exactement 321."
+			},
+			"secret": true,
+			"icon": "example-square.svg",
+			"rule": { "type": "score", "all": [{ "metric": "combo", "op": "==", "value": 321 }] }
+		},
+		{
 			"id": "example-entrant",
 			"category": "events",
 			"name": { "en": "Example: took part", "fr": "Exemple : participation" },

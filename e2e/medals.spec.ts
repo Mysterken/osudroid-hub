@@ -15,7 +15,7 @@ test.describe('medals', () => {
 		await expect(page.getByRole('heading', { level: 2, name: 'Getting started' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Secret medal' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Example: hidden one' })).toHaveCount(0);
-		const icon = page.locator('img[src="/api/medals/icons/example-square.svg"]');
+		const icon = page.locator('img[src="/api/medals/icons/example-square.svg"]').first();
 		await expect(icon).toHaveJSProperty('naturalWidth', 64);
 	});
 
@@ -25,8 +25,20 @@ test.describe('medals', () => {
 		const secret = page.getByRole('heading', { name: 'Secret medal' });
 		const category = page.locator('details').filter({ has: secret });
 		await expect(secret).toBeVisible();
-		await category.locator('summary').click();
+		await category.locator('> summary').click();
 		await expect(secret).toBeHidden();
+	});
+
+	test('a locked hinted medal keeps its condition closed until asked', async ({ page }) => {
+		await page.goto(`${BASE}/medals`);
+
+		const card = page.getByRole('article').filter({ hasText: 'Example: riddle' });
+		await expect(card).toContainText('Count down.');
+		const condition = card.getByText('A combo of exactly');
+		await expect(condition).toBeHidden();
+		// A native disclosure: it opens from the keyboard
+		await card.locator('summary').press('Enter');
+		await expect(condition).toBeVisible();
 	});
 
 	test('a player sees earned and locked medals, with a date for earned ones', async ({ page }) => {
@@ -38,7 +50,7 @@ test.describe('medals', () => {
 		await expect(locked).toContainText('Locked');
 		// Other specs on this server may have earned this player more, so no exact count
 		await expect(
-			page.getByText(new RegExp(`Player #${PLAYER}\\s+·\\s+\\d of 4 earned`))
+			page.getByText(new RegExp(`Player #${PLAYER}\\s+·\\s+\\d of 5 earned`))
 		).toBeVisible();
 	});
 
@@ -63,7 +75,7 @@ test.describe('medals', () => {
 
 		await page.goto(`${BASE}/users/${PLAYER}`);
 
-		await expect(page.getByText(/\d of 4 earned/).first()).toBeVisible();
+		await expect(page.getByText(/\d of 5 earned/).first()).toBeVisible();
 
 		// The card closes the profile, below every list of plays, on desktop and on a phone
 		for (const size of [

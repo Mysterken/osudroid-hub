@@ -25,6 +25,11 @@ The full schema is in `src/lib/models/medal.ts`. Every `name` and `description` 
 `id` values are what the database stores: never reuse one for a different medal. Changing a rule
 does not take away medals already earned. `"secret": true` hides a medal until it is earned.
 
+A medal may also have a `hint` (`en` and `fr`). While it is locked, the hint is shown and the
+`description` sits behind a "Reveal condition" control; once earned, the description is shown. A
+secret medal with a hint shows its name and icon while locked. The description is sent to the browser,
+so it is discreet, not confidential.
+
 A rule is a list of conditions that must all hold. Each has a `metric`, an `op` and a `value`.
 Unknown data never satisfies a condition.
 
@@ -45,7 +50,8 @@ Unknown data never satisfies a condition.
 | `tournament` | the official tournament files            | `editions`, `wins`, `podiums`, `bestPlacement`, `staffed`, `qualifiers`, `matchScores`, `flawlessMatchScores`                                                    |
 
 Score metrics about the map, read from its MD5 and its "Artist - Title (Mapper) [Difficulty]" name:
-`map` (MD5), `artist`, `title`, `mapper`, `difficulty`, `name` ("Artist - Title"). Also `minute` (of
+`map` (MD5), `artist`, `title`, `mapper`, `difficulty`, `name` ("Artist - Title"). Also `rate` (the speed once DT, NC, HT and
+custom speed are all counted), `minute` (of
 the hour, UTC), `accuracyTail` (93.45% gives 345) and `comboShort`, the combo missing from the
 highest one, which needs `"maxCombo": { "<md5>": 1234 }` beside the conditions.
 

@@ -197,6 +197,28 @@ describe('medal system', () => {
 		expect(getStoredMedals(9)).toMatchObject([{ medalId: 'both', achievedAt: 200 }]);
 	});
 
+	it('names a locked secret that has a hint, and only then', () => {
+		const hint = { en: 'a nudge', fr: 'un indice' };
+		write([
+			def('teased', plays(999_999), { secret: true, hint }),
+			def('dark', plays(999_999), { secret: true })
+		]);
+		const [teased, dark] = getMedalView(null, 'fr').categories[0].medals;
+		expect(teased).toMatchObject({ name: 'teased fr', hint: 'un indice', description: 'd' });
+		expect(dark).toMatchObject({ name: null, hint: null, description: null });
+	});
+
+	it('passes profile facts to built-in checks', () => {
+		write([def('dated', { type: 'builtin', check: 'registration-anniversary' })]);
+		observeProfile({
+			UserId: 8,
+			Registered: '2019-06-01T10:00:00.000Z',
+			Top50Plays: [{ ScoreId: 1, PlayedDate: '2024-06-01T08:00:00.000Z' }],
+			Last50Scores: []
+		});
+		expect(getStoredMedals(8).map((s) => s.medalId)).toEqual(['dated']);
+	});
+
 	it('never throws into the caller', () => {
 		write([def('a', plays(1))]);
 		configureMedalsDbPath(dir); // a directory cannot be opened as a database

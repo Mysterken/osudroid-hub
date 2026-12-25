@@ -229,3 +229,50 @@ describe('map, sequence and collection rules', () => {
 		});
 	});
 });
+
+describe('speed and further built-in checks', () => {
+	const at = (iso: string) => Date.parse(iso) / 1000;
+
+	it('counts every speed mod towards the rate', () => {
+		const slow = medal('m', {
+			type: 'score',
+			all: [{ metric: 'rate', op: '<=', value: 0.8 }]
+		});
+		const earned = (over: Partial<ScoreFact>) =>
+			evaluateMedals([slow], { scores: [score(over)] }).length === 1;
+		expect(earned({ mods: ['HT'] })).toBe(true);
+		expect(earned({ mods: ['CS'], speed: 0.7 })).toBe(true);
+		expect(earned({ mods: ['DT', 'CS'], speed: 0.5 })).toBe(true);
+		expect(earned({ mods: ['NC', 'CS'], speed: 0.55 })).toBe(false);
+		expect(earned({ mods: [] })).toBe(false);
+		expect(earned({})).toBe(false);
+	});
+
+	it('applies a score check from its minimum', () => {
+		const rule = medal('m', {
+			type: 'builtin',
+			check: 'palindrome-score',
+			params: { min: 1000 }
+		});
+		const earned = (value: number) =>
+			evaluateMedals([rule], { scores: [score({ score: value })] }).length === 1;
+		expect(earned(12_321)).toBe(true);
+		expect(earned(1_221)).toBe(true);
+		expect(earned(12_345)).toBe(false);
+		expect(earned(121)).toBe(false);
+	});
+
+	it('applies a date check against the profile', () => {
+		const rule = medal('m', { type: 'builtin', check: 'registration-anniversary' });
+		const earned = (iso: string, registeredAt?: number) =>
+			evaluateMedals([rule], {
+				player: { registeredAt },
+				scores: [score({ date: at(iso) })]
+			}).length === 1;
+		const registered = at('2020-03-05T23:00:00Z');
+		expect(earned('2022-03-05T01:00:00Z', registered)).toBe(true);
+		expect(earned('2020-03-05T23:30:00Z', registered)).toBe(false);
+		expect(earned('2022-03-06T01:00:00Z', registered)).toBe(false);
+		expect(earned('2022-03-05T01:00:00Z')).toBe(false);
+	});
+});

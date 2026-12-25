@@ -56,6 +56,11 @@ const known = (value: number | null | undefined) => (value ? value : undefined);
 const percent = (fraction: number | undefined) =>
 	fraction === undefined ? undefined : fraction * 100;
 
+const unixTime = (iso: string | undefined) => {
+	const time = iso ? Date.parse(iso) : NaN;
+	return Number.isNaN(time) ? undefined : Math.floor(time / 1000);
+};
+
 const daysSince = (iso: string | undefined) => {
 	const time = iso ? Date.parse(iso) : NaN;
 	return Number.isNaN(time) ? undefined : Math.floor((Date.now() - time) / DAY_MS);
@@ -173,6 +178,7 @@ export function observeProfile(profile: Profile): void {
 					globalRank: known(profile.GlobalRank),
 					countryRank: known(profile.CountryRank),
 					accountAgeDays: daysSince(profile.Registered),
+					registeredAt: unixTime(profile.Registered),
 					daysSinceLogin: daysSince(profile.LastLogin)
 				},
 				scores: unique

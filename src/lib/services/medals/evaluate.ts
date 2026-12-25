@@ -9,6 +9,8 @@ export interface PlayerFacts {
 	/** Percentage, 0-100. */
 	accuracy?: number;
 	accountAgeDays?: number;
+	/** Unix seconds. */
+	registeredAt?: number;
 	daysSinceLogin?: number;
 }
 
@@ -115,10 +117,20 @@ function nameParts(filename = '') {
 	return { artist, title, mapper, difficulty, name: `${artist} - ${title}` };
 }
 
+/** How fast the map was played once every speed mod is counted. */
+function playRate({ mods, speed = 1 }: ScoreFact): number | undefined {
+	if (!mods) return undefined;
+	const doubleTime = mods.includes('DT') || mods.includes('NC') ? 1.5 : 1;
+	const halfTime = mods.includes('HT') ? 0.75 : 1;
+	return Math.round(speed * doubleTime * halfTime * 10_000) / 10_000;
+}
+
 function scoreValue(score: ScoreFact, metric: string, maxCombo?: MaxCombos): unknown {
 	switch (metric) {
 		case 'monthDay':
 			return monthDay(score.date);
+		case 'rate':
+			return playRate(score);
 		case 'minute':
 			return new Date(score.date * 1000).getUTCMinutes();
 		case 'accuracyTail':
@@ -239,6 +251,20 @@ function applyBuiltin(
 			const target = facts.uid % 1000 || 1000;
 			return firstScore(scores, (s) => s.combo === target);
 		}
+		case 'registration-anniversary': {
+			const registered = facts.player?.registeredAt;
+			if (registered === undefined) return undefined;
+			const year = (unix: number) => new Date(unix * 1000).getUTCFullYear();
+			return firstScore(
+				scores,
+				(s) => monthDay(s.date) === monthDay(registered) && year(s.date) > year(registered)
+			);
+		}
+		case 'palindrome-score':
+			return firstScore(scores, (s) => {
+				const digits = String(s.score ?? 0);
+				return (s.score ?? 0) >= rule.params.min && digits === [...digits].reverse().join('');
+			});
 		case 'repeated-digits':
 			return firstScore(
 				scores,

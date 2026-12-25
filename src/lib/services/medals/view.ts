@@ -41,11 +41,13 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 	const toView = (medal: (typeof set.medals)[number]): MedalView => {
 		const dates = earned.get(medal.id);
 		if (dates) earnedCount++;
-		const hidden = medal.secret && !dates;
+		// A hint is what lets a secret medal be listed by name before it is earned
+		const hidden = medal.secret && !medal.hint && !dates;
 		return {
 			id: medal.id,
 			name: hidden ? null : medal.name[locale],
 			description: hidden ? null : medal.description[locale],
+			hint: medal.hint?.[locale] ?? null,
 			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
 			earned: Boolean(dates),
 			achievedAt: dates?.achievedAt ?? null,
