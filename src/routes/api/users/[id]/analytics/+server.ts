@@ -4,7 +4,7 @@ import {
 	getSharedPlayerAnalytics,
 	saveSharedPlayerAnalytics
 } from '#lib/services/analyticsStore.ts';
-import { addPart, takeUpload, tooComplex } from '#lib/services/analyticsUpload.ts';
+import { addPart, clientKey, takeUpload, tooComplex } from '#lib/services/analyticsUpload.ts';
 import { dateFromScan } from '#lib/services/medals/dating.ts';
 import type { AnalyticsStats } from '#lib/models/analytics.ts';
 import logger from '#lib/utils/logger.ts';
@@ -63,12 +63,13 @@ function saveSnapshot(uid: number, body: unknown): Response {
 }
 
 /** A small snapshot comes as one JSON body; a big one in parts, named by the query string. */
-export const POST: RequestHandler = async ({ params, request, url }) => {
+export const POST: RequestHandler = async ({ params, request, url, getClientAddress }) => {
 	const parsedUid = v.safeParse(uidSchema, params.id);
 	if (!parsedUid.success) {
 		return invalid(parsedUid.issues[0]?.message ?? 'Invalid user ID');
 	}
 	const uid = Number(parsedUid.output);
+	const client = clientKey(getClientAddress);
 	let text: string;
 
 	if (url?.searchParams.has('upload')) {
@@ -81,12 +82,12 @@ export const POST: RequestHandler = async ({ params, request, url }) => {
 		} catch {
 			return invalid('Upload part too large', 413);
 		}
-		const result = addPart(uid, upload, part, parts, bytes);
+		const result = addPart(client, uid, upload, part, parts, bytes);
 		if ('error' in result) return invalid(result.error, result.status);
 		if (!result.done) return Response.json({ ok: true });
 		text = result.json;
 	} else {
-		if (!takeUpload(uid)) return invalid('Too many uploads', 429);
+		if (!takeUpload(client)) return invalid('Too many uploads', 429);
 		try {
 			text = await request.text();
 		} catch {

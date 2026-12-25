@@ -11,10 +11,13 @@ import {
 } from './analyticsStore.ts';
 import {
 	addPart,
+	clientKey,
+	IDLE_MS,
+	LIFETIME_MS,
 	MAX_PARTS,
 	MAX_PENDING_UPLOADS,
 	resetUploads,
-	UPLOADS_PER_PLAYER_PER_MINUTE
+	UPLOADS_PER_CLIENT_PER_MINUTE
 } from './analyticsUpload.ts';
 import { clearCache } from './cache.ts';
 import { resetDatingLimits } from './medals/dating.ts';
@@ -83,6 +86,7 @@ describe('snapshot upload', () => {
 	let dir: string;
 	let sizes: number[];
 	let uid = 500;
+	let address = '203.0.113.1';
 
 	/** Send requests of this app to the route, and answer the profile as upstream would. */
 	const fetchStub = async (input: string | URL | Request, init?: RequestInit) => {
@@ -100,7 +104,8 @@ describe('snapshot upload', () => {
 		}
 		const request = new Request(url, init);
 		sizes.push((await request.clone().arrayBuffer()).byteLength);
-		return POST({ params: { id: String(uid) }, request, url } as never);
+		const getClientAddress = () => address;
+		return POST({ params: { id: String(uid) }, request, url, getClientAddress } as never);
 	};
 
 	const upload = (data: unknown) =>
@@ -131,6 +136,7 @@ describe('snapshot upload', () => {
 		configureMedalsDbPath(path.join(dir, 'medals.db'));
 		configureAnalyticsDbPath(path.join(dir, 'analytics.db'));
 		resetUploads();
+		address = '203.0.113.1';
 		resetDatingLimits();
 		clearCache();
 		uid++;
@@ -171,7 +177,7 @@ describe('snapshot upload', () => {
 	it('leaves the stored snapshot alone when an upload stops or is invalid', async () => {
 		await upload(snapshot(10));
 		const bytes = new TextEncoder().encode(JSON.stringify(snapshot(3000)));
-		expect(addPart(uid, 'a', 0, 3, bytes.slice(0, PART_BYTES))).toEqual({ done: false });
+		expect(addPart('c', uid, 'a', 0, 3, bytes.slice(0, PART_BYTES))).toEqual({ done: false });
 		expect(await upload({ ...snapshot(MAPS), lastUpdated: 'no' })).toBe(false);
 
 		expect(Object.keys(getSharedPlayerAnalytics(uid)!.bestScores)).toHaveLength(10);
@@ -197,29 +203,67 @@ describe('snapshot upload', () => {
 		expect(await upload({ ...big, stats: { ...big.stats, timeline } })).toBe(false);
 	});
 
-	it('bounds parts, size, pending uploads and uploads per player', async () => {
+	it('bounds parts, size and pending uploads', async () => {
 		const byte = new Uint8Array(1);
-		expect(addPart(uid, 'a', 1, 2, byte)).toMatchObject({ status: 409 });
-		expect(addPart(uid, 'b', 0, 3, byte)).toEqual({ done: false });
-		expect(addPart(uid, 'b', 2, 3, byte)).toMatchObject({ status: 409 });
-		expect(addPart(uid, 'c', 0, 2, new Uint8Array(13_000_000))).toMatchObject({ status: 413 });
+		expect(addPart('a', uid, 'a', 1, 2, byte)).toMatchObject({ status: 409 });
+		expect(addPart('a', uid, 'b', 0, 3, byte)).toEqual({ done: false });
+		expect(addPart('a', uid, 'b', 2, 3, byte)).toMatchObject({ status: 409 });
+		const huge = new Uint8Array(13_000_000);
+		expect(addPart('a', uid, 'c', 0, 2, huge)).toMatchObject({ status: 413 });
 
 		resetUploads();
-		for (let i = 0; i < UPLOADS_PER_PLAYER_PER_MINUTE; i++) {
-			expect(addPart(uid, `p${i}`, 0, 2, byte)).toEqual({ done: false });
-		}
-		expect(addPart(uid, 'more', 0, 2, byte)).toMatchObject({ status: 429 });
-		expect(await upload(snapshot(10))).toBe(false);
-
-		resetUploads();
-		for (let i = 0; i < MAX_PENDING_UPLOADS; i++) addPart(i, 'x', 0, 2, byte);
-		expect(addPart(99, 'x', 0, 2, byte)).toMatchObject({ status: 429 });
+		for (let i = 0; i < MAX_PENDING_UPLOADS; i++) addPart(`client-${i}`, uid, 'x', 0, 2, byte);
+		expect(addPart('late', uid, 'x', 0, 2, byte)).toMatchObject({ status: 429 });
 
 		const bad = await fetchStub(`/api/users/${uid}/analytics?upload=zz&part=0&parts=999`, {
 			method: 'POST',
 			body: byte
 		});
 		expect(bad.status).toBe(400);
-		expect(MAX_PARTS).toBeGreaterThanOrEqual(20);
+		expect(MAX_PARTS).toBeGreaterThanOrEqual(30);
+	});
+
+	it('limits the caller, not the player named in the request', async () => {
+		address = '198.51.100.7';
+		for (let i = 0; i < UPLOADS_PER_CLIENT_PER_MINUTE; i++) {
+			expect(await upload({})).toBe(false);
+		}
+		const flooded = await fetchStub(`/api/users/${uid}/analytics`, { method: 'POST', body: '{}' });
+		expect(flooded.status).toBe(429);
+
+		// Someone else can still share that very player
+		address = '203.0.113.2';
+		expect(await upload(snapshot(10))).toBe(true);
+	});
+
+	it('lets one address hold only two slots, and no upload forever', () => {
+		vi.useFakeTimers();
+		const byte = new Uint8Array(1);
+		const add = (id: string, part: number) => addPart('a', uid, id, part, MAX_PARTS, byte);
+		expect(add('1', 0)).toEqual({ done: false });
+		expect(add('2', 0)).toEqual({ done: false });
+		expect(add('3', 0)).toMatchObject({ status: 429 });
+
+		// Fed often enough never to be idle, dropped all the same
+		let part = 1;
+		for (; part * (IDLE_MS - 1_000) <= LIFETIME_MS; part++) {
+			vi.advanceTimersByTime(IDLE_MS - 1_000);
+			expect(add('1', part)).toEqual({ done: false });
+		}
+		vi.advanceTimersByTime(IDLE_MS - 1_000);
+		expect(add('1', part)).toMatchObject({ status: 409 });
+		vi.useRealTimers();
+	});
+
+	it('counts IPv6 addresses by subscriber and survives a missing header', () => {
+		const of = (address: string) => clientKey(() => address);
+		expect(of('2001:db8:1:2:aaaa::1')).toBe(of('2001:0db8:0001:0002:ffff:1:2:3'));
+		expect(of('2001:db8:1:3::1')).not.toBe(of('2001:db8:1:2::1'));
+		expect(of('::ffff:192.0.2.9')).toBe('192.0.2.9');
+		expect(
+			clientKey(() => {
+				throw new Error('header absent');
+			})
+		).toBe('unknown');
 	});
 });

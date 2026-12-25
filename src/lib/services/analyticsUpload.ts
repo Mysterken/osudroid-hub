@@ -1,29 +1,36 @@
 /**
  * Limits on the unauthenticated snapshot upload, and the parts of those sent in several requests.
- * Everything is held in memory with a fixed ceiling, and lost on restart: the browser sends again.
+ * They are counted per client address, never per player: the player in the URL is whoever the
+ * caller says. Everything is held in memory with a fixed ceiling, and lost on restart.
  */
 export const MAX_PARTS = 30;
 /** A player with 20,000 maps and thousands of first places needs about 10 MB. */
 export const MAX_UPLOAD_BYTES = 12_000_000;
 /** All unfinished uploads together. */
 export const MAX_BUFFERED_BYTES = 30_000_000;
+export const MAX_PENDING_UPLOADS = 8;
+export const MAX_PENDING_PER_CLIENT = 2;
+export const UPLOADS_PER_CLIENT_PER_MINUTE = 10;
+/** A backstop against many addresses at once. */
+export const UPLOADS_PER_MINUTE = 120;
+/** An upload whose next part does not come is dropped. */
+export const IDLE_MS = 30_000;
+/** However steadily its parts come. */
+export const LIFETIME_MS = 120_000;
 const MAX_CONTAINERS = 200_000;
 const MAX_SEPARATORS = 800_000;
-export const MAX_PENDING_UPLOADS = 8;
-export const UPLOADS_PER_PLAYER_PER_MINUTE = 6;
-export const UPLOADS_PER_MINUTE = 30;
-/** An upload whose next part does not come is dropped. */
-const IDLE_MS = 30_000;
 
 interface Pending {
+	client: string;
 	total: number;
 	parts: Uint8Array[];
 	size: number;
+	started: number;
 	touched: number;
 }
 
 const pending = new Map<string, Pending>();
-let starts: Array<{ uid: number; time: number }> = [];
+let starts: Array<{ client: string; time: number }> = [];
 
 /**
  * Whether `json` holds far more values than a real snapshot. Counted before parsing; brackets and
@@ -40,22 +47,48 @@ export function tooComplex(json: string): boolean {
 	return containers > MAX_CONTAINERS || separators > MAX_SEPARATORS;
 }
 
+/**
+ * What the limits count an address as: IPv6 by its /64, the block one subscriber holds. The
+ * address comes from the adapter, which reads a proxy header only when told to (`ADDRESS_HEADER`).
+ */
+export function clientKey(getAddress: (() => string) | undefined): string {
+	let address: string;
+	try {
+		address = getAddress?.() || 'unknown';
+	} catch {
+		// The configured header is missing: the request did not come through the proxy
+		return 'unknown';
+	}
+	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+	if (mapped) return mapped[1];
+	if (!address.includes(':')) return address;
+	const [head, tail = ''] = address.split('%')[0].split('::');
+	const left = head ? head.split(':') : [];
+	const right = tail ? tail.split(':') : [];
+	const zeros = address.includes('::') ? Math.max(0, 8 - left.length - right.length) : 0;
+	const groups = [...left, ...Array<string>(zeros).fill('0'), ...right];
+	return groups
+		.slice(0, 4)
+		.map((group) => parseInt(group, 16).toString(16))
+		.join(':');
+}
+
 export function resetUploads(): void {
 	pending.clear();
 	starts = [];
 }
 
-/** Count one more upload, unless this player or everyone has sent too many. */
-export function takeUpload(uid: number): boolean {
+/** Count one more upload, unless this address or everyone has sent too many. */
+export function takeUpload(client: string): boolean {
 	const now = Date.now();
 	starts = starts.filter((s) => now - s.time < 60_000);
 	if (
 		starts.length >= UPLOADS_PER_MINUTE ||
-		starts.filter((s) => s.uid === uid).length >= UPLOADS_PER_PLAYER_PER_MINUTE
+		starts.filter((s) => s.client === client).length >= UPLOADS_PER_CLIENT_PER_MINUTE
 	) {
 		return false;
 	}
-	starts.push({ uid, time: now });
+	starts.push({ client, time: now });
 	return true;
 }
 
@@ -64,6 +97,7 @@ export type PartResult =
 
 /** Add the next part of an upload. Parts come in order; the last one returns the whole text. */
 export function addPart(
+	client: string,
 	uid: number,
 	id: string,
 	part: number,
@@ -72,17 +106,22 @@ export function addPart(
 ): PartResult {
 	const now = Date.now();
 	for (const [key, upload] of pending) {
-		if (now - upload.touched > IDLE_MS) pending.delete(key);
+		if (now - upload.touched > IDLE_MS || now - upload.started > LIFETIME_MS) pending.delete(key);
 	}
 
-	const key = `${uid}:${id}`;
+	const key = `${client}|${uid}|${id}`;
 	let upload = pending.get(key);
 	if (!upload) {
 		if (part !== 0) return { error: 'Unknown upload', status: 409 };
-		if (pending.size >= MAX_PENDING_UPLOADS || !takeUpload(uid)) {
+		const mine = [...pending.values()].filter((other) => other.client === client).length;
+		if (
+			pending.size >= MAX_PENDING_UPLOADS ||
+			mine >= MAX_PENDING_PER_CLIENT ||
+			!takeUpload(client)
+		) {
 			return { error: 'Too many uploads', status: 429 };
 		}
-		upload = { total, parts: [], size: 0, touched: now };
+		upload = { client, total, parts: [], size: 0, started: now, touched: now };
 		pending.set(key, upload);
 	}
 	if (part !== upload.parts.length || total !== upload.total) {

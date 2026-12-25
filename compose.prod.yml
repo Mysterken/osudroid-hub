@@ -8,6 +8,10 @@ services:
       - .env
     environment:
       - NODE_ENV=production
+      # Caddy is the only way in and overwrites X-Forwarded-For with the address it saw, so the
+      # upload limits can count visitors instead of the proxy
+      - ADDRESS_HEADER=X-Forwarded-For
+      - XFF_DEPTH=1
     volumes:
       - data-cache:/app/data
     networks:
