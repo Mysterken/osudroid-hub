@@ -272,3 +272,40 @@ export function pruneFirstPlaceCandidates(
 
 	return { confirmed, skipped, toVerify };
 }
+
+/** The size of a stored snapshot, without loading it. */
+export function getSharedAnalyticsSize(uid: number): number | null {
+	const row = getDb()
+		.prepare(
+			`SELECT length(CAST(stats_json AS BLOB)) + length(CAST(checked_hashes_json AS BLOB))
+			   + length(CAST(raw_pp_plays_json AS BLOB)) + length(CAST(best_scores_json AS BLOB)) AS size
+			 FROM player_analytics WHERE uid = ?`
+		)
+		.get(uid) as { size: number } | undefined;
+	return row?.size ?? null;
+}
+
+/**
+ * The JSON of `getSharedPlayerAnalytics`, put together by SQLite: nothing is parsed, and a large
+ * snapshot is held once, outside the JavaScript heap.
+ */
+export function getSharedAnalyticsJson(uid: number): Uint8Array | null {
+	const row = getDb()
+		.prepare(
+			`SELECT CAST('{"uid":' || uid
+			   || ',"mode":"' || CASE mode WHEN 'quick' THEN 'quick' ELSE 'deep' END
+			   || '","stats":' || stats_json
+			   || ',"lastScoreId":' || last_score_id
+			   || ',"pagesFetched":' || pages_fetched
+			   || ',"hashesTotal":' || hashes_total
+			   || ',"hashesChecked":' || hashes_checked
+			   || ',"checkedHashes":' || checked_hashes_json
+			   || ',"rawPpPlays":' || raw_pp_plays_json
+			   || ',"bestScores":' || best_scores_json
+			   || ',"lastUpdated":' || updated_at
+			   || '}' AS BLOB) AS json
+			 FROM player_analytics WHERE uid = ?`
+		)
+		.get(uid) as { json: Uint8Array } | undefined;
+	return row?.json ?? null;
+}
