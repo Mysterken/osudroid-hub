@@ -277,8 +277,8 @@ export function pruneFirstPlaceCandidates(
 export function getSharedAnalyticsSize(uid: number): number | null {
 	const row = getDb()
 		.prepare(
-			`SELECT length(CAST(stats_json AS BLOB)) + length(CAST(checked_hashes_json AS BLOB))
-			   + length(CAST(raw_pp_plays_json AS BLOB)) + length(CAST(best_scores_json AS BLOB)) AS size
+			`SELECT octet_length(stats_json) + octet_length(checked_hashes_json)
+			   + octet_length(raw_pp_plays_json) + octet_length(best_scores_json) AS size
 			 FROM player_analytics WHERE uid = ?`
 		)
 		.get(uid) as { size: number } | undefined;

@@ -24,7 +24,8 @@ export const GET: RequestHandler = async ({ params, request, platform, getClient
 
 	const uid = Number(parsed.output);
 	const download = openDownload(uid, clientKey(getClientAddress, request.headers), () =>
-		(platform as { req?: IncomingMessage } | undefined)?.req?.socket.destroy()
+		// Reset rather than closed, which also frees what is still unsent
+		(platform as { req?: IncomingMessage } | undefined)?.req?.socket.resetAndDestroy()
 	);
 	if (download.status === 404) {
 		return Response.json({ error: 'No shared analytics found' }, { status: 404 });

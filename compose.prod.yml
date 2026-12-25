@@ -12,6 +12,10 @@ services:
       # upload limits can count visitors instead of the proxy
       - ADDRESS_HEADER=X-Forwarded-For
       - XFF_DEPTH=1
+    # Bounds the kernel memory each connection can use, which counts against mem_limit. The app
+    # cannot set this itself.
+    sysctls:
+      net.ipv4.tcp_wmem: '4096 16384 262144'
     volumes:
       - data-cache:/app/data
     networks:

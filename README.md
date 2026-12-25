@@ -94,6 +94,11 @@ App will be available at `http://localhost:5173`
 docker compose -f compose.prod.yml up --build -d
 ```
 
+The limits on shared scans count visitors by address. The app expects one reverse proxy which
+overwrites `X-Forwarded-For` (`ADDRESS_HEADER` and `XFF_DEPTH` in `compose.prod.yml`). When the
+address that proxy saw is Cloudflare's, the visitor's is read from `CF-Connecting-IP`; do not remove
+that header in Cloudflare. Keep the `sysctls` entry of `compose.prod.yml` in other setups too.
+
 App will be available at `http://127.0.0.1:3000`
 
 ## 🛠 Tech Stack
