@@ -91,6 +91,15 @@ describe('medal system', () => {
 		expect(getMedalSet()).toBeNull();
 	});
 
+	it('rejects a category listed twice', () => {
+		const category = { id: 'c', name: { en: 'Cat', fr: 'Cat' } };
+		fs.writeFileSync(
+			file,
+			JSON.stringify({ categories: [category, category], medals: [def('a', plays(1))] })
+		);
+		expect(getMedalSet()).toBeNull();
+	});
+
 	it('awards from a profile, keeping the earliest date across observations', () => {
 		write([def('plays', plays(100)), def('combo', combo(500))]);
 		const play = (id: number, PlayedDate: string) => ({

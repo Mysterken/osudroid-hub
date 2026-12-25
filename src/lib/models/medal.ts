@@ -154,6 +154,10 @@ export const medalFileSchema = v.pipe(
 		medals: v.array(medalSchema)
 	}),
 	v.check(
+		({ categories }) => new Set(categories.map((c) => c.id)).size === categories.length,
+		'Category ids must be unique'
+	),
+	v.check(
 		({ medals }) => new Set(medals.map((m) => m.id)).size === medals.length,
 		'Medal ids must be unique'
 	),
