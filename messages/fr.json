@@ -578,6 +578,7 @@
 	"medals_earned": "Obtenue",
 	"medals_locked": "Verrouillée",
 	"medals_earned_by": "Obtenue au plus tard le {date}",
+	"medals_reached_by": "Atteint au plus tard le {date}",
 	"medals_first_seen": "Vue pour la première fois le {date}",
 	"medals_secret": "Médaille secrète",
 	"medals_secret_count": "Encore verrouillées : {count}. Gagnez-en une pour la découvrir.",

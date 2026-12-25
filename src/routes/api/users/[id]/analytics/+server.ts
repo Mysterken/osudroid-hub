@@ -4,6 +4,7 @@ import {
 	getSharedPlayerAnalytics,
 	saveSharedPlayerAnalytics
 } from '#lib/services/analyticsStore.ts';
+import { dateFromScan } from '#lib/services/medals/dating.ts';
 import type { AnalyticsStats } from '#lib/models/analytics.ts';
 import logger from '#lib/utils/logger.ts';
 import { sharedAnalyticsSaveSchema, uidSchema } from '#lib/validation/apiSchemas.ts';
@@ -57,6 +58,8 @@ export const POST: RequestHandler = async ({ params, request }) => {
 			...parsedBody.output,
 			stats: parsedBody.output.stats as unknown as AnalyticsStats
 		});
+		// Not awaited: saving the snapshot must not wait on upstream
+		void dateFromScan(uid, Object.values(parsedBody.output.bestScores));
 		return Response.json({ ok: true });
 	} catch (err) {
 		logger.error({ err }, `❌ Failed to save shared analytics for UID ${uid}`);

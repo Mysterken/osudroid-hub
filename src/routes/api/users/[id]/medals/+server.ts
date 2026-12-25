@@ -2,9 +2,10 @@ import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { uidSchema } from '#lib/validation/apiSchemas.ts';
 import { toLocale } from '#lib/paraglide/runtime.js';
+import { datePlaycountMedals } from '#lib/services/medals/dating.ts';
 import { getMedalView } from '#lib/services/medals/view.ts';
 
-export const GET: RequestHandler = ({ params, url }) => {
+export const GET: RequestHandler = async ({ params, url }) => {
 	const parsed = v.safeParse(uidSchema, params.id);
 	if (!parsed.success) {
 		return Response.json(
@@ -14,5 +15,7 @@ export const GET: RequestHandler = ({ params, url }) => {
 	}
 
 	const locale = toLocale(url.searchParams.get('locale')) ?? 'en';
-	return Response.json(getMedalView(Number(parsed.output), locale));
+	const uid = Number(parsed.output);
+	await datePlaycountMedals(uid);
+	return Response.json(getMedalView(uid, locale));
 };

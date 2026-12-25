@@ -1,6 +1,7 @@
 import type { MedalPageView, MedalView } from '#lib/models/medal.ts';
 import type { Locale } from '#lib/paraglide/runtime.js';
 import logger from '#lib/utils/logger.ts';
+import { milestoneOf } from './dating.ts';
 import { getMedalSet } from './definitions.ts';
 import { evaluateMedals } from './evaluate.ts';
 import { getStoredMedals, type StoredMedal } from './store.ts';
@@ -55,6 +56,7 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 			hint: medal.hint?.[locale] ?? null,
 			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
 			earned: Boolean(dates),
+			milestone: Boolean(dates && milestoneOf(medal)),
 			achievedAt: dates?.achievedAt ?? null,
 			firstSeenAt: dates?.firstSeenAt ?? null
 		};

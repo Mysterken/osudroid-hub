@@ -179,6 +179,8 @@ export interface MedalView {
 	hint: string | null;
 	iconUrl: string | null;
 	earned: boolean;
+	/** A play count or ranked score medal: its date says "reached by". */
+	milestone?: boolean;
 	/** Unix seconds: the qualifying play or event happened no later than this. */
 	achievedAt: number | null;
 	/** Unix seconds: when this hub first saw the player qualify. */

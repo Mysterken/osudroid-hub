@@ -14,7 +14,9 @@
 
 	const dateLine = $derived(
 		medal.achievedAt
-			? m.medals_earned_by({ date: formatDate(medal.achievedAt * 1000) })
+			? (medal.milestone ? m.medals_reached_by : m.medals_earned_by)({
+					date: formatDate(medal.achievedAt * 1000)
+				})
 			: medal.firstSeenAt
 				? m.medals_first_seen({ date: formatDate(medal.firstSeenAt * 1000) })
 				: null

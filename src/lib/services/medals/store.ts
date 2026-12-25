@@ -51,6 +51,12 @@ function getDb(): DatabaseSync {
 			score_id INTEGER NOT NULL,
 			PRIMARY KEY (uid, medal_id, map, value)
 		) WITHOUT ROWID;
+		CREATE TABLE IF NOT EXISTS medal_date_checks (
+			uid INTEGER NOT NULL,
+			medal_id TEXT NOT NULL,
+			checked_at INTEGER NOT NULL,
+			PRIMARY KEY (uid, medal_id)
+		) WITHOUT ROWID;
 	`);
 	db = opened;
 	return db;
@@ -114,4 +120,40 @@ export function getStoredMedals(uid: number): StoredMedal[] {
 			 FROM player_medals WHERE uid = ?`
 		)
 		.all(uid) as unknown as StoredMedal[];
+}
+
+/** Whether upstream has already been asked when this medal was reached. */
+export function isDateChecked(uid: number, medalId: string): boolean {
+	return Boolean(
+		getDb()
+			.prepare('SELECT 1 FROM medal_date_checks WHERE uid = ? AND medal_id = ?')
+			.get(uid, medalId)
+	);
+}
+
+/**
+ * A date read from upstream by the server, which replaces a scanned one. It is kept only when it says
+ * more than the day the medal was first seen.
+ */
+export function saveServerDate(uid: number, medalId: string, date: number): void {
+	const database = getDb();
+	database
+		.prepare(
+			`UPDATE player_medals SET achieved_at = ?, score_id = NULL
+			 WHERE uid = ? AND medal_id = ? AND ? < first_seen_at`
+		)
+		.run(date, uid, medalId, date);
+	database
+		.prepare('INSERT OR REPLACE INTO medal_date_checks VALUES (?, ?, ?)')
+		.run(uid, medalId, Math.floor(Date.now() / 1000));
+}
+
+/** An untrusted date: it can only move an already earned medal earlier. */
+export function saveScannerDate(uid: number, medalId: string, date: number): void {
+	getDb()
+		.prepare(
+			`UPDATE player_medals SET achieved_at = ?
+			 WHERE uid = ? AND medal_id = ? AND ? < COALESCE(achieved_at, first_seen_at)`
+		)
+		.run(date, uid, medalId, date);
 }

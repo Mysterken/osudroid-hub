@@ -242,6 +242,25 @@ export async function fetchUserTopScoresFromApi(
 	});
 }
 
+/** One page of a player's best scores, newest first. */
+export async function fetchUserScoresByDate(uid: number, page: number): Promise<BeatmapScore[]> {
+	const key = `osudroid:user:datescores:${uid}:page=${page}`;
+	const ttl = 15 * 60 * 1000; // 15 minutes
+
+	return wrapCache(key, ttl, async () => {
+		try {
+			logger.debug(`Fetching scores by date from osu!droid API: uid=${uid}, page=${page}`);
+			const scores = await httpGetJson<BeatmapScore[]>(`${API_BASE_URL}/score-search`, {
+				params: { uid, order: 'date', page }
+			});
+			if (!Array.isArray(scores)) throw new ApiError('Unexpected score-search response');
+			return scores;
+		} catch (error: unknown) {
+			handleScoreSearchError(error, `uid ${uid}`);
+		}
+	});
+}
+
 export async function fetchBeatmapLeaderboardFromGameApi(
 	hash: string,
 	type: 'score' | 'pp' = 'score',
