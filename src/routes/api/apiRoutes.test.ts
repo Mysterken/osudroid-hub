@@ -22,6 +22,8 @@ const osuApiMock = vi.hoisted(() => ({
 	getBeatmapset: vi.fn()
 }));
 const analyticsStoreMock = vi.hoisted(() => ({
+	getSharedAnalyticsSize: vi.fn(),
+	getSharedAnalyticsJson: vi.fn(),
 	getSharedPlayerAnalytics: vi.fn(),
 	saveSharedPlayerAnalytics: vi.fn(),
 	pruneFirstPlaceCandidates: vi.fn(),
@@ -216,9 +218,10 @@ describe('API routes', () => {
 	});
 
 	it('GET/POST /api/users/[id]/analytics validates payloads and delegates to analyticsStore', async () => {
-		analyticsStoreMock.getSharedPlayerAnalytics.mockReturnValueOnce(null);
+		analyticsStoreMock.getSharedAnalyticsSize.mockReturnValueOnce(null);
 		const notFound = await getUserAnalytics({
-			params: { id: '42' }
+			params: { id: '42' },
+			request: new Request('http://localhost/api/users/42/analytics')
 		} as Parameters<typeof getUserAnalytics>[0]);
 		expect(notFound.status).toBe(404);
 
