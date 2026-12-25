@@ -105,8 +105,81 @@ export const batchBeatmapsBodySchema = v.object({
 	)
 });
 
+// A snapshot comes from anyone, so every list and record is bounded and no unknown key is kept
+
+const MAX_MAPS = 50_000;
+const shortText = v.pipe(v.string(), v.maxLength(512));
+const unknownNumber = v.nullish(v.number());
+const unknownText = v.nullish(shortText);
+
+function boundedRecord<T extends v.GenericSchema>(value: T, maxEntries: number) {
+	return v.pipe(v.record(shortText, value), v.maxEntries(maxEntries));
+}
+
+const modSchema = v.nullable(
+	v.union([
+		shortText,
+		v.object({
+			acronym: shortText,
+			settings: v.nullish(boundedRecord(v.union([v.number(), v.boolean(), shortText]), 16))
+		})
+	])
+);
+const modsSchema = v.nullish(v.pipe(v.array(modSchema), v.maxLength(32)));
+
+/** A score-search row, kept for the record plays. */
+const scoreRowSchema = v.object({
+	id: unknownNumber,
+	uid: unknownNumber,
+	username: unknownText,
+	filename: unknownText,
+	score: unknownNumber,
+	combo: unknownNumber,
+	mark: unknownText,
+	mode: v.nullish(v.union([v.number(), shortText])),
+	mods: modsSchema,
+	accuracy: unknownNumber,
+	perfect: unknownNumber,
+	geki: unknownNumber,
+	good: unknownNumber,
+	katu: unknownNumber,
+	bad: unknownNumber,
+	miss: unknownNumber,
+	sliderHeadHit: unknownNumber,
+	sliderTickHit: unknownNumber,
+	sliderRepeatHit: unknownNumber,
+	sliderEndHit: unknownNumber,
+	date: unknownNumber,
+	hash: unknownText,
+	pp: unknownNumber,
+	ppMultiplier: unknownNumber
+});
+
+const firstPlaceSchema = v.object({
+	Hash: unknownText,
+	Filename: unknownText,
+	MapAccuracy: unknownNumber,
+	MapBad: unknownNumber,
+	MapCombo: unknownNumber,
+	MapGeki: unknownNumber,
+	MapGood: unknownNumber,
+	MapKatu: unknownNumber,
+	MapMiss: unknownNumber,
+	MapPP: unknownNumber,
+	MapPerfect: unknownNumber,
+	MapRank: unknownText,
+	MapScore: unknownNumber,
+	Mods: modsSchema,
+	PlayedDate: unknownText,
+	ScoreId: unknownNumber,
+	SliderEndHit: unknownNumber,
+	SliderHeadHit: unknownNumber,
+	SliderRepeatHit: unknownNumber,
+	SliderTickHit: unknownNumber
+});
+
 const rawPpPlaySchema = v.object({
-	hash: v.string(),
+	hash: shortText,
 	date: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	pp: v.pipe(v.number(), v.minValue(0))
 });
@@ -125,12 +198,12 @@ const bestScoreSummarySchema = v.object({
 
 export const sharedAnalyticsSaveSchema = v.object({
 	mode: v.picklist(['quick', 'deep']),
-	stats: v.looseObject({
+	stats: v.object({
 		playCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
 		maxCombo: v.pipe(v.number(), v.integer(), v.minValue(0)),
-		maxComboPlay: v.nullable(v.record(v.string(), v.unknown())),
-		highestScore: v.nullable(v.record(v.string(), v.unknown())),
-		grades: v.record(v.string(), v.number()),
+		maxComboPlay: v.nullable(scoreRowSchema),
+		highestScore: v.nullable(scoreRowSchema),
+		grades: boundedRecord(v.number(), 32),
 		hits: v.object({
 			perfect: v.number(),
 			geki: v.number(),
@@ -139,34 +212,32 @@ export const sharedAnalyticsSaveSchema = v.object({
 			bad: v.number(),
 			miss: v.number()
 		}),
-		mods: v.record(
-			v.string(),
+		mods: boundedRecord(
 			v.object({
 				count: v.number(),
 				ppCount: v.number(),
 				totalPp: v.number(),
 				avgPp: v.number()
-			})
+			}),
+			2_000
 		),
-		timeline: v.record(v.string(), v.number()),
-		ppTimeline: v.array(
-			v.object({
-				date: v.number(),
-				cumulativePp: v.number()
-			})
+		timeline: boundedRecord(v.number(), 1_000),
+		ppTimeline: v.pipe(
+			v.array(v.object({ date: v.number(), cumulativePp: v.number() })),
+			v.maxLength(1_000)
 		),
-		mappers: v.record(v.string(), v.number()),
-		artists: v.record(v.string(), v.number()),
-		firstPlaces: v.pipe(v.array(v.record(v.string(), v.unknown())), v.maxLength(20_000)),
+		mappers: boundedRecord(v.number(), 30_000),
+		artists: boundedRecord(v.number(), 30_000),
+		firstPlaces: v.pipe(v.array(firstPlaceSchema), v.maxLength(20_000)),
 		duplicateHashes: v.pipe(v.number(), v.integer(), v.minValue(0))
 	}),
 	lastScoreId: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	pagesFetched: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	hashesTotal: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	hashesChecked: v.pipe(v.number(), v.integer(), v.minValue(0)),
-	checkedHashes: v.pipe(v.array(beatmapHashSchema), v.maxLength(50_000)),
-	rawPpPlays: v.pipe(v.array(rawPpPlaySchema), v.maxLength(50_000)),
-	bestScores: v.record(v.string(), bestScoreSummarySchema),
+	checkedHashes: v.pipe(v.array(beatmapHashSchema), v.maxLength(MAX_MAPS)),
+	rawPpPlays: v.pipe(v.array(rawPpPlaySchema), v.maxLength(MAX_MAPS)),
+	bestScores: boundedRecord(bestScoreSummarySchema, MAX_MAPS),
 	lastUpdated: v.pipe(v.number(), v.integer(), v.minValue(0))
 });
 

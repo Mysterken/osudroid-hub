@@ -177,12 +177,32 @@ describe('snapshot upload', () => {
 		expect(Object.keys(getSharedPlayerAnalytics(uid)!.bestScores)).toHaveLength(10);
 	});
 
+	it.each([
+		['list entries', JSON.stringify({ checkedHashes: Array(800_002).fill(0) })],
+		['objects', JSON.stringify({ ...snapshot(1), extra: Array(200_001).fill({}) })]
+	])('refuses a document with too many %s', async (_label, json) => {
+		expect(await uploadSnapshot(`/api/users/${uid}/analytics`, json)).toBe(false);
+		expect(getSharedPlayerAnalytics(uid)).toBeNull();
+	});
+
+	it('drops unknown keys and refuses oversized records', async () => {
+		const extra = snapshot(1) as unknown as { stats: Record<string, unknown> };
+		extra.stats.x = [{}];
+		expect(await upload(extra)).toBe(true);
+		expect(getSharedPlayerAnalytics(uid)!.stats).not.toHaveProperty('x');
+
+		resetUploads();
+		const timeline = Object.fromEntries(Array.from({ length: 1_001 }, (_, i) => [i, 1]));
+		const big = snapshot(1);
+		expect(await upload({ ...big, stats: { ...big.stats, timeline } })).toBe(false);
+	});
+
 	it('bounds parts, size, pending uploads and uploads per player', async () => {
 		const byte = new Uint8Array(1);
 		expect(addPart(uid, 'a', 1, 2, byte)).toMatchObject({ status: 409 });
 		expect(addPart(uid, 'b', 0, 3, byte)).toEqual({ done: false });
 		expect(addPart(uid, 'b', 2, 3, byte)).toMatchObject({ status: 409 });
-		expect(addPart(uid, 'c', 0, 2, new Uint8Array(17_000_000))).toMatchObject({ status: 413 });
+		expect(addPart(uid, 'c', 0, 2, new Uint8Array(13_000_000))).toMatchObject({ status: 413 });
 
 		resetUploads();
 		for (let i = 0; i < UPLOADS_PER_PLAYER_PER_MINUTE; i++) {

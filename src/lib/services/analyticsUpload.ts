@@ -2,10 +2,13 @@
  * Limits on the unauthenticated snapshot upload, and the parts of those sent in several requests.
  * Everything is held in memory with a fixed ceiling, and lost on restart: the browser sends again.
  */
-export const MAX_PARTS = 40;
-export const MAX_UPLOAD_BYTES = 16_000_000;
+export const MAX_PARTS = 30;
+/** A player with 20,000 maps and thousands of first places needs about 10 MB. */
+export const MAX_UPLOAD_BYTES = 12_000_000;
 /** All unfinished uploads together. */
-export const MAX_BUFFERED_BYTES = 32_000_000;
+export const MAX_BUFFERED_BYTES = 30_000_000;
+const MAX_CONTAINERS = 200_000;
+const MAX_SEPARATORS = 800_000;
 export const MAX_PENDING_UPLOADS = 8;
 export const UPLOADS_PER_PLAYER_PER_MINUTE = 6;
 export const UPLOADS_PER_MINUTE = 30;
@@ -21,6 +24,21 @@ interface Pending {
 
 const pending = new Map<string, Pending>();
 let starts: Array<{ uid: number; time: number }> = [];
+
+/**
+ * Whether `json` holds far more values than a real snapshot. Counted before parsing; brackets and
+ * commas inside strings count too.
+ */
+export function tooComplex(json: string): boolean {
+	let containers = 0;
+	let separators = 0;
+	for (let i = 0; i < json.length; i++) {
+		const code = json.charCodeAt(i);
+		if (code === 123 /* { */ || code === 91 /* [ */) containers++;
+		else if (code === 44 /* , */) separators++;
+	}
+	return containers > MAX_CONTAINERS || separators > MAX_SEPARATORS;
+}
 
 export function resetUploads(): void {
 	pending.clear();

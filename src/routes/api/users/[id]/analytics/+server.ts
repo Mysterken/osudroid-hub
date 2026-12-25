@@ -4,7 +4,7 @@ import {
 	getSharedPlayerAnalytics,
 	saveSharedPlayerAnalytics
 } from '#lib/services/analyticsStore.ts';
-import { addPart, takeUpload } from '#lib/services/analyticsUpload.ts';
+import { addPart, takeUpload, tooComplex } from '#lib/services/analyticsUpload.ts';
 import { dateFromScan } from '#lib/services/medals/dating.ts';
 import type { AnalyticsStats } from '#lib/models/analytics.ts';
 import logger from '#lib/utils/logger.ts';
@@ -36,7 +36,8 @@ const invalid = (error: string, status = 400) => Response.json({ error }, { stat
 
 /** Check a whole snapshot, then store it and date medals from it. */
 function saveSnapshot(uid: number, body: unknown): Response {
-	const parsedBody = v.safeParse(sharedAnalyticsSaveSchema, body);
+	// Only the first issue is reported
+	const parsedBody = v.safeParse(sharedAnalyticsSaveSchema, body, { abortEarly: true });
 	if (!parsedBody.success) {
 		return invalid(parsedBody.issues[0]?.message ?? 'Invalid analytics payload');
 	}
@@ -48,7 +49,12 @@ function saveSnapshot(uid: number, body: unknown): Response {
 			stats: parsedBody.output.stats as unknown as AnalyticsStats
 		});
 		// Not awaited: saving the snapshot must not wait on upstream
-		void dateFromScan(uid, Object.values(parsedBody.output.bestScores));
+		// Only what dating needs is kept while it waits
+		const scores = Object.values(parsedBody.output.bestScores);
+		void dateFromScan(
+			uid,
+			scores.map(({ score, date }) => ({ score, date }))
+		);
 		return Response.json({ ok: true });
 	} catch (err) {
 		logger.error({ err }, `❌ Failed to save shared analytics for UID ${uid}`);
@@ -88,6 +94,7 @@ export const POST: RequestHandler = async ({ params, request, url }) => {
 		}
 	}
 
+	if (tooComplex(text)) return invalid('Snapshot too complex', 413);
 	let body: unknown;
 	try {
 		body = JSON.parse(text);
