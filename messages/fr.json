@@ -579,6 +579,7 @@
 	"medals_earned_by": "Obtenue au plus tard le {date}",
 	"medals_first_seen": "Vue pour la première fois le {date}",
 	"medals_secret": "Médaille secrète",
+	"medals_secret_count": "Encore verrouillées : {count}. Gagnez-en une pour la découvrir.",
 	"medals_secret_description": "Obtenez-la pour la découvrir.",
 	"medals_collected_note": "Les médailles sont relevées sur les pages consultées sur ce site : une médaille verrouillée n’a peut-être simplement pas encore été vue.",
 	"medals_unavailable": "Aucune médaille n’est configurée sur ce site.",

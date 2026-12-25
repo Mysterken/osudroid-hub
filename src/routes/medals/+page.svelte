@@ -15,6 +15,13 @@
 
 	let { data }: PageProps = $props();
 	const view = $derived(data.medals);
+	const categories = $derived(
+		view.categories.map((category) => ({
+			...category,
+			shown: category.medals.filter((medal) => medal.name !== null),
+			locked: category.medals.filter((medal) => medal.name === null)
+		}))
+	);
 </script>
 
 <Seo
@@ -47,7 +54,7 @@
 		{/if}
 	</ContentCard>
 
-	{#each view.categories as category (category.id)}
+	{#each categories as category (category.id)}
 		{#if category.medals.length}
 			<!-- A large set starts folded, so the category list fits on a phone screen -->
 			<details open={view.total <= OPEN_UP_TO} class="group">
@@ -67,9 +74,21 @@
 					</span>
 				</summary>
 				<ul class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2 px-3 tablet-sm:px-0">
-					{#each category.medals as medal (medal.id)}
+					{#each category.shown as medal (medal.id)}
 						<li><MedalCard {medal} showState={data.uid !== null} /></li>
 					{/each}
+					<!-- Locked secrets all look alike, so one card stands for them -->
+					{#if category.locked.length}
+						<li>
+							<MedalCard
+								medal={{
+									...category.locked[0],
+									description: m.medals_secret_count({ count: category.locked.length })
+								}}
+								showState={data.uid !== null}
+							/>
+						</li>
+					{/if}
 				</ul>
 			</details>
 		{/if}

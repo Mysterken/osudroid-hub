@@ -579,6 +579,7 @@
 	"medals_earned_by": "Earned by {date}",
 	"medals_first_seen": "First seen {date}",
 	"medals_secret": "Secret medal",
+	"medals_secret_count": "Still locked: {count}. Earn one to find out what it is.",
 	"medals_secret_description": "Earn it to find out what it is.",
 	"medals_collected_note": "Medals are collected from the pages viewed on this site, so a locked medal may simply not have been seen yet.",
 	"medals_unavailable": "No medals are set up on this site.",
