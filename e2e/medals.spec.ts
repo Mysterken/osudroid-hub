@@ -32,12 +32,48 @@ test.describe('medals', () => {
 	test('a locked hinted medal keeps its condition closed until asked', async ({ page }) => {
 		await page.goto(`${BASE}/medals`);
 
-		const card = page.getByRole('article').filter({ hasText: 'Example: riddle' });
-		await expect(card).toContainText('Count down.');
-		const condition = card.getByText('A combo of exactly');
+		const card = page.getByRole('article').filter({ hasText: 'Example: warming up' });
+		await expect(card).toContainText('Keep coming back.');
+		const condition = card.getByText('Play 100 times.');
 		await expect(condition).toBeHidden();
 		// A native disclosure: it opens from the keyboard
 		await card.locator('summary').press('Enter');
+		await expect(condition).toBeVisible();
+	});
+
+	test('a locked secret shows its hint, and its condition never reaches the browser', async ({
+		page,
+		request
+	}) => {
+		await page.goto(`${BASE}/medals`);
+		const card = page.getByRole('article').filter({ hasText: 'Example: riddle' });
+		await expect(card).toContainText('Count down.');
+		await expect(card.locator('summary')).toHaveCount(0);
+
+		// The rendered page, the data for client-side navigation and the API
+		for (const path of [
+			'/medals',
+			`/medals?uid=${PLAYER}`,
+			'/medals/__data.json',
+			`/api/users/${PLAYER}/medals`
+		]) {
+			const body = await (await request.get(`${BASE}${path}`)).text();
+			expect(body, path).toContain('Example: riddle');
+			expect(body, path).not.toContain('A combo of exactly');
+			expect(body, path).not.toContain('example-teaser');
+		}
+		const locked = await (await request.get(`${BASE}/medals`)).text();
+		expect(locked).not.toContain('Play in one tournament edition.');
+	});
+
+	test('an earned secret keeps its condition closed until asked', async ({ page }) => {
+		await page.goto(`${BASE}/medals?uid=${PLAYER}`);
+
+		const card = page.getByRole('article').filter({ hasText: 'Example: the invitation' });
+		await expect(card).toContainText('Earned by');
+		const condition = card.getByText('Play in one tournament edition.');
+		await expect(condition).toBeHidden();
+		await card.locator('summary').click();
 		await expect(condition).toBeVisible();
 	});
 
@@ -50,7 +86,7 @@ test.describe('medals', () => {
 		await expect(locked).toContainText('Locked');
 		// Other specs on this server may have earned this player more, so no exact count
 		await expect(
-			page.getByText(new RegExp(`Player #${PLAYER}\\s+·\\s+\\d of 5 earned`))
+			page.getByText(new RegExp(`Player #${PLAYER}\\s+·\\s+\\d of 6 earned`))
 		).toBeVisible();
 	});
 
@@ -75,7 +111,7 @@ test.describe('medals', () => {
 
 		await page.goto(`${BASE}/users/${PLAYER}`);
 
-		await expect(page.getByText(/\d of 5 earned/).first()).toBeVisible();
+		await expect(page.getByText(/\d of 6 earned/).first()).toBeVisible();
 
 		// The card closes the profile, below every list of plays, on desktop and on a phone
 		for (const size of [

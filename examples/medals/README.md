@@ -25,10 +25,15 @@ The full schema is in `src/lib/models/medal.ts`. Every `name` and `description` 
 `id` values are what the database stores: never reuse one for a different medal. Changing a rule
 does not take away medals already earned. `"secret": true` hides a medal until it is earned.
 
-A medal may also have a `hint` (`en` and `fr`). While it is locked, the hint is shown and the
-`description` sits behind a "Reveal condition" control; once earned, the description is shown. A
-secret medal with a hint shows its name and icon while locked. The description is sent to the browser,
-so it is discreet, not confidential.
+A medal may also have a `hint` (`en` and `fr`):
+
+- On a normal medal, a locked one shows the hint with the `description` behind a "Reveal condition"
+  control; once earned, the description is shown.
+- On a secret medal, a locked one shows name, icon and hint. Its `description` is never sent to the
+  browser. Once earned, the description sits behind the "Reveal condition" control.
+
+Icon file names are sent to the browser, so give the icon of a secret medal a name that says
+nothing about it.
 
 A rule is a list of conditions that must all hold. Each has a `metric`, an `op` and a `value`.
 Unknown data never satisfies a condition.

@@ -197,15 +197,26 @@ describe('medal system', () => {
 		expect(getStoredMedals(9)).toMatchObject([{ medalId: 'both', achievedAt: 200 }]);
 	});
 
-	it('names a locked secret that has a hint, and only then', () => {
+	it('never sends the condition of a locked secret, hinted or not', () => {
 		const hint = { en: 'a nudge', fr: 'un indice' };
+		const secret = { secret: true, description: { en: 'CONDITION', fr: 'CONDITION' } };
 		write([
-			def('teased', plays(999_999), { secret: true, hint }),
-			def('dark', plays(999_999), { secret: true })
+			def('spoiler-teased', plays(999_999), { ...secret, hint }),
+			def('spoiler-dark', plays(999_999), secret),
+			def('spoiler-won', plays(1), { ...secret, hint })
 		]);
-		const [teased, dark] = getMedalView(null, 'fr').categories[0].medals;
-		expect(teased).toMatchObject({ name: 'teased fr', hint: 'un indice', description: 'd' });
-		expect(dark).toMatchObject({ name: null, hint: null, description: null });
+		const locked = getMedalView(null, 'fr');
+		const [teased, dark] = locked.categories[0].medals;
+		expect(teased).toMatchObject({ name: 'spoiler-teased fr', hint: 'un indice' });
+		expect(dark).toMatchObject({ name: null, hint: null });
+		expect(JSON.stringify(locked)).not.toContain('CONDITION');
+		expect(JSON.stringify(locked)).not.toContain('"spoiler-teased"');
+		expect(new Set(locked.categories[0].medals.map((m) => m.id)).size).toBe(3);
+
+		observeProfile({ UserId: 4, OverallPlaycount: 5 } as never);
+		const [other, , won] = getMedalView(4, 'en').categories[0].medals;
+		expect(other.description).toBeNull();
+		expect(won).toMatchObject({ id: 'spoiler-won', earned: true, description: 'CONDITION' });
 	});
 
 	it('passes profile facts to built-in checks', () => {

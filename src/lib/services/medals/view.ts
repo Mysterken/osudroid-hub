@@ -38,15 +38,20 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 	const earned = uid === null ? new Map() : earnedBy(uid);
 	let earnedCount = 0;
 
+	let lockedSecrets = 0;
+
 	const toView = (medal: (typeof set.medals)[number]): MedalView => {
 		const dates = earned.get(medal.id);
 		if (dates) earnedCount++;
 		// A hint is what lets a secret medal be listed by name before it is earned
 		const hidden = medal.secret && !medal.hint && !dates;
+		// What a locked secret asks for never leaves the server
+		const locked = medal.secret && !dates;
 		return {
-			id: medal.id,
+			id: locked ? `locked-${++lockedSecrets}` : medal.id,
+			secret: medal.secret,
 			name: hidden ? null : medal.name[locale],
-			description: hidden ? null : medal.description[locale],
+			description: locked ? null : medal.description[locale],
 			hint: medal.hint?.[locale] ?? null,
 			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
 			earned: Boolean(dates),

@@ -8,6 +8,7 @@
 			"id": "example-first-hundred",
 			"category": "getting-started",
 			"name": { "en": "Example: warming up", "fr": "Exemple : échauffement" },
+			"hint": { "en": "Keep coming back.", "fr": "Revenez souvent." },
 			"description": { "en": "Play 100 times.", "fr": "Jouer 100 parties." },
 			"icon": "example-circle.svg",
 			"rule": { "type": "player", "all": [{ "metric": "playcount", "op": ">=", "value": 100 }] }
@@ -43,6 +44,19 @@
 			"secret": true,
 			"icon": "example-square.svg",
 			"rule": { "type": "score", "all": [{ "metric": "combo", "op": "==", "value": 321 }] }
+		},
+		{
+			"id": "example-backstage",
+			"category": "events",
+			"name": { "en": "Example: the invitation", "fr": "Exemple : l'invitation" },
+			"hint": { "en": "Show up once.", "fr": "Venez une fois." },
+			"description": {
+				"en": "Play in one tournament edition.",
+				"fr": "Jouer dans une édition de tournoi."
+			},
+			"secret": true,
+			"icon": "example-circle.svg",
+			"rule": { "type": "tournament", "all": [{ "metric": "editions", "op": ">=", "value": 1 }] }
 		},
 		{
 			"id": "example-entrant",

@@ -135,8 +135,10 @@ const medalSchema = v.object({
 	name: localizedText,
 	description: localizedText,
 	/**
-	 * Shown while the medal is locked, with the description behind a "reveal" control. A secret medal
-	 * with a hint also shows its name and icon; without one it shows nothing until earned.
+	 * Shown while the medal is locked. A normal medal keeps its description behind a "reveal" control
+	 * until earned. A secret one with a hint shows name, icon and hint while locked, never the
+	 * description; once earned, the description sits behind that control. Without a hint it shows
+	 * nothing until earned.
 	 */
 	hint: v.optional(localizedText),
 	/** SVG file name inside the `icons/` folder next to the medal file. */
@@ -166,9 +168,12 @@ export type MedalDefinition = v.InferOutput<typeof medalSchema>;
 export type MedalRule = MedalDefinition['rule'];
 
 export interface MedalView {
+	/** A placeholder for a locked secret medal, whose real id could describe it. */
 	id: string;
+	secret: boolean;
 	/** `null` for a secret medal that has not been earned. */
 	name: string | null;
+	/** `null` for any secret medal that has not been earned. */
 	description: string | null;
 	/** What to show instead of the description while the medal is locked. */
 	hint: string | null;
