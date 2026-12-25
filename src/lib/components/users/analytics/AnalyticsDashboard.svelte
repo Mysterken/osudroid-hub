@@ -332,7 +332,7 @@
 		class="flex flex-col xl:flex-row justify-between items-start xl:items-center w-full hover:bg-[#252525] transition-colors"
 	>
 		<Collapsible.Trigger
-			class="p-6 flex-1 flex w-full items-start xl:items-center gap-4 cursor-pointer text-left focus:outline-none"
+			class="p-6 flex-1 flex w-full items-start xl:items-center gap-4 cursor-pointer text-left"
 		>
 			<div class="flex items-center gap-3">
 				<Collapsible.Indicator>
@@ -397,7 +397,7 @@
 						type="checkbox"
 						bind:checked={rankedOnly}
 						disabled={isScanning}
-						class="checkbox h-3.5 w-3.5 rounded border-[#4A4A4A] bg-[#1E1E1E] text-pink-500 focus:ring-pink-500 disabled:opacity-50"
+						class="checkbox h-3.5 w-3.5 rounded border-[#4A4A4A] bg-[#1E1E1E] text-pink-500 disabled:opacity-50"
 					/>
 					<span>{m.analytics_ranked_only()}</span>
 				</label>

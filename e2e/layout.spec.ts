@@ -37,18 +37,35 @@ test('the home and error pages do not scroll when their content fits', async ({ 
 	}
 });
 
-test('the header search looks like one control, with a focus ring for the keyboard', async ({
+test('every control gets the same pink outline from the keyboard, and only that', async ({
 	page
 }) => {
-	await page.goto('/changelog');
-	const input = page.getByRole('searchbox');
-	await input.focus();
-	await expect(input).toHaveCSS('border-top-width', '0px');
-	// Every part of a ring that is not there is fully transparent
-	expect(await input.evaluate((el) => getComputedStyle(el).boxShadow)).not.toMatch(
-		/ 0px 0px 0px [1-9]px/
-	);
-	expect(await input.evaluate((el) => getComputedStyle(el.parentElement!).boxShadow)).toMatch(
-		/ 0px 0px 0px 2px/
-	);
+	for (const path of PAGES.filter((p) => !p.startsWith('http')).concat(
+		'/tournaments',
+		'/leaderboard'
+	)) {
+		await page.goto(path);
+		await page.waitForLoadState('networkidle');
+		for (let i = 0; i < 25; i++) {
+			await page.keyboard.press('Tab');
+			const ring = await page.evaluate(() => {
+				const focused = document.activeElement as HTMLElement;
+				if (focused === document.body) return null;
+				// A grouped or hidden input shows the outline on what stands for it
+				const shown =
+					focused.closest<HTMLElement>('.focus-group:has(input:focus)') ??
+					focused.closest<HTMLElement>('[data-focus-visible]') ??
+					focused;
+				const style = getComputedStyle(shown);
+				return {
+					what: focused.outerHTML.slice(0, 120),
+					outline: `${style.outlineStyle} ${style.outlineWidth}`,
+					shadow: getComputedStyle(focused).boxShadow
+				};
+			});
+			if (!ring) continue;
+			expect(ring.outline, `${path}: ${ring.what}`).toBe('solid 2px');
+			expect(ring.shadow, `${path}: ${ring.what}`).not.toMatch(/ 0px 0px 0px [1-9]px/);
+		}
+	}
 });

@@ -21,3 +21,58 @@
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * The one focus style, for every control. Outside the layers on purpose: it has to win over the
+ * forms plugin, Skeleton and any utility. `:focus-visible` leaves mouse clicks on buttons alone.
+ */
+:focus-visible {
+	outline: 2px solid var(--color-pink-500);
+	outline-offset: 2px;
+}
+
+/* The forms plugin draws a blue ring and border of its own */
+input:focus,
+select:focus,
+textarea:focus {
+	--tw-ring-shadow: 0 0 #0000;
+	--tw-ring-offset-shadow: 0 0 #0000;
+	box-shadow: none;
+}
+input:not([type='checkbox'], [type='radio']):focus,
+select:focus,
+textarea:focus {
+	border-color: var(--color-pink-500);
+}
+
+/* A field has its outline on its edge, so that its border does not make a second line */
+input:not([type='checkbox'], [type='radio']):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline-offset: -1px;
+}
+
+/* Inside something which clips, draw inwards */
+:is(.overflow-hidden, .overflow-auto, .overflow-x-auto, .overflow-y-auto) :focus-visible {
+	outline-offset: -2px;
+}
+
+/* Pink on pink would not show */
+.bg-pink-600:focus-visible {
+	outline-offset: 2px;
+}
+
+/* Several parts which look like one field: the group is outlined instead of its text input */
+.focus-group:has(input:focus-visible) {
+	outline: 2px solid var(--color-pink-500);
+}
+.focus-group input:focus-visible {
+	outline: none;
+}
+
+/* Skeleton's segmented controls and switches focus a hidden input, and mark what is seen */
+[data-scope][data-part='item'][data-focus-visible],
+[data-scope][data-part='control'][data-focus-visible] {
+	outline: 2px solid var(--color-pink-500);
+	outline-offset: -2px;
+}

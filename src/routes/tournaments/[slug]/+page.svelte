@@ -615,7 +615,7 @@
 							bind:value={standingsSearch}
 							placeholder={m.standings_filter_placeholder()}
 							aria-label={m.standings_filter_label()}
-							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500"
+							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400"
 						/>
 					</div>
 				</div>
@@ -862,7 +862,7 @@
 							bind:value={qualifiersSearch}
 							placeholder={m.qualifiers_filter_placeholder()}
 							aria-label={m.qualifiers_filter_label()}
-							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400 focus:outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500"
+							class="w-full pl-8 pr-3 py-1.5 bg-[#1D1D1D] border border-[#3C3C3C] rounded-lg text-sm text-white placeholder-gray-400"
 						/>
 					</div>
 				</div>
