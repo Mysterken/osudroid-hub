@@ -116,3 +116,29 @@ threshold the history never adds up to keeps "First seen".
 A medal which is not secret, with one `>=` condition on `playcount`, `rankedScore`, `pp` or a
 tournament count above 1, shows how far a player is. Totals are the last ones seen in a profile or
 leaderboard response; no request is made for them.
+
+## In production
+
+The image does not contain `data/`: copy the medal files onto the volume, with no restart needed.
+`compose.prod.yml` mounts it at `/app/data`.
+
+```bash
+chmod -R a+rX data/medals   # the server runs as the `node` user
+docker cp data/medals osudroid_hub_prod:/app/data/
+docker exec osudroid_hub_prod ls -lR /app/data/medals
+```
+
+Run the same commands after changing the set.
+
+Who earned what lives in `/app/data/medals.db` and cannot be rebuilt. It runs in WAL mode, so recent
+awards may be only in `medals.db-wal`: copying `medals.db` alone loses them. Take a consistent copy
+while the server runs, then fetch it:
+
+```bash
+docker exec osudroid_hub_prod node -e "new (require('node:sqlite').DatabaseSync)('/app/data/medals.db').exec(\"VACUUM INTO '/app/data/medals-backup.db'\")"
+docker cp osudroid_hub_prod:/app/data/medals-backup.db ./medals-backup.db
+docker exec osudroid_hub_prod rm /app/data/medals-backup.db
+```
+
+With the container stopped, copying `medals.db`, `medals.db-wal` and `medals.db-shm` together works
+too.
