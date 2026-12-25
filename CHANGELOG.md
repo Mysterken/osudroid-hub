@@ -9,24 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **French:** the whole site is translated, with a language switcher, `/fr` addresses that search engines can find, and numbers and dates written the French way.
-- **Medals (`/medals`):** players collect medals from their plays, ranks and tournament results. A profile card shows the earned ones as icons by category, with a "Show locked" toggle and details on hover, focus or tap, and `/medals?uid=…` lists every medal with what a player has earned and by when. Available in English and French.
-- Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), mostly without extra requests to osu!droid. A locked medal may simply not have been seen yet.
-- Medal rules can look at the map played (hash, artist, title, mapper, difficulty), combine or exclude mods, count several maps over time and follow recent plays. On a large set the medal categories start folded, and secret medals without a hint share one card per category.
-- Play count and ranked score medals show "Reached by" a date. The server reads play count dates itself, one page of scores per threshold; ranked score dates come from a player scan, checked against the profile.
-- A medal can ask for a score in each of several groups of maps and shows how many are done. After a Deep Scan the server checks the claimed scores with osu!droid itself, slowly and in the background. This and the play count dating wait whenever pages are using osu!droid's request allowance.
-- Locked play count, ranked score, PP and tournament count medals show how far a player is, from what the hub already knows. Secret medals never do.
-- Large scan results are now shared in several parts instead of being refused, and the page says when sharing fails.
-- A medal can ask for a player to be still active some years after registering, dated from the earliest play or login known.
-- A medal can carry a hint. A locked secret medal shows its hint and never its condition; once earned, the condition sits behind a "Reveal condition" control.
-- **Bring your own medals:** each deployment supplies its medal file and icons, reloaded on change. See `examples/medals/README.md`. Earned medals are stored in `data/medals.db`.
-
-- **Tournament links:** tabs, views and match popups have their own address, so they can be shared and the back button closes them. A match link can be copied from the popup and shows its own preview image.
-- **Tournament pages:** map search and scrolling to a searched map in mappools and qualifiers, per-map player stats in match details, team flags for several countries, and players found under their other names.
-- **Link previews and search engines:** every page has a title, description, canonical address and preview image, with a sitemap and `robots.txt`.
-- **Deep Scan:** can be limited to ranked maps, and going from a quick scan to a deep one repeats less work.
-- **Profiles:** simulated PP is computed from the top 100 plays, and recent plays show their mods.
-- **Operators:** the production compose file now serves the app only through Caddy (no published port), loads `.env`, compresses responses and caps memory at 512 MB. Images use Node 26 and pnpm 12.
+- **Medals (`/medals`):**
+  - Players collect medals from their plays, ranks and tournament results. A profile card shows the earned ones as icons by category, with a "Show locked" toggle and details on hover, focus or tap, and `/medals?uid=…` lists every medal with what a player has earned and by when. Available in English and French.
+  - Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), mostly without extra requests to osu!droid. A locked medal may simply not have been seen yet.
+  - Medal rules can look at the map played (hash, artist, title, mapper, difficulty), combine or exclude mods, count several maps over time and follow recent plays. On a large set the medal categories start folded, and secret medals without a hint share one card per category.
+  - Play count and ranked score medals show "Reached by" a date. The server reads play count dates itself, one page of scores per threshold; ranked score dates come from a player scan, checked against the profile.
+  - A medal can ask for a score in each of several groups of maps and shows how many are done. After a Deep Scan the server checks the claimed scores with osu!droid itself, slowly and in the background. This and the play count dating wait whenever pages are using osu!droid's request allowance.
+  - Locked play count, ranked score, PP and tournament count medals show how far a player is, from what the hub already knows. Secret medals never do.
+  - A medal can ask for a player to be still active some years after registering, dated from the earliest play or login known.
+  - A medal can carry a hint. A locked secret medal shows its hint and never its condition; once earned, the condition sits behind a "Reveal condition" control.
+  - **Bring your own medals:** each deployment supplies its medal file and icons, reloaded on change. See `examples/medals/README.md`. Earned medals are stored in `data/medals.db`.
+- **Tournaments:**
+  - **Tournament links:** tabs, views and match popups have their own address, so they can be shared and the back button closes them. A match link can be copied from the popup and shows its own preview image.
+  - **Tournament pages:** map search and scrolling to a searched map in mappools and qualifiers, per-map player stats in match details, team flags for several countries, and players found under their other names.
+- **Analytics & Profiles:**
+  - Large scan results are now shared in several parts instead of being refused, and the page says when sharing fails.
+  - **Deep Scan:** can be limited to ranked maps, and going from a quick scan to a deep one repeats less work.
+  - **Profiles:** simulated PP is computed from the top 100 plays, and recent plays show their mods.
+- **Languages & Discoverability:**
+  - **French:** the whole site is translated, with a language switcher, `/fr` addresses that search engines can find, and numbers and dates written the French way.
+  - **Link previews and search engines:** every page has a title, description, canonical address and preview image, with a sitemap and `robots.txt`.
+- **Self-hosting:**
+  - **Operators:** the production compose file now serves the app only through Caddy (no published port), loads `.env`, compresses responses and caps memory at 512 MB. Images use Node 26 and pnpm 12.
 
 ### Changed
 
@@ -45,11 +49,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Analytics:** First Places no longer crashes on some mod data, and a scan retries when osu!droid fails for a moment.
 - **Analytics:** quick sync now picks up improved scores on maps already played.
 - **Analytics:** mods that osu!droid does not report are no longer shown as no-mod.
+- **Analytics:** Top Mod Combinations counts each mod set once, whatever order osu!droid sends it in, and `RV6` replay markers are no longer counted as mods. Saved scans are regrouped without a rescan.
+- **Analytics:** an improved score is no longer counted twice in that breakdown.
+- **Analytics:** a breakdown that covers only part of a player's history now says so and points to Full Rescan.
 - **Leaderboard API:** page sizes above 50, which osu!droid refuses, are now rejected.
 
 <br>
 
-## [1.3.0] - 2026-12-09 (The "Tournaments" Update)
+<details>
+<summary><b>[1.3.0] - 2026-12-09 (The "Tournaments" Update)</b></summary>
 
 ### Added
 
@@ -79,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **osu!droid PP Calculation & Progression Timeline:** Corrected `calculateTotalPP` and `getSimulatedPerformancePoints` to match osu!droid's exact top-100 weighted formula (no osu!standard Bonus PP), merged `order=pp&page=0` top-100 plays into the scanner timeline, decoupled the Playcount chart from `ppTimeline`, and added a Top 50 mod fallback when upstream `score-search` omits `mods`.
 - **Dev/SSR Logging:** Fixed `pino-pretty` transport loading in Vite dev/SSR environments.
+
+</details>
 
 <br>
 
@@ -119,6 +129,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Generic Leaderboard Components:** Completely refactored the core leaderboard UI (`LeaderboardTable`, `LeaderboardFilters`, `LeaderboardRow`, `LeaderboardCard`, and `LeaderboardPagination`) to be generic. They now accept arbitrary row data and snippets, allowing them to be reused seamlessly across both Global and Beatmap leaderboards.
 
 </details>
+
+<br>
 
 <details>
 <summary><b>[1.0.0] - 2026-05-12 (The "Hub" Update)</b></summary>

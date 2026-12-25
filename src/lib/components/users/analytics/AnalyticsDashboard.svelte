@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { playUtils } from '#lib/utils/playUtils.ts';
+	import { playUtils, type ModStats } from '#lib/utils/playUtils.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import {
@@ -111,51 +111,27 @@
 	});
 
 	// Derived Top Stats
-	function normalizeModString(raw: string): string {
-		const clean = raw.replace(/RV6/gi, '').replace(/^[,\s]+|[,\s]+$/g, '');
-		return !clean || clean === 'None' ? 'NM' : clean;
-	}
-
-	function extractPlayModKey(mods: Play['Mods']): string {
-		if (!Array.isArray(mods) || mods.length === 0) return 'NM';
-		const parts = mods
-			.map((mod) => (typeof mod === 'string' ? mod : mod.acronym))
-			.filter((mod) => mod && mod.toUpperCase() !== 'RV6' && mod !== 'None');
-		return parts.length > 0 ? parts.join('') : 'NM';
+	function playModKey(mods: Play['Mods']): string {
+		if (!Array.isArray(mods)) return 'NM';
+		return mods.map((mod) => (typeof mod === 'string' ? mod : mod.acronym)).join('');
 	}
 
 	const hasUsableHistoryMods = $derived(
 		!playUtils.isUnknownModBreakdown(scanner.stats.mods, top50Plays)
 	);
+	const hasPartialHistoryMods = $derived(
+		playUtils.isPartialModBreakdown(scanner.stats.mods, scanner.stats.playCount, top50Plays)
+	);
 
 	let topMods = $derived.by(() => {
-		const merged: Record<string, { count: number; avgPp: number }> = {};
+		const buckets = hasUsableHistoryMods
+			? Object.entries(scanner.stats.mods)
+			: top50Plays.map((play): [string, ModStats] => {
+					const pp = play.MapPP ?? 0;
+					return [playModKey(play.Mods), { count: 1, ppCount: 1, totalPp: pp, avgPp: pp }];
+				});
 
-		if (hasUsableHistoryMods) {
-			for (const [mod, { count, avgPp }] of Object.entries(scanner.stats.mods)) {
-				const key = normalizeModString(mod);
-				const curr = merged[key] || { count: 0, avgPp: 0 };
-				const totalCount = curr.count + count;
-
-				merged[key] = {
-					count: totalCount,
-					avgPp: totalCount ? (curr.avgPp * curr.count + avgPp * count) / totalCount : 0
-				};
-			}
-		} else {
-			for (const play of top50Plays) {
-				const key = extractPlayModKey(play.Mods);
-				const curr = merged[key] || { count: 0, avgPp: 0 };
-				const pp = play.MapPP ?? 0;
-				const totalCount = curr.count + 1;
-				merged[key] = {
-					count: totalCount,
-					avgPp: (curr.avgPp * curr.count + pp) / totalCount
-				};
-			}
-		}
-
-		return Object.entries(merged)
+		return Object.entries(playUtils.mergeModStats(buckets))
 			.sort(([, a], [, b]) => b.count - a.count)
 			.slice(0, 5);
 	});
@@ -524,6 +500,9 @@
 								</span>
 							{/if}
 						</div>
+						{#if hasPartialHistoryMods}
+							<p class="text-[11px] text-amber-300 mb-2">{m.analytics_mods_partial()}</p>
+						{/if}
 						<ul class="space-y-2">
 							{#each topMods as [modName, stats] (modName)}
 								<li class="flex justify-between items-center text-xs">

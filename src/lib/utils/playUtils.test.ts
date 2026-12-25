@@ -14,6 +14,39 @@ describe('playUtils', () => {
 		expect(playUtils.isUnknownModBreakdown({}, modded)).toBe(true);
 	});
 
+	it('gives one key to a mod set however it is ordered, without replay markers', () => {
+		const { normalizeModKey } = playUtils;
+
+		for (const key of ['HDNCCSx1.2', 'NCRV6HDCSx1.2', 'CSHDRV6NCx1.2']) {
+			expect(normalizeModKey(key)).toBe('HDNCCSx1.2');
+		}
+		expect(normalizeModKey('HRHD')).toBe(normalizeModKey('HDHR'));
+		expect(normalizeModKey('PRV2HD')).toBe(normalizeModKey('HDV2PR'));
+		expect(normalizeModKey('RV6')).toBe('NM');
+		expect(normalizeModKey('None')).toBe('NM');
+		// Speeds that differ are different settings
+		expect(normalizeModKey('CSHDx1.3')).not.toBe(normalizeModKey('CSHDx1.25'));
+		expect(normalizeModKey('CSHDx1.3')).not.toBe(normalizeModKey('HD'));
+	});
+
+	it('merges saved buckets and their average PP', () => {
+		expect(
+			playUtils.mergeModStats([
+				['HDHR', { count: 3, ppCount: 2, totalPp: 200, avgPp: 100 }],
+				['HRRV6HD', { count: 1, ppCount: 1, totalPp: 400, avgPp: 400 }]
+			])
+		).toEqual({ HDHR: { count: 4, ppCount: 3, totalPp: 600, avgPp: 200 } });
+	});
+
+	it('knows when a breakdown leaves some plays out', () => {
+		const mods = { HD: { count: 9, ppCount: 0, totalPp: 0, avgPp: 0 } };
+
+		expect(playUtils.isPartialModBreakdown(mods, 9, [])).toBe(false);
+		expect(playUtils.isPartialModBreakdown(mods, 10, [])).toBe(true);
+		expect(playUtils.isPartialModBreakdown({}, 10, [])).toBe(true);
+		expect(playUtils.isPartialModBreakdown({}, 0, [])).toBe(false);
+	});
+
 	it('parses standard, .osu, and underscore-separated beatmap filenames', () => {
 		expect(
 			convertTitleToBeatmapMetadata('EGOIST - Ame, Kimi o Tsurete (Speed up ver.) (xAsuna) [Pedri]')

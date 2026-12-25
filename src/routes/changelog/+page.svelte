@@ -53,7 +53,10 @@
 		@apply text-lg font-semibold text-gray-300 mt-4 mb-2;
 	}
 	:global(.changelog-prose ul) {
-		@apply list-disc list-inside space-y-2 text-gray-300 ml-4;
+		@apply list-disc space-y-2 text-gray-300 pl-5;
+	}
+	:global(.changelog-prose li > ul) {
+		@apply mt-2;
 	}
 	:global(.changelog-prose p) {
 		@apply text-gray-400 leading-relaxed mb-4;

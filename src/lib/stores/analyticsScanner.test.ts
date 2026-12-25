@@ -631,4 +631,52 @@ describe('PlayerAnalyticsScanner', () => {
 
 		expect(scanner.stats.firstPlaces[0].Mods).toEqual([{ acronym: 'HD' }]);
 	});
+
+	it('keeps one mod bucket per set, also for saved scans, and never counts a row twice', async () => {
+		const hash = 'e'.repeat(32);
+		const bucket = { count: 1, ppCount: 1, totalPp: 300, avgPp: 300 };
+		const bestRow = { score: 100_000, pp: 300, mark: 'S', id: 30, date: 1, mods: 'HRHD' };
+		const snapshot = {
+			mode: 'quick',
+			stats: {
+				playCount: 2,
+				grades: { S: 2 },
+				mods: { HRHD: bucket, HDRV6HR: bucket },
+				timeline: {},
+				ppTimeline: [],
+				mappers: {},
+				artists: {},
+				firstPlaces: []
+			},
+			lastScoreId: 30,
+			bestScores: { [hash]: bestRow }
+		};
+		const mods = [{ acronym: 'DT' }, { acronym: 'RV6' }, { acronym: 'HD' }];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url === '/api/users/42/analytics') return new Response(JSON.stringify(snapshot));
+				if (url.includes('order=date&page=0')) {
+					const improved = makeScore({ id: 30, hash, mods, score: 200_000, pp: 500 });
+					return new Response(JSON.stringify([improved]));
+				}
+				return new Response(JSON.stringify([]));
+			})
+		);
+
+		const scanner = new PlayerAnalyticsScanner(42);
+		await scanner.loadSavedState();
+		expect(scanner.stats.mods).toEqual({
+			HDHR: { count: 2, ppCount: 2, totalPp: 600, avgPp: 300 }
+		});
+
+		await scanner.start(false, 'quick');
+
+		expect(scanner.stats.playCount).toBe(2);
+		expect(scanner.stats.mods).toEqual({
+			HDHR: bucket,
+			HDDT: { count: 1, ppCount: 1, totalPp: 500, avgPp: 500 }
+		});
+	});
 });

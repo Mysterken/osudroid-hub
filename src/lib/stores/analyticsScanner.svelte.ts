@@ -183,6 +183,8 @@ export class PlayerAnalyticsScanner {
 		this.stats = saved.stats
 			? { ...createEmptyStats(), ...(saved.stats as Partial<AnalyticsStats>) }
 			: createEmptyStats();
+		// Earlier scans saved one bucket for each order the mods came in
+		this.stats.mods = playUtils.mergeModStats(Object.entries(this.stats.mods));
 		this.pagesFetched = saved.pagesFetched || 0;
 		this.hashesTotal = saved.hashesTotal || 0;
 		this.hashesChecked = saved.hashesChecked || 0;
@@ -526,7 +528,7 @@ export class PlayerAnalyticsScanner {
 		// The same row again with a new best: it is already counted
 		const improved = prevBest?.id === play.id;
 
-		if (improved) this.aggregateImprovement(play, prevBest.mark);
+		if (improved) this.aggregateImprovement(play, prevBest);
 		else this.aggregatePlay(play);
 
 		if (!hash) return;
@@ -551,7 +553,7 @@ export class PlayerAnalyticsScanner {
 
 	private summarize(play: BeatmapScore, prevBest?: BestScoreSummary): BestScoreSummary {
 		const parsedMods = Array.isArray(play.mods)
-			? playUtils.parseModsArray(play.mods).join('') || 'NM'
+			? playUtils.normalizeModKey(playUtils.parseModsArray(play.mods).join(''))
 			: undefined;
 		return {
 			score: play.score,
@@ -980,7 +982,7 @@ export class PlayerAnalyticsScanner {
 			MapPerfect: 0,
 			MapRank: summary.mark || 'S',
 			MapScore: summary.score,
-			Mods: summary.mods ? [summary.mods] : [],
+			Mods: summary.mods ? [playUtils.normalizeModKey(summary.mods)] : [],
 			PlayedDate: summary.date ? new SvelteDate(summary.date * 1000).toISOString() : '',
 			ScoreId: summary.id ?? 0,
 			SliderEndHit: 0,
@@ -1065,10 +1067,12 @@ export class PlayerAnalyticsScanner {
 	}
 
 	/** Totals of hits and plays stay as they were: the replaced score's share is not known. */
-	private aggregateImprovement(play: BeatmapScore, previousMark: string): void {
-		if (this.stats.grades[previousMark]) this.stats.grades[previousMark]--;
+	private aggregateImprovement(play: BeatmapScore, previous: BestScoreSummary): void {
+		if (this.stats.grades[previous.mark]) this.stats.grades[previous.mark]--;
 		this.aggregateGrade(play.mark);
 		this.aggregateRecords(play);
+		// The row moves to its new mods: counting it twice would hide a partial breakdown
+		if (Array.isArray(play.mods)) this.removeFromModStats(previous);
 		this.aggregateModsAndPP(play);
 	}
 
@@ -1100,10 +1104,25 @@ export class PlayerAnalyticsScanner {
 		this.stats.hits.miss += play.miss || 0;
 	}
 
+	private removeFromModStats({ mods, pp }: BestScoreSummary): void {
+		if (mods === undefined) return;
+		const key = playUtils.normalizeModKey(mods);
+		const bucket = this.stats.mods[key];
+		if (!bucket) return;
+
+		bucket.count--;
+		if (pp > 0 && bucket.ppCount > 0) {
+			bucket.ppCount--;
+			bucket.totalPp -= pp;
+			bucket.avgPp = bucket.ppCount ? bucket.totalPp / bucket.ppCount : 0;
+		}
+		if (bucket.count <= 0) delete this.stats.mods[key];
+	}
+
 	private aggregateModsAndPP(play: BeatmapScore): void {
 		const hasModsField = Array.isArray(play.mods);
 		if (hasModsField) {
-			const modKey = playUtils.parseModsArray(play.mods).join('') || 'NM';
+			const modKey = playUtils.normalizeModKey(playUtils.parseModsArray(play.mods).join(''));
 
 			if (!this.stats.mods[modKey]) {
 				this.stats.mods[modKey] = { count: 0, ppCount: 0, totalPp: 0, avgPp: 0 };

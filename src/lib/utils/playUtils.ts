@@ -237,6 +237,65 @@ export function parseModsArray(mods: BeatmapScore['mods'] | null | undefined): s
 	return [...parsedMods, ...multiplierMods];
 }
 
+export interface ModStats {
+	count: number;
+	ppCount: number;
+	totalPp: number;
+	avgPp: number;
+}
+
+/** The usual osu! order. Mods not listed follow alphabetically, then `CS` next to its speed. */
+const MOD_ORDER = ['EZ', 'NF', 'HD', 'HT', 'DT', 'NC', 'HR', 'SD', 'PF', 'FL'];
+
+function modRank(mod: string): number {
+	if (mod === 'CS') return MOD_ORDER.length + 1;
+	const rank = MOD_ORDER.indexOf(mod);
+	return rank === -1 ? MOD_ORDER.length : rank;
+}
+
+/**
+ * One spelling for each mod set, so that the order upstream happens to send does not matter.
+ * Replay version markers such as `RV6` are not mods. Speed values (`x1.3`) are kept.
+ * Also reads the keys saved by earlier scans. Example: "NCRV6HDCSx1.2" → "HDNCCSx1.2"
+ */
+function normalizeModKey(key: string): string {
+	const tokens: string[] = key.match(/RV\d+|None|NM|x\d+(?:\.\d+)?|[A-Z][A-Z0-9]/g) ?? [];
+	const mods = tokens
+		.filter((token) => !token.startsWith('x') && !/^(RV\d+|None|NM)$/.test(token))
+		.sort((a, b) => modRank(a) - modRank(b) || a.localeCompare(b));
+	const speeds = tokens.filter((token) => token.startsWith('x')).sort();
+	return [...mods, ...speeds].join('') || 'NM';
+}
+
+/** Adds together the buckets that stand for the same mod set. */
+function mergeModStats(buckets: Array<[string, ModStats]>): Record<string, ModStats> {
+	const merged: Record<string, ModStats> = {};
+	for (const [key, { count, ppCount, totalPp }] of buckets) {
+		const bucket = (merged[normalizeModKey(key)] ??= {
+			count: 0,
+			ppCount: 0,
+			totalPp: 0,
+			avgPp: 0
+		});
+		bucket.count += count;
+		bucket.ppCount += ppCount;
+		bucket.totalPp += totalPp;
+		bucket.avgPp = bucket.ppCount ? bucket.totalPp / bucket.ppCount : 0;
+	}
+	return merged;
+}
+
+/** Scans saved while upstream left mods out count only some of the plays, or none. */
+function isPartialModBreakdown(
+	mods: Record<string, ModStats>,
+	playCount: number,
+	topPlays: Parameters<typeof isUnknownModBreakdown>[1]
+): boolean {
+	if (playCount === 0) return false;
+	if (isUnknownModBreakdown(mods, topPlays)) return true;
+	return Object.values(mods).reduce((sum, { count }) => sum + count, 0) < playCount;
+}
+
 /**
  * Older saved analytics counted every row without mods as `NM`. If that is the only bucket while
  * the player's top plays do use mods, the breakdown says nothing.
@@ -258,6 +317,9 @@ function isUnknownModBreakdown(
 
 export const playUtils = {
 	isUnknownModBreakdown,
+	isPartialModBreakdown,
+	normalizeModKey,
+	mergeModStats,
 	calculateRawPP,
 	calculateTotalPP,
 	convertStringIntoPlayDetails,
