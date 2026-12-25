@@ -20,6 +20,8 @@ export const LOOKUPS_PER_MINUTE = 5;
 const RETRY_AFTER_MS = 10 * 60_000;
 const SCAN_EVERY_MS = 60_000;
 
+/** A scan is believed only when it dates this much of the profile's play count. */
+const ROW_SHARE = 0.95;
 /** Rows a scan may hold beyond the profile's play count, and score beyond its ranked score. */
 const ROW_SLACK = 1.1;
 const SCORE_SLACK = 1.25;
@@ -127,16 +129,14 @@ export async function datePlaycountMedals(uid: number): Promise<Set<string>> {
 }
 
 /**
- * Date earned medals from the best scores of a browser scan. The whole scan is refused when it holds
- * more maps or score than the profile allows. Never throws.
+ * Date earned medals from the best scores of a browser scan. The whole scan is refused unless it
+ * dates about as many maps as the profile has, and no more maps or score than it allows. Never
+ * throws.
  */
 export async function dateFromScan(uid: number, scores: ScannedScore[]): Promise<void> {
 	try {
 		if (!earnedMilestones(uid).length) return;
 		if (Date.now() - (scannedAt.get(uid) ?? 0) < SCAN_EVERY_MS) return;
-		scannedAt.set(uid, Date.now());
-
-		const failed = await datePlaycountMedals(uid);
 		const profile = await profileOf(uid);
 		const total = scores.reduce((sum, s) => sum + s.score, 0);
 		if (
@@ -149,6 +149,13 @@ export async function dateFromScan(uid: number, scores: ScannedScore[]): Promise
 		const rows = scores
 			.filter((s): s is Required<ScannedScore> => plausible(s.date, profile.registered))
 			.sort((a, b) => a.date - b.date);
+		if (rows.length < profile.playcount * ROW_SHARE) {
+			logger.warn({ uid }, '⚠️ Scan is too partial to date medals from');
+			return;
+		}
+		// Only now, so that a refused scan does not get in the way of the real one
+		scannedAt.set(uid, Date.now());
+		const failed = await datePlaycountMedals(uid);
 		// Maps beyond the play count may all be old ones, so count that many further
 		const extra = Math.max(0, scores.length - profile.playcount);
 

@@ -64,6 +64,14 @@ function getDb(): DatabaseSync {
 			checked_at INTEGER NOT NULL,
 			PRIMARY KEY (uid, medal_id)
 		) WITHOUT ROWID;
+		-- Dates a browser scan claims: untrusted, so kept apart and safe to delete
+		CREATE TABLE IF NOT EXISTS medal_scan_dates (
+			uid INTEGER NOT NULL,
+			medal_id TEXT NOT NULL,
+			achieved_at INTEGER NOT NULL,
+			saved_at INTEGER NOT NULL,
+			PRIMARY KEY (uid, medal_id)
+		) WITHOUT ROWID;
 		CREATE TABLE IF NOT EXISTS player_totals (
 			uid INTEGER PRIMARY KEY,
 			playcount INTEGER,
@@ -129,8 +137,12 @@ export function saveSightings(uid: number, sightings: Sighting[]): Sighting[] {
 export function getStoredMedals(uid: number): StoredMedal[] {
 	return getDb()
 		.prepare(
-			`SELECT medal_id AS medalId, achieved_at AS achievedAt, first_seen_at AS firstSeenAt
-			 FROM player_medals WHERE uid = ?`
+			`SELECT m.medal_id AS medalId, m.first_seen_at AS firstSeenAt,
+				CASE WHEN s.achieved_at < COALESCE(m.achieved_at, m.first_seen_at)
+					THEN s.achieved_at ELSE m.achieved_at END AS achievedAt
+			 FROM player_medals m
+			 LEFT JOIN medal_scan_dates s ON s.uid = m.uid AND s.medal_id = m.medal_id
+			 WHERE m.uid = ?`
 		)
 		.all(uid) as unknown as StoredMedal[];
 }
@@ -159,16 +171,24 @@ export function saveServerDate(uid: number, medalId: string, date: number): void
 	database
 		.prepare('INSERT OR REPLACE INTO medal_date_checks VALUES (?, ?, ?)')
 		.run(uid, medalId, Math.floor(Date.now() / 1000));
+	database.prepare('DELETE FROM medal_scan_dates WHERE uid = ? AND medal_id = ?').run(uid, medalId);
 }
 
-/** An untrusted date: it can only move an already earned medal earlier. */
+/**
+ * An untrusted date, shown only for an already earned medal it moves earlier. It never touches what
+ * the hub saw itself, so deleting the rows of `medal_scan_dates` undoes it.
+ */
 export function saveScannerDate(uid: number, medalId: string, date: number): void {
 	getDb()
 		.prepare(
-			`UPDATE player_medals SET achieved_at = ?
-			 WHERE uid = ? AND medal_id = ? AND ? < COALESCE(achieved_at, first_seen_at)`
+			`INSERT INTO medal_scan_dates (uid, medal_id, achieved_at, saved_at)
+			 SELECT uid, medal_id, ?, ? FROM player_medals
+			 WHERE uid = ? AND medal_id = ? AND ? < COALESCE(achieved_at, first_seen_at)
+			 ON CONFLICT (uid, medal_id) DO UPDATE SET
+				achieved_at = excluded.achieved_at, saved_at = excluded.saved_at
+			 WHERE excluded.achieved_at < medal_scan_dates.achieved_at`
 		)
-		.run(date, uid, medalId, date);
+		.run(date, Math.floor(Date.now() / 1000), uid, medalId, date);
 }
 
 /** Keep the newest totals; one a response did not carry stays as it was. */

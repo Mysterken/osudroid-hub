@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCache } from '#lib/services/cache.ts';
 import { POST } from '../../../routes/api/users/[id]/analytics/+server.ts';
@@ -150,6 +151,33 @@ describe('reached-by dates', () => {
 		expect(stored('plays-10')?.achievedAt).toBe(day(10));
 		// plays-10 sits on the last page of the history
 		expect(pages).toContain(2);
+	});
+
+	it('ignores a partial scan, which does not use up the turn of a real one', async () => {
+		earn('score-5000');
+		await dateFromScan(uid, [{ score: 20_000, date: day(1) }]);
+		await dateFromScan(uid, scan.slice(0, 200));
+		expect(stored('score-5000')?.achievedAt).toBeNull();
+
+		await dateFromScan(uid, scan);
+		expect(stored('score-5000')?.achievedAt).toBe(day(50));
+	});
+
+	it('keeps scanned dates apart, so that deleting them undoes them', async () => {
+		earn('score-5000');
+		await dateFromScan(uid, scan);
+		closeMedalsDb();
+		const database = new DatabaseSync(path.join(dir, 'medals.db'));
+		expect(
+			database
+				.prepare("SELECT achieved_at AS at FROM player_medals WHERE medal_id = 'score-5000'")
+				.get()
+		).toEqual({
+			at: null
+		});
+		database.exec('DELETE FROM medal_scan_dates');
+		database.close();
+		expect(stored('score-5000')?.achievedAt).toBeNull();
 	});
 
 	it.each([

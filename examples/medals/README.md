@@ -100,9 +100,12 @@ earned:
 - **Play count:** the server reads one `score-search` page in date order per player and threshold,
   once, at most 5 such requests a minute. The date comes from that response.
 - **Ranked score:** needs the whole history, so it comes from the history a visitor's scan uploads.
-  The server refuses a scan holding more maps or score than the profile allows, ignores dates before
-  registration or in the future, and only ever moves a date earlier. Scanned dates rest on what
-  the visitor's browser sends, so treat them as untrusted.
+  The server refuses a scan which dates fewer than 95% of the profile's play count, or holds more
+  maps or score than the profile allows, ignores dates before registration or in the future, and only
+  ever moves a date earlier. Scanned dates rest on what the visitor's browser sends, so treat them
+  as untrusted. They are kept apart in the `medal_scan_dates` table of `medals.db`, so they can be
+  undone:
+  `DELETE FROM medal_scan_dates WHERE uid = 123;` (or without `WHERE`, for every player).
 - The same scan dates a play count medal only when the server's own request failed.
 
 Both dates are upper bounds: an improved score carries the date of the improvement. A medal whose
