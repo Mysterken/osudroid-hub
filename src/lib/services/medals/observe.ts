@@ -15,7 +15,13 @@ import {
 	type Facts,
 	type ScoreFact
 } from './evaluate.ts';
-import { saveAwards, saveSightings, saveTotals } from './store.ts';
+import {
+	getRegistration,
+	saveAwards,
+	saveRegistration,
+	saveSightings,
+	saveTotals
+} from './store.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -33,11 +39,22 @@ function collected(medals: MedalDefinition[], uid: number, facts: Facts): Award[
 	);
 }
 
+/** Remember a registration date the data carries, or add the remembered one to scores without. */
+function withRegistration(facts: Facts): Facts {
+	const { uid, account, scores } = facts;
+	if (!uid) return facts;
+	if (account?.registeredAt !== undefined) {
+		saveRegistration(uid, account.registeredAt);
+		return facts;
+	}
+	return scores?.length ? { ...facts, account: { registeredAt: getRegistration(uid) } } : facts;
+}
+
 function record(build: () => Facts[]): void {
 	try {
 		const medals: MedalDefinition[] | undefined = getMedalSet()?.medals;
 		if (!medals?.length) return;
-		const observed = build();
+		const observed = build().map(withRegistration);
 		saveTotals(
 			observed.flatMap(({ uid, player }) => {
 				if (!uid || !player) return [];
@@ -178,6 +195,10 @@ export function observeProfile(profile: Profile): void {
 		return [
 			{
 				uid: profile.UserId,
+				account: {
+					registeredAt: unixTime(profile.Registered),
+					lastLoginAt: unixTime(profile.LastLogin)
+				},
 				player: {
 					playcount: profile.OverallPlaycount,
 					rankedScore: known(profile.OverallScore),

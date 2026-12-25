@@ -119,6 +119,31 @@ describe('evaluateMedals', () => {
 	});
 });
 
+describe('tenure rules', () => {
+	const at = (iso: string) => Date.parse(iso) / 1000;
+	const rule = medal('m', { type: 'tenure', years: 2 });
+	const account = { registeredAt: at('2018-03-01T12:00:00Z') };
+	const run = (plays: string[], lastLogin?: string) =>
+		evaluateMedals([rule], {
+			account: { ...account, lastLoginAt: lastLogin ? at(lastLogin) : undefined },
+			scores: plays.map((iso, i) => score({ scoreId: i + 1, date: at(iso) }))
+		})[0]?.achievedAt;
+
+	it('dates from the earliest activity known that long after registering', () => {
+		expect(run(['2021-05-01T00:00:00Z', '2020-04-01T00:00:00Z'], '2022-01-01T00:00:00Z')).toBe(
+			at('2020-04-01T00:00:00Z')
+		);
+		expect(run(['2019-01-01T00:00:00Z'], '2022-01-01T00:00:00Z')).toBe(at('2022-01-01T00:00:00Z'));
+		expect(run(['2021-01-01T00:00:00Z'], '2020-06-01T00:00:00Z')).toBe(at('2020-06-01T00:00:00Z'));
+	});
+
+	it('needs evidence, not only the age of the account', () => {
+		expect(run(['2020-03-01T11:59:59Z'], '2019-01-01T00:00:00Z')).toBeUndefined();
+		expect(run([])).toBeUndefined();
+		expect(evaluateMedals([rule], { scores: [score({})] })).toEqual([]);
+	});
+});
+
 describe('map, sequence and collection rules', () => {
 	const A = 'a'.repeat(32);
 	const B = 'b'.repeat(32);

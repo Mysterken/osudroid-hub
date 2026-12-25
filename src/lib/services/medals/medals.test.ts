@@ -249,6 +249,28 @@ describe('medal system', () => {
 		expect(getStoredMedals(8).map((s) => s.medalId)).toEqual(['dated']);
 	});
 
+	it('dates a tenure medal, moving it only earlier', () => {
+		write([def('tenured', { type: 'tenure', years: 2 })]);
+		const day = (iso: string) => Date.parse(iso) / 1000;
+		const play = (iso: string) => ({ id: 9, uid: 8, date: day(iso), mods: null });
+		const seen = () => getStoredMedals(8)[0]?.achievedAt;
+
+		// Nothing says when this player registered yet
+		observeBeatmapScores([play('2023-01-01T00:00:00Z')] as never, 'date', 0);
+		expect(getStoredMedals(8)).toEqual([]);
+
+		observeProfile({
+			UserId: 8,
+			Registered: '2019-06-01T10:00:00.000Z',
+			LastLogin: '2024-01-01T00:00:00.000Z'
+		});
+		expect(seen()).toBe(day('2024-01-01T00:00:00Z'));
+		observeBeatmapScores([play('2022-02-02T00:00:00Z')] as never, 'date', 0);
+		expect(seen()).toBe(day('2022-02-02T00:00:00Z'));
+		observeBeatmapScores([play('2023-02-02T00:00:00Z')] as never, 'date', 0);
+		expect(seen()).toBe(day('2022-02-02T00:00:00Z'));
+	});
+
 	it('never throws into the caller', () => {
 		write([def('a', plays(1))]);
 		configureMedalsDbPath(dir); // a directory cannot be opened as a database

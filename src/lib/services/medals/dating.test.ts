@@ -137,6 +137,21 @@ describe('reached-by dates', () => {
 		expect(stored('score-5000')?.achievedAt).toBe(day(50));
 	});
 
+	it('moves a tenure medal earlier from a scan, and never awards one', async () => {
+		const tenure = { ...def('tenured', 'playcount', 1), rule: { type: 'tenure', years: 1 } };
+		write([def('plays-10', 'playcount', 10), tenure]);
+		const later = scan.map((row) => ({ ...row, date: row.date + 300 * 86400 }));
+		earn('plays-10');
+		await dateFromScan(uid, later);
+		expect(stored('tenured')).toBeUndefined();
+
+		earn('tenured');
+		resetDatingLimits();
+		await dateFromScan(uid, later);
+		// The first row a year or more after registering, 2020 being a leap year
+		expect(stored('tenured')?.achievedAt).toBe(day(366));
+	});
+
 	it('takes a play count date from a scan only when the lookup fails', async () => {
 		historyDown = true;
 		earn('plays-10');

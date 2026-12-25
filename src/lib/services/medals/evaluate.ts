@@ -61,6 +61,8 @@ export interface TournamentFact {
 export interface Facts {
 	uid?: number;
 	player?: PlayerFacts;
+	/** Unix seconds. */
+	account?: { registeredAt?: number; lastLoginAt?: number };
 	scores?: ScoreFact[];
 	tournament?: TournamentFact[];
 }
@@ -171,6 +173,12 @@ export function tournamentTotals(facts: TournamentFact[]) {
 	};
 }
 
+export function yearsAfter(unix: number, years: number): number {
+	const date = new Date(unix * 1000);
+	date.setUTCFullYear(date.getUTCFullYear() + years);
+	return Math.floor(date.getTime() / 1000);
+}
+
 /** The earliest score satisfying `matches`, as an award. */
 function firstScore(scores: ScoreFact[], matches: (s: ScoreFact) => boolean) {
 	const found = scores.find(matches);
@@ -202,6 +210,15 @@ function applyRule(rule: MedalRule, facts: Facts, scores: ScoreFact[]): Omit<Awa
 			const recent = scores.filter((s) => s.recent);
 			const back = recent.find((s, i) => i > 0 && s.date - recent[i - 1].date >= rule.days * 86400);
 			return back ? { achievedAt: back.date, scoreId: back.scoreId } : null;
+		}
+		case 'tenure': {
+			const { registeredAt, lastLoginAt } = facts.account ?? {};
+			if (registeredAt === undefined) return null;
+			const from = yearsAfter(registeredAt, rule.years);
+			const play = scores.find((s) => s.date >= from);
+			const login = lastLoginAt !== undefined && lastLoginAt >= from ? lastLoginAt : undefined;
+			if (login !== undefined && !(play && play.date <= login)) return { achievedAt: login };
+			return play ? { achievedAt: play.date, scoreId: play.scoreId } : null;
 		}
 		// Needs what earlier visits saw: see `collectSightings` and `completeCollection`
 		case 'collect':

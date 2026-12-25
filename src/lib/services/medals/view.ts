@@ -76,7 +76,7 @@ export function getMedalView(uid: number | null, locale: Locale): MedalPageView 
 			hint: medal.hint?.[locale] ?? null,
 			iconUrl: hidden || !medal.icon ? null : `/api/medals/icons/${medal.icon}`,
 			earned: Boolean(dates),
-			milestone: Boolean(dates && milestoneOf(medal)),
+			milestone: Boolean(dates && (milestoneOf(medal) || medal.rule.type === 'tenure')),
 			progress: uid === null || dates ? null : progressOf(medal, totals, tournament),
 			achievedAt: dates?.achievedAt ?? null,
 			firstSeenAt: dates?.firstSeenAt ?? null

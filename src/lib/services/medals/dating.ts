@@ -12,6 +12,7 @@ import type { MedalDefinition } from '#lib/models/medal.ts';
 import { fetchUserFromApi, fetchUserScoresByDate } from '#lib/services/osudroidApi.ts';
 import logger from '#lib/utils/logger.ts';
 import { getMedalSet } from './definitions.ts';
+import { yearsAfter } from './evaluate.ts';
 import { getStoredMedals, isDateChecked, saveScannerDate, saveServerDate } from './store.ts';
 
 const PAGE_SIZE = 100;
@@ -64,6 +65,12 @@ function earnedMilestones(uid: number): Milestone[] {
 	if (!all.length) return [];
 	const earned = new Set(getStoredMedals(uid).map((medal) => medal.medalId));
 	return all.filter((m) => earned.has(m.id));
+}
+
+function tenureMedals() {
+	return (getMedalSet()?.medals ?? []).flatMap(({ id, rule }) =>
+		rule.type === 'tenure' ? [{ id, years: rule.years }] : []
+	);
 }
 
 /** Unix seconds, when `date` is a possible time for something this account did. */
@@ -167,6 +174,12 @@ export async function dateFromScan(uid: number, scores: ScannedScore[]): Promise
 			} else if (failed.has(id)) {
 				date = rows[value + extra - 1]?.date;
 			}
+			if (date !== undefined) saveScannerDate(uid, id, date);
+		}
+		// Only moves those already earned: see `saveScannerDate`
+		for (const { id, years } of tenureMedals()) {
+			const from = yearsAfter(profile.registered, years);
+			const date = rows.find((row) => row.date >= from)?.date;
 			if (date !== undefined) saveScannerDate(uid, id, date);
 		}
 	} catch (err) {

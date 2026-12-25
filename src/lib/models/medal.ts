@@ -98,6 +98,11 @@ const ruleSchema = v.variant('type', [
 		days: v.pipe(v.number(), v.minValue(1)),
 		minPlaycount: v.optional(count, 1)
 	}),
+	/**
+	 * Anything known of the player `years` or more after they registered: a play, or the last login.
+	 * Dated from the earliest such evidence, never from the anniversary alone.
+	 */
+	v.object({ type: v.literal('tenure'), years: count }),
 	v.object({ type: v.literal('tournament'), all: conditions(tournamentMetrics) }),
 	v.variant('check', [
 		v.object({ type: v.literal('builtin'), check: v.literal('combo-matches-uid') }),
@@ -183,7 +188,7 @@ export interface MedalView {
 	hint: string | null;
 	iconUrl: string | null;
 	earned: boolean;
-	/** A play count or ranked score medal: its date says "reached by". */
+	/** A medal whose date is only the earliest known, so it says "reached by". */
 	milestone?: boolean;
 	/** How far a locked countable medal is. Never set on a secret medal. */
 	progress?: { current: number; target: number } | null;

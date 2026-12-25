@@ -52,6 +52,7 @@ Unknown data never satisfies a condition.
 | ------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `player`     | a player's totals                        | `playcount`, `rankedScore`, `pp`, `globalRank`, `countryRank`, `accuracy` (0-100), `accountAgeDays`, `daysSinceLogin`                                            |
 | `score`      | one score that must meet every condition | `combo`, `score`, `pp`, `accuracy` (0-100), `miss`, `perfect` (300s), `good` (100s), `bad` (50s), `grade`, `mods`, `speed`, `mapRank`, `monthDay` (`MM-DD`, UTC) |
+| `tenure`     | `"years": 3`                             | any play or last login that long after registering; dated from the earliest known                                                                                |
 | `tournament` | the official tournament files            | `editions`, `wins`, `podiums`, `bestPlacement`, `staffed`, `qualifiers`, `matchScores`, `flawlessMatchScores`                                                    |
 
 Score metrics about the map, read from its MD5 and its "Artist - Title (Mapper) [Difficulty]" name:

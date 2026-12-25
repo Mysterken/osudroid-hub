@@ -72,6 +72,10 @@ function getDb(): DatabaseSync {
 			saved_at INTEGER NOT NULL,
 			PRIMARY KEY (uid, medal_id)
 		) WITHOUT ROWID;
+		CREATE TABLE IF NOT EXISTS player_registrations (
+			uid INTEGER PRIMARY KEY,
+			registered_at INTEGER NOT NULL
+		);
 		CREATE TABLE IF NOT EXISTS player_totals (
 			uid INTEGER PRIMARY KEY,
 			playcount INTEGER,
@@ -189,6 +193,20 @@ export function saveScannerDate(uid: number, medalId: string, date: number): voi
 			 WHERE excluded.achieved_at < medal_scan_dates.achieved_at`
 		)
 		.run(date, Math.floor(Date.now() / 1000), uid, medalId, date);
+}
+
+/** Only profiles say when a player registered; other data is judged against what they said. */
+export function saveRegistration(uid: number, registeredAt: number): void {
+	getDb()
+		.prepare('INSERT OR REPLACE INTO player_registrations VALUES (?, ?)')
+		.run(uid, registeredAt);
+}
+
+export function getRegistration(uid: number): number | undefined {
+	const row = getDb()
+		.prepare('SELECT registered_at AS at FROM player_registrations WHERE uid = ?')
+		.get(uid) as { at: number } | undefined;
+	return row?.at;
 }
 
 /** Keep the newest totals; one a response did not carry stays as it was. */
