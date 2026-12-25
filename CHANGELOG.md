@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.4.0] - 2026-12-24 (The "Medals" Update)
+## [1.4.0] - 2026-12-25 (The "Medals" Update)
 
 ### Added
 
+- **French:** the whole site is translated, with a language switcher, `/fr` addresses that search engines can find, and numbers and dates written the French way.
 - **Medals (`/medals`):** players collect medals from their plays, ranks and tournament results. A profile card shows the earned ones as icons by category, with a "Show locked" toggle and details on hover, focus or tap, and `/medals?uid=…` lists every medal with what a player has earned and by when. Available in English and French.
 - Medals are collected from pages viewed on the site (profiles, beatmap leaderboards and the global leaderboard), mostly without extra requests to osu!droid. A locked medal may simply not have been seen yet.
 - Medal rules can look at the map played (hash, artist, title, mapper, difficulty), combine or exclude mods, count several maps over time and follow recent plays. On a large set the medal categories start folded, and secret medals without a hint share one card per category.
@@ -16,12 +17,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A medal can ask for a score in each of several groups of maps and shows how many are done. After a Deep Scan the server checks the claimed scores with osu!droid itself, slowly and in the background. This and the play count dating wait whenever pages are using osu!droid's request allowance.
 - Locked play count, ranked score, PP and tournament count medals show how far a player is, from what the hub already knows. Secret medals never do.
 - Large scan results are now shared in several parts instead of being refused, and the page says when sharing fails.
-- **Deploying:** behind a reverse proxy, set `ADDRESS_HEADER=X-Forwarded-For` (`compose.prod.yml` does) so that the limits count each visitor, and lower `net.ipv4.tcp_wmem` as that file's `sysctls` does. Visitors behind Cloudflare are told apart without further configuration.
+- A medal can ask for a player to be still active some years after registering, dated from the earliest play or login known.
 - A medal can carry a hint. A locked secret medal shows its hint and never its condition; once earned, the condition sits behind a "Reveal condition" control.
 - **Bring your own medals:** each deployment supplies its medal file and icons, reloaded on change. See `examples/medals/README.md`. Earned medals are stored in `data/medals.db`.
 
+- **Tournament links:** tabs, views and match popups have their own address, so they can be shared and the back button closes them. A match link can be copied from the popup and shows its own preview image.
+- **Tournament pages:** map search and scrolling to a searched map in mappools and qualifiers, per-map player stats in match details, team flags for several countries, and players found under their other names.
+- **Link previews and search engines:** every page has a title, description, canonical address and preview image, with a sitemap and `robots.txt`.
+- **Deep Scan:** can be limited to ranked maps, and going from a quick scan to a deep one repeats less work.
+- **Profiles:** simulated PP is computed from the top 100 plays, and recent plays show their mods.
+- **Operators:** the production compose file now serves the app only through Caddy (no published port), loads `.env`, compresses responses and caps memory at 512 MB. Images use Node 26 and pnpm 12.
+
+### Changed
+
+- Dates are shown in a readable form, and the tournament bracket is rendered once for every screen size.
+- Dependencies were updated, and the HTML parser replaced to clear published security advisories.
+- Sharing and loading shared scans is limited per visitor and in total.
+- **Deploying 1.4.0:** back up the data volume first. Keep the `ADDRESS_HEADER`, `XFF_DEPTH` and `sysctls` entries of `compose.prod.yml` (set the equivalents in other setups). To use medals, copy `data/medals/` to the data volume. See `examples/medals/README.md`.
+
 ### Fixed
 
+- **Layout:** the footer stays at the bottom of short pages, and the home and error pages no longer scroll when their content fits.
+- **Search fields:** they look like one control, without a second border.
+- **Keyboard focus:** every control has the same visible outline, and match list rows can be reached and opened from the keyboard.
+- **Accessibility:** search fields are labelled and each page has one main landmark.
+- **Tournaments:** unknown tournaments answer 404, ODDT 4 and ODDT 19 results are corrected, and duplicate players no longer break a page.
+- **Analytics:** First Places no longer crashes on some mod data, and a scan retries when osu!droid fails for a moment.
 - **Analytics:** quick sync now picks up improved scores on maps already played.
 - **Analytics:** mods that osu!droid does not report are no longer shown as no-mod.
 - **Leaderboard API:** page sizes above 50, which osu!droid refuses, are now rejected.
