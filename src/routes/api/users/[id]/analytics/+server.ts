@@ -4,10 +4,15 @@ import {
 	getSharedPlayerAnalytics,
 	saveSharedPlayerAnalytics
 } from '#lib/services/analyticsStore.ts';
+import { addPart, takeUpload } from '#lib/services/analyticsUpload.ts';
 import { dateFromScan } from '#lib/services/medals/dating.ts';
 import type { AnalyticsStats } from '#lib/models/analytics.ts';
 import logger from '#lib/utils/logger.ts';
-import { sharedAnalyticsSaveSchema, uidSchema } from '#lib/validation/apiSchemas.ts';
+import {
+	sharedAnalyticsSaveSchema,
+	uidSchema,
+	uploadPartSchema
+} from '#lib/validation/apiSchemas.ts';
 
 export const GET: RequestHandler = async ({ params }) => {
 	const parsed = v.safeParse(uidSchema, params.id);
@@ -27,31 +32,15 @@ export const GET: RequestHandler = async ({ params }) => {
 	return Response.json(record);
 };
 
-export const POST: RequestHandler = async ({ params, request }) => {
-	const parsedUid = v.safeParse(uidSchema, params.id);
-	if (!parsedUid.success) {
-		return Response.json(
-			{ error: parsedUid.issues[0]?.message ?? 'Invalid user ID' },
-			{ status: 400 }
-		);
-	}
+const invalid = (error: string, status = 400) => Response.json({ error }, { status });
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-	}
-
+/** Check a whole snapshot, then store it and date medals from it. */
+function saveSnapshot(uid: number, body: unknown): Response {
 	const parsedBody = v.safeParse(sharedAnalyticsSaveSchema, body);
 	if (!parsedBody.success) {
-		return Response.json(
-			{ error: parsedBody.issues[0]?.message ?? 'Invalid analytics payload' },
-			{ status: 400 }
-		);
+		return invalid(parsedBody.issues[0]?.message ?? 'Invalid analytics payload');
 	}
 
-	const uid = Number(parsedUid.output);
 	try {
 		saveSharedPlayerAnalytics({
 			uid,
@@ -63,6 +52,47 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		return Response.json({ ok: true });
 	} catch (err) {
 		logger.error({ err }, `❌ Failed to save shared analytics for UID ${uid}`);
-		return Response.json({ error: 'Failed to persist analytics' }, { status: 500 });
+		return invalid('Failed to persist analytics', 500);
 	}
+}
+
+/** A small snapshot comes as one JSON body; a big one in parts, named by the query string. */
+export const POST: RequestHandler = async ({ params, request, url }) => {
+	const parsedUid = v.safeParse(uidSchema, params.id);
+	if (!parsedUid.success) {
+		return invalid(parsedUid.issues[0]?.message ?? 'Invalid user ID');
+	}
+	const uid = Number(parsedUid.output);
+	let text: string;
+
+	if (url?.searchParams.has('upload')) {
+		const query = v.safeParse(uploadPartSchema, Object.fromEntries(url.searchParams));
+		if (!query.success) return invalid('Invalid upload part');
+		const { upload, part, parts } = query.output;
+		let bytes: Uint8Array;
+		try {
+			bytes = new Uint8Array(await request.arrayBuffer());
+		} catch {
+			return invalid('Upload part too large', 413);
+		}
+		const result = addPart(uid, upload, part, parts, bytes);
+		if ('error' in result) return invalid(result.error, result.status);
+		if (!result.done) return Response.json({ ok: true });
+		text = result.json;
+	} else {
+		if (!takeUpload(uid)) return invalid('Too many uploads', 429);
+		try {
+			text = await request.text();
+		} catch {
+			return invalid('Request body too large', 413);
+		}
+	}
+
+	let body: unknown;
+	try {
+		body = JSON.parse(text);
+	} catch {
+		return invalid('Invalid JSON body');
+	}
+	return saveSnapshot(uid, body);
 };

@@ -16,7 +16,7 @@ export type SharedAnalyticsRecord = Omit<SavedAnalyticsState, 'status'> & {
 	uid: number;
 };
 
-let dbPath = path.resolve('data/analytics.db');
+let dbPath = path.resolve(process.env.ANALYTICS_DB || 'data/analytics.db');
 let dbInstance: DatabaseSync | null = null;
 
 /**

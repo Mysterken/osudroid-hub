@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { MAX_PARTS } from '#lib/services/analyticsUpload.ts';
 
 export const uidSchema = v.pipe(
 	v.string(),
@@ -163,11 +164,21 @@ export const sharedAnalyticsSaveSchema = v.object({
 	pagesFetched: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	hashesTotal: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	hashesChecked: v.pipe(v.number(), v.integer(), v.minValue(0)),
-	checkedHashes: v.pipe(v.array(beatmapHashSchema), v.maxLength(20_000)),
+	checkedHashes: v.pipe(v.array(beatmapHashSchema), v.maxLength(50_000)),
 	rawPpPlays: v.pipe(v.array(rawPpPlaySchema), v.maxLength(50_000)),
 	bestScores: v.record(v.string(), bestScoreSummarySchema),
 	lastUpdated: v.pipe(v.number(), v.integer(), v.minValue(0))
 });
+
+/** Query of one part of a snapshot upload. */
+export const uploadPartSchema = v.pipe(
+	v.object({
+		upload: v.pipe(v.string(), v.regex(/^[a-f0-9]{32}$/)),
+		part: boundedIntStringSchema(0, MAX_PARTS - 1, 'part'),
+		parts: boundedIntStringSchema(1, MAX_PARTS, 'parts')
+	}),
+	v.check(({ part, parts }) => part < parts, 'part must be below parts')
+);
 
 export const pruneFirstsBodySchema = v.object({
 	uid: v.pipe(v.number(), v.integer(), v.minValue(1)),

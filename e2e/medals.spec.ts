@@ -181,6 +181,81 @@ test.describe('medals', () => {
 		}
 	});
 
+	test('a scan bigger than the body limit is saved in parts', async ({ request }) => {
+		const url = `${BASE}/api/users/900001/analytics`;
+		const bytes = Buffer.from(
+			JSON.stringify({
+				mode: 'quick',
+				stats: {
+					playCount: 1,
+					maxCombo: 0,
+					maxComboPlay: null,
+					highestScore: null,
+					grades: {},
+					hits: { perfect: 0, geki: 0, good: 0, katu: 0, bad: 0, miss: 0 },
+					mods: {},
+					timeline: {},
+					ppTimeline: [],
+					mappers: {},
+					artists: { ['x'.repeat(900_000)]: 1 },
+					firstPlaces: [],
+					duplicateHashes: 0
+				},
+				lastScoreId: 1,
+				pagesFetched: 1,
+				hashesTotal: 0,
+				hashesChecked: 0,
+				checkedHashes: [],
+				rawPpPlays: [],
+				bestScores: {},
+				lastUpdated: 1
+			})
+		);
+		// In one piece the server refuses it
+		const whole = await request.post(url, { data: bytes });
+		expect(whole.ok()).toBe(false);
+		for (let part = 0; part < 3; part++) {
+			const response = await request.post(`${url}?upload=${'a'.repeat(32)}&part=${part}&parts=3`, {
+				headers: { 'Content-Type': 'application/octet-stream' },
+				data: bytes.subarray(part * 400_000, (part + 1) * 400_000)
+			});
+			expect(response.status()).toBe(200);
+		}
+		expect((await (await request.get(url)).json()).lastScoreId).toBe(1);
+	});
+
+	test('the profile says when a scan could not be shared', async ({ page }) => {
+		await mockProfile(page);
+		await page.route('https://new.osudroid.moe/**', (route) =>
+			route.fulfill({
+				json: route.request().url().includes('order=sid')
+					? [
+							{
+								id: 1,
+								uid: PLAYER,
+								hash: 'a'.repeat(32),
+								score: 1,
+								date: 1_600_000_000,
+								mark: 'A',
+								combo: 1,
+								pp: 1,
+								filename: 'a - b (c) [d]'
+							}
+						]
+					: []
+			})
+		);
+		await page.route(`**/api/users/${PLAYER}/analytics`, (route) =>
+			route.fulfill({ status: route.request().method() === 'POST' ? 500 : 404, json: {} })
+		);
+		await page.goto(`${BASE}/users/${PLAYER}`);
+
+		await page.getByRole('button', { name: 'Quick Scan' }).filter({ visible: true }).click();
+		await expect(
+			page.getByRole('alert').filter({ hasText: 'could not be saved', visible: true })
+		).toBeVisible();
+	});
+
 	test('French page, navigation link, sitemap and phone width', async ({ page, request }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`${BASE}/fr/medals?uid=${PLAYER}`);

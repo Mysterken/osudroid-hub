@@ -31,7 +31,7 @@ export default defineConfig({
 		},
 		{
 			command:
-				'rm -f .svelte-kit/e2e-medals.db* && PORT=4174 HOST=127.0.0.1 TOURNAMENTS_DIR=e2e/fixtures/tournaments MEDALS_FILE=examples/medals/medals.json MEDALS_DB=.svelte-kit/e2e-medals.db node build',
+				'rm -f .svelte-kit/e2e-medals.db* .svelte-kit/e2e-analytics.db* && PORT=4174 HOST=127.0.0.1 TOURNAMENTS_DIR=e2e/fixtures/tournaments MEDALS_FILE=examples/medals/medals.json MEDALS_DB=.svelte-kit/e2e-medals.db ANALYTICS_DB=.svelte-kit/e2e-analytics.db node build',
 			url: 'http://127.0.0.1:4174/api/health',
 			reuseExistingServer: !process.env.CI,
 			timeout: 30_000

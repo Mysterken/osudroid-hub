@@ -1,5 +1,6 @@
 import { untrack } from 'svelte';
 import { SvelteDate, SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { uploadSnapshot } from '#lib/utils/snapshotUpload.ts';
 import { convertTitleToBeatmapMetadata, playUtils } from '#lib/utils/playUtils.ts';
 import type { BeatmapScore } from '#lib/models/beatmapScore.ts';
 import type { ApiPlay, Play } from '#lib/models/play.ts';
@@ -106,6 +107,8 @@ export class PlayerAnalyticsScanner {
 	hashesTotal = $state(0);
 	hashesChecked = $state(0);
 	rateLimitCountdown = $state(0);
+	/** The last snapshot did not reach the site. */
+	uploadFailed = $state(false);
 	lastUpdated = $state(0);
 	lastScoreId = $state(0);
 	prunedCount = $state(0);
@@ -127,6 +130,7 @@ export class PlayerAnalyticsScanner {
 	private bestScores = new SvelteMap<string, BestScoreSummary>();
 	private bestPlayByHash = new SvelteMap<string, BeatmapScore>();
 	private initialLoadPromise: Promise<void>;
+	private sharedSave: Promise<void> = Promise.resolve();
 
 	constructor(uid: number) {
 		this.uid = uid;
@@ -240,6 +244,7 @@ export class PlayerAnalyticsScanner {
 		this.rateLimitCountdown = 0;
 		this.lastScoreId = 0;
 		this.prunedCount = 0;
+		this.uploadFailed = false;
 		this.source = 'none';
 		this.rateLimiters = {
 			'score-search': { nextRequestTime: 0, remaining: 20 },
@@ -874,29 +879,30 @@ export class PlayerAnalyticsScanner {
 		}
 	}
 
-	private async saveSharedState(): Promise<void> {
+	/** One upload at a time, so that an older one never lands after a newer one. */
+	private saveSharedState(): Promise<void> {
+		this.sharedSave = this.sharedSave.then(() => this.uploadSharedState());
+		return this.sharedSave;
+	}
+
+	private async uploadSharedState(): Promise<void> {
 		if (typeof fetch === 'undefined' || this.stats.playCount === 0) return;
 
-		try {
-			await fetch(`/api/users/${encodeURIComponent(String(this.uid))}/analytics`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					mode: this.mode,
-					stats: $state.snapshot(this.stats),
-					lastScoreId: this.lastScoreId,
-					pagesFetched: this.pagesFetched,
-					hashesTotal: this.hashesTotal,
-					hashesChecked: this.hashesChecked,
-					checkedHashes: Array.from(this.checkedHashes),
-					rawPpPlays: this.rawPpPlays,
-					bestScores: Object.fromEntries(this.bestScores.entries()),
-					lastUpdated: Math.floor(Date.now() / 1000)
-				})
-			});
-		} catch (err) {
-			console.warn('Failed to persist shared analytics snapshot', err);
-		}
+		const json = JSON.stringify({
+			mode: this.mode,
+			stats: $state.snapshot(this.stats),
+			lastScoreId: this.lastScoreId,
+			pagesFetched: this.pagesFetched,
+			hashesTotal: this.hashesTotal,
+			hashesChecked: this.hashesChecked,
+			checkedHashes: Array.from(this.checkedHashes),
+			rawPpPlays: this.rawPpPlays,
+			bestScores: Object.fromEntries(this.bestScores.entries()),
+			lastUpdated: Math.floor(Date.now() / 1000)
+		});
+		const url = `/api/users/${encodeURIComponent(String(this.uid))}/analytics`;
+		this.uploadFailed = !(await uploadSnapshot(url, json));
+		if (this.uploadFailed) console.warn('Failed to persist shared analytics snapshot');
 	}
 
 	private buildApiPlayFromSummary(hash: string, summary?: BestScoreSummary): ApiPlay | null {

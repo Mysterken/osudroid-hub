@@ -1,0 +1,205 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PART_BYTES, uploadSnapshot } from '#lib/utils/snapshotUpload.ts';
+import { POST } from '../../routes/api/users/[id]/analytics/+server.ts';
+import {
+	closeAnalyticsDb,
+	configureAnalyticsDbPath,
+	getSharedPlayerAnalytics
+} from './analyticsStore.ts';
+import {
+	addPart,
+	MAX_PARTS,
+	MAX_PENDING_UPLOADS,
+	resetUploads,
+	UPLOADS_PER_PLAYER_PER_MINUTE
+} from './analyticsUpload.ts';
+import { clearCache } from './cache.ts';
+import { resetDatingLimits } from './medals/dating.ts';
+import { configureMedalsPath } from './medals/definitions.ts';
+import {
+	closeMedalsDb,
+	configureMedalsDbPath,
+	getStoredMedals,
+	saveAwards
+} from './medals/store.ts';
+
+/** The adapter's default body limit, which the upload has to fit. */
+const BODY_LIMIT = 512 * 1024;
+const REGISTERED = Date.parse('2020-01-01T00:00:00Z') / 1000;
+const MAPS = 20_000;
+
+const hash = (i: number) => i.toString(16).padStart(32, '0');
+
+/** A deep scan of `maps` maps, one a minute, each scoring 100. */
+function snapshot(maps: number, scorePerMap = 100) {
+	const ids = Array.from({ length: maps }, (_, i) => i);
+	return {
+		mode: 'deep',
+		stats: {
+			playCount: maps,
+			maxCombo: 1,
+			maxComboPlay: null,
+			highestScore: null,
+			grades: {},
+			hits: { perfect: 0, geki: 0, good: 0, katu: 0, bad: 0, miss: 0 },
+			mods: {},
+			timeline: {},
+			ppTimeline: [],
+			mappers: {},
+			artists: {},
+			firstPlaces: [],
+			duplicateHashes: 0
+		},
+		lastScoreId: maps,
+		pagesFetched: Math.ceil(maps / 100),
+		hashesTotal: maps,
+		hashesChecked: maps,
+		checkedHashes: ids.map(hash),
+		rawPpPlays: ids.map((i) => ({ hash: hash(i), date: REGISTERED + i * 60, pp: 123.456 })),
+		bestScores: Object.fromEntries(
+			ids.map((i) => [
+				hash(i),
+				{
+					score: scorePerMap,
+					pp: 123.456,
+					mark: 'SH',
+					id: i,
+					filename: `アーティスト - A fairly long song title ${i} (mapper) [Insane]`,
+					date: REGISTERED + i * 60,
+					accuracy: 0.98765,
+					combo: 1234,
+					mods: 'HDDT'
+				}
+			])
+		),
+		lastUpdated: REGISTERED
+	};
+}
+
+describe('snapshot upload', () => {
+	let dir: string;
+	let sizes: number[];
+	let uid = 500;
+
+	/** Send requests of this app to the route, and answer the profile as upstream would. */
+	const fetchStub = async (input: string | URL | Request, init?: RequestInit) => {
+		const url = new URL(String(input), 'http://localhost');
+		if (url.host !== 'localhost') {
+			return Response.json({
+				UserId: uid,
+				Username: 'p',
+				OverallPlaycount: MAPS,
+				OverallScore: MAPS * 100,
+				Registered: new Date(REGISTERED * 1000).toISOString(),
+				Top50Plays: [],
+				Last50Scores: []
+			});
+		}
+		const request = new Request(url, init);
+		sizes.push((await request.clone().arrayBuffer()).byteLength);
+		return POST({ params: { id: String(uid) }, request, url } as never);
+	};
+
+	const upload = (data: unknown) =>
+		uploadSnapshot(`/api/users/${uid}/analytics`, JSON.stringify(data));
+
+	beforeEach(() => {
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upload-'));
+		const medals = path.join(dir, 'medals.json');
+		fs.writeFileSync(
+			medals,
+			JSON.stringify({
+				categories: [{ id: 'c', name: { en: 'C', fr: 'C' } }],
+				medals: [
+					{
+						id: 'score',
+						category: 'c',
+						name: { en: 's', fr: 's' },
+						description: { en: 'd', fr: 'd' },
+						rule: {
+							type: 'player',
+							all: [{ metric: 'rankedScore', op: '>=', value: 1_500_000 }]
+						}
+					}
+				]
+			})
+		);
+		configureMedalsPath(medals);
+		configureMedalsDbPath(path.join(dir, 'medals.db'));
+		configureAnalyticsDbPath(path.join(dir, 'analytics.db'));
+		resetUploads();
+		resetDatingLimits();
+		clearCache();
+		uid++;
+		sizes = [];
+		saveAwards([{ uid, awards: [{ id: 'score' }] }]);
+		vi.stubGlobal('fetch', fetchStub);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		closeAnalyticsDb();
+		closeMedalsDb();
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
+
+	const date = () => getStoredMedals(uid)[0].achievedAt;
+
+	it('stores a 20,000 map scan in parts under the body limit and dates from all of it', async () => {
+		expect(await upload(snapshot(MAPS))).toBe(true);
+
+		expect(sizes.length).toBeGreaterThan(10);
+		expect(Math.max(...sizes)).toBeLessThanOrEqual(PART_BYTES);
+		expect(PART_BYTES).toBeLessThan(BODY_LIMIT);
+		const stored = getSharedPlayerAnalytics(uid);
+		expect(Object.keys(stored!.bestScores)).toHaveLength(MAPS);
+		expect(stored!.bestScores[hash(7)].filename).toContain('アーティスト');
+		// The 15,000th map crosses 1,500,000: it is in a late part
+		await vi.waitFor(() => expect(date()).toBe(REGISTERED + 14_999 * 60));
+	});
+
+	it('dates nothing from more score than the profile has', async () => {
+		// Stored as sent, like any snapshot, but too much score for the profile to date from
+		expect(await upload(snapshot(MAPS, 200))).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(date()).toBeNull();
+	});
+
+	it('leaves the stored snapshot alone when an upload stops or is invalid', async () => {
+		await upload(snapshot(10));
+		const bytes = new TextEncoder().encode(JSON.stringify(snapshot(3000)));
+		expect(addPart(uid, 'a', 0, 3, bytes.slice(0, PART_BYTES))).toEqual({ done: false });
+		expect(await upload({ ...snapshot(MAPS), lastUpdated: 'no' })).toBe(false);
+
+		expect(Object.keys(getSharedPlayerAnalytics(uid)!.bestScores)).toHaveLength(10);
+	});
+
+	it('bounds parts, size, pending uploads and uploads per player', async () => {
+		const byte = new Uint8Array(1);
+		expect(addPart(uid, 'a', 1, 2, byte)).toMatchObject({ status: 409 });
+		expect(addPart(uid, 'b', 0, 3, byte)).toEqual({ done: false });
+		expect(addPart(uid, 'b', 2, 3, byte)).toMatchObject({ status: 409 });
+		expect(addPart(uid, 'c', 0, 2, new Uint8Array(17_000_000))).toMatchObject({ status: 413 });
+
+		resetUploads();
+		for (let i = 0; i < UPLOADS_PER_PLAYER_PER_MINUTE; i++) {
+			expect(addPart(uid, `p${i}`, 0, 2, byte)).toEqual({ done: false });
+		}
+		expect(addPart(uid, 'more', 0, 2, byte)).toMatchObject({ status: 429 });
+		expect(await upload(snapshot(10))).toBe(false);
+
+		resetUploads();
+		for (let i = 0; i < MAX_PENDING_UPLOADS; i++) addPart(i, 'x', 0, 2, byte);
+		expect(addPart(99, 'x', 0, 2, byte)).toMatchObject({ status: 429 });
+
+		const bad = await fetchStub(`/api/users/${uid}/analytics?upload=zz&part=0&parts=999`, {
+			method: 'POST',
+			body: byte
+		});
+		expect(bad.status).toBe(400);
+		expect(MAX_PARTS).toBeGreaterThanOrEqual(20);
+	});
+});

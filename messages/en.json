@@ -293,6 +293,7 @@
 	"analytics_failed": "Scan Failed: {reason}",
 	"analytics_unknown_error": "Unknown error",
 	"analytics_quick_done": "Quick scan complete",
+	"analytics_upload_failed": "This scan could not be saved on the site. It is kept in this browser; sync again later to retry.",
 	"analytics_deep_done": "Deep scan complete",
 	"analytics_ready": "Ready to Scan",
 	"analytics_filters": "Deep Scan Filters:",

@@ -264,6 +264,14 @@
 	</div>
 {/snippet}
 
+{#snippet uploadWarning()}
+	{#if scanner.uploadFailed}
+		<p role="alert" class="px-6 pb-4 text-left text-xs font-medium text-yellow-400">
+			{m.analytics_upload_failed()}
+		</p>
+	{/if}
+{/snippet}
+
 {#snippet progressBar()}
 	{#if scanner.status !== 'idle'}
 		<div class="mb-6">
@@ -374,6 +382,9 @@
 			{@render scanControls()}
 		</div>
 	</div>
+
+	<!-- Outside the content, so a folded dashboard still says it -->
+	{@render uploadWarning()}
 
 	<Collapsible.Content class="w-full p-6 pt-0 border-t border-[#3C3C3C]">
 		<div class="pt-6">

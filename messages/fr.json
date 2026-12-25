@@ -293,6 +293,7 @@
 	"analytics_failed": "Échec de l'analyse : {reason}",
 	"analytics_unknown_error": "erreur inconnue",
 	"analytics_quick_done": "Analyse rapide terminée",
+	"analytics_upload_failed": "Ce scan n'a pas pu être enregistré sur le site. Il est conservé dans ce navigateur ; synchronisez plus tard pour réessayer.",
 	"analytics_deep_done": "Analyse complète terminée",
 	"analytics_ready": "Prêt à analyser",
 	"analytics_filters": "Filtres de l'analyse complète :",
