@@ -112,10 +112,15 @@ test.describe('medals', () => {
 
 	test('the profile shows a medal card linking to the full list', async ({ page }) => {
 		await mockProfile(page);
+		let asked = 0;
+		page.on('request', (request) => {
+			if (request.url().includes(`/api/users/${PLAYER}/medals`)) asked++;
+		});
 
 		await page.goto(`${BASE}/users/${PLAYER}`);
 
 		await expect(page.getByText(/\d of 6 earned/).first()).toBeVisible();
+		expect(asked).toBe(1);
 
 		// The card closes the profile, below every list of plays, on desktop and on a phone
 		for (const size of [

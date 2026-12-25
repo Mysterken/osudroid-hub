@@ -3,22 +3,13 @@
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import MedalIcons from '#lib/components/users/medals/MedalIcons.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { localHref } from '#lib/utils/localHref.ts';
 
-	let { uid }: { uid: number } = $props();
-	let view = $state<MedalPageView | null>(null);
-	let showLocked = $state(false);
-
-	$effect(() => {
-		const controller = new AbortController();
-		view = null;
-		showLocked = false;
-		fetch(`/api/users/${uid}/medals?locale=${getLocale()}`, { signal: controller.signal })
-			.then((r) => (r.ok ? r.json() : null))
-			.then((data: MedalPageView | null) => (view = data))
-			.catch(() => {});
-		return () => controller.abort();
+	let { uid, view }: { uid: number; view: MedalPageView | null } = $props();
+	// Another player starts folded again
+	let showLocked = $derived.by(() => {
+		void uid;
+		return false;
 	});
 </script>
 
