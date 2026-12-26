@@ -55,6 +55,9 @@ Unknown data never satisfies a condition.
 | `tenure`     | `"years": 3`                             | any play or last login that long after registering; dated from the earliest known                                                                                |
 | `tournament` | the official tournament files            | `editions`, `wins`, `podiums`, `bestPlacement`, `staffed`, `qualifiers`, `matchScores`, `flawlessMatchScores`                                                    |
 
+`matchScores` counts every score on a match map, `flawlessMatchScores` those without a miss outside
+qualifiers lobbies.
+
 Score metrics about the map, read from its MD5 and its "Artist - Title (Mapper) [Difficulty]" name:
 `map` (MD5), `artist`, `title`, `mapper`, `difficulty`, `name` ("Artist - Title"). Also `rate` (the speed once DT, NC, HT and
 custom speed are all counted), `minute` (of

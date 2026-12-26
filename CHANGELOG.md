@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Tournament data:** miss counts can be imported from the referee bot's messages, match room histories and the scores osu!droid still holds, and match rooms keep them for 1v1 matches too. An S or SS rank now counts as a match map played without a miss.
+- **Tournament data:** miss counts can be imported from the referee bot's messages, match room histories and the scores osu!droid still holds, and match rooms keep them for 1v1 matches too. An S or SS rank now counts as a match map played without a miss. Qualifiers lobbies do not count towards maps played without a miss.
 
 <br>
 

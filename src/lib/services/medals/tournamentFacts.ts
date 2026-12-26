@@ -39,9 +39,11 @@ export function getTournamentFacts(uid: number): TournamentFact[] {
 			facts.push({ slug, date, kind: 'qualifier' });
 		}
 		for (const match of tournament.matches ?? []) {
+			const inQualifiers = match.bracket === 'qualifiers' || /qualifier/i.test(match.round);
 			for (const map of match.maps ?? []) {
 				for (const score of [...(map.playerScoresA ?? []), ...(map.playerScoresB ?? [])]) {
-					if (score.uid === uid) facts.push({ slug, date, kind: 'match', miss: missesOf(score) });
+					if (score.uid !== uid) continue;
+					facts.push({ slug, date, kind: 'match', miss: missesOf(score), inQualifiers });
 				}
 			}
 		}

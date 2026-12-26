@@ -56,6 +56,8 @@ export interface TournamentFact {
 	kind: 'player' | 'staff' | 'qualifier' | 'match';
 	placementRank?: number;
 	miss?: number;
+	/** A match score set in a qualifiers lobby. */
+	inQualifiers?: boolean;
 }
 
 export interface Facts {
@@ -169,7 +171,8 @@ export function tournamentTotals(facts: TournamentFact[]) {
 		staffed: slugs((f) => f.kind === 'staff'),
 		qualifiers: slugs((f) => f.kind === 'qualifier'),
 		matchScores: matches.length,
-		flawlessMatchScores: matches.filter((f) => f.miss === 0).length
+		// A qualifiers lobby is not a match between sides, so a clean map there does not count
+		flawlessMatchScores: matches.filter((f) => f.miss === 0 && !f.inQualifiers).length
 	};
 }
 
