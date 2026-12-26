@@ -7,6 +7,12 @@ import type { TournamentFact } from './evaluate.ts';
 
 const toUnix = (date: string) => Math.floor(Date.parse(date) / 1000) || 0;
 
+/** osu!droid gives S or SS only to a play without a miss, so the rank says it when nothing else does. */
+const NO_MISS_RANKS = new Set(['S', 'SH', 'X', 'XH', 'SS']);
+
+const missesOf = ({ miss, rank }: { miss?: number; rank?: string }) =>
+	miss ?? (rank && NO_MISS_RANKS.has(rank) ? 0 : undefined);
+
 /**
  * What a player did in official tournaments. Unofficial ones are ignored, since anyone can add
  * one. Read from the local files each time, so nothing about tournaments is stored as a medal.
@@ -35,7 +41,7 @@ export function getTournamentFacts(uid: number): TournamentFact[] {
 		for (const match of tournament.matches ?? []) {
 			for (const map of match.maps ?? []) {
 				for (const score of [...(map.playerScoresA ?? []), ...(map.playerScoresB ?? [])]) {
-					if (score.uid === uid) facts.push({ slug, date, kind: 'match', miss: score.miss });
+					if (score.uid === uid) facts.push({ slug, date, kind: 'match', miss: missesOf(score) });
 				}
 			}
 		}

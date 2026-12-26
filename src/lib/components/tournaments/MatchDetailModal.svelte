@@ -3,6 +3,7 @@
 	import { formatNumber, formatPercent, formatDateTime } from '#lib/utils/format.ts';
 	import type {
 		TournamentMatch,
+		TournamentMatchMapScore,
 		TournamentMappoolMap,
 		TournamentMappoolRound,
 		TournamentMatchPlayerScore
@@ -111,6 +112,27 @@
 			if (hit) return hit;
 		}
 		return undefined;
+	}
+
+	// A 1v1 row can repeat the name and score of its column, kept only for its miss count
+	function addsToColumns(map: TournamentMatchMapScore): boolean {
+		const adds = (rows: TournamentMatchPlayerScore[] = [], names: string[] = [], column = 0) =>
+			rows.length > 1 ||
+			rows.some(
+				(row) =>
+					!names.some((name) => name.toLowerCase() === row.username.toLowerCase()) ||
+					row.score !== column ||
+					row.miss === undefined ||
+					row.accuracy !== undefined ||
+					!!row.rank
+			);
+		// A team of several keeps its button: the row says which of them played
+		const names = (team = '', players: { username: string }[] = []) =>
+			players.length > 1 ? [] : [team, ...players.map((p) => p.username)];
+		return (
+			adds(map.playerScoresA, names(match?.teamA, sideAPlayers), map.scoreA) ||
+			adds(map.playerScoresB, names(match?.teamB, sideBPlayers), map.scoreB)
+		);
 	}
 
 	function toggleMapRow(idx: number) {
@@ -494,8 +516,7 @@
 								<tbody class="divide-y divide-[#2A2A32]">
 									{#each match.maps ?? [] as map, idx (idx)}
 										{@const poolMap = findPoolMap(map.slot)}
-										{@const hasPlayerScores =
-											(map.playerScoresA?.length ?? 0) > 0 || (map.playerScoresB?.length ?? 0) > 0}
+										{@const hasPlayerScores = addsToColumns(map)}
 										{@const isExpanded = expandedMapIndices.has(idx)}
 										<tr>
 											<td class="py-2 px-2.5 phone-lg:px-3 align-top w-full">
