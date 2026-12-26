@@ -1,0 +1,74 @@
+{
+	"slug": "oddt-19",
+	"name": "Advance Cup",
+	"shortName": "Advance Cup",
+	"year": 2024,
+	"startDate": "2024-01-01",
+	"format": "1v1",
+	"status": "ongoing",
+	"standings": [],
+	"matches": [
+		{
+			"id": "RO32-1",
+			"round": "Round of 32",
+			"bracket": "upper",
+			"teamA": "EveOne",
+			"teamB": "FayTwo",
+			"scoreA": 0,
+			"scoreB": 0
+		},
+		{
+			"id": "RO32-2",
+			"round": "Round of 32",
+			"bracket": "upper",
+			"teamA": "GusOne",
+			"teamB": "HalTwo",
+			"scoreA": 3,
+			"scoreB": 2
+		},
+		{
+			"id": "RO32-3",
+			"round": "Round of 32",
+			"bracket": "upper",
+			"teamA": "AnnOne",
+			"teamB": "BobTwo",
+			"scoreA": 5,
+			"scoreB": 0,
+			"uidA": 900001,
+			"uidB": 900002,
+			"countryA": "FR",
+			"countryB": "BR"
+		},
+		{
+			"id": "RO32-4",
+			"round": "Round of 32",
+			"bracket": "upper",
+			"teamA": "CatOne",
+			"teamB": "DanTwo",
+			"scoreA": 2,
+			"scoreB": 5,
+			"uidA": 900003,
+			"uidB": 900004,
+			"countryA": "VN",
+			"countryB": "ID"
+		},
+		{
+			"id": "RO16-1",
+			"round": "Round of 16",
+			"bracket": "upper",
+			"teamA": "TBD",
+			"teamB": "TBD",
+			"scoreA": 0,
+			"scoreB": 0
+		},
+		{
+			"id": "RO16-2",
+			"round": "Round of 16",
+			"bracket": "upper",
+			"teamA": "TBD",
+			"teamB": "TBD",
+			"scoreA": 0,
+			"scoreB": 0
+		}
+	]
+}

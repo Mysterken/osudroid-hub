@@ -140,17 +140,13 @@ export function parseScheduledOddt19Matches(grid: Grid): TournamentMatch[] {
 		}
 		if (!cols) continue;
 
-		const teamA = texts[cols.p1] ?? '';
-		const teamB = texts[cols.p2] ?? '';
-		if (
-			!teamA ||
-			!teamB ||
-			/^tbd$/i.test(teamA) ||
-			/^tbd$/i.test(teamB) ||
-			/^(player|team)\s*[12]$/i.test(teamA)
-		) {
-			continue;
-		}
+		// A row naming one player is kept: what the sheet lists must show over what the bracket implies
+		const named = (name = '') => (/^tbd$/i.test(name) ? '' : name);
+		const listedA = named(texts[cols.p1]);
+		const listedB = named(texts[cols.p2]);
+		if ((!listedA && !listedB) || /^(player|team)\s*[12]$/i.test(listedA)) continue;
+		const teamA = listedA || 'TBD';
+		const teamB = listedB || 'TBD';
 
 		const noText = cols.no >= 0 ? cleanScheduleText(texts[cols.no]) : undefined;
 		const explicitId = cols.id >= 0 ? cleanScheduleText(texts[cols.id]) : undefined;

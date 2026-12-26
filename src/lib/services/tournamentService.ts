@@ -18,6 +18,7 @@ import {
 	type TournamentEditionOverride,
 	type TournamentEntitiesOverride
 } from '#lib/models/tournamentOverrides.ts';
+import { advanceBracket } from '#lib/utils/tournamentAdvance.ts';
 import logger from '#lib/utils/logger.ts';
 
 const SCAN_THROTTLE_MS = 5_000;
@@ -171,7 +172,7 @@ function loadAllTournaments(): Tournament[] {
 				entitiesOverride || editionOv
 					? applyTournamentOverrides(withCategory, entitiesOverride, editionOv)
 					: withCategory;
-			parsed.push(merged);
+			parsed.push(advanceBracket(merged));
 		} catch (err) {
 			logger.warn({ file: entry.name, err }, 'Failed to load tournament JSON file');
 		}

@@ -93,6 +93,22 @@ describe('ODDT 19 importer helpers', () => {
 		});
 	});
 
+	it('keeps a scheduled row that names only one player', () => {
+		const matches = parseScheduledOddt19Matches(
+			toGrid([
+				['ROUND OF 16'],
+				['Match ID', 'Player 1', 'Player 2'],
+				['RO16-1', 'Jacksun', ''],
+				['RO16-2', 'TBD', 'qm'],
+				['RO16-3', 'TBD', '']
+			])
+		);
+		expect(matches.map((m) => [m.id, m.teamA, m.teamB])).toEqual([
+			['RO16-1', 'Jacksun', 'TBD'],
+			['RO16-2', 'TBD', 'qm']
+		]);
+	});
+
 	it('ignores negative sentinel Droid SR values in mappools', () => {
 		const mappoolGrid = toGrid([
 			['', 'ROUND OF 32'],

@@ -157,6 +157,8 @@
 			);
 
 			const findFeeder = (targetTeam: string): number => {
+				// An open slot says nothing about which match leads to it
+				if (targetTeam === 'tbd') return -1;
 				for (let idx = 0; idx < curr.length; idx++) {
 					if (used.has(idx)) continue;
 					const win = getWinner(curr[idx]);
