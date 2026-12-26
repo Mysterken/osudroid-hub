@@ -72,6 +72,13 @@ function getDb(): DatabaseSync {
 			saved_at INTEGER NOT NULL,
 			PRIMARY KEY (uid, medal_id)
 		) WITHOUT ROWID;
+		-- Maps already read to confirm a claimed first place, so that none is read again for a while
+		CREATE TABLE IF NOT EXISTS medal_first_checks (
+			uid INTEGER NOT NULL,
+			map TEXT NOT NULL,
+			checked_at INTEGER NOT NULL,
+			PRIMARY KEY (uid, map)
+		) WITHOUT ROWID;
 		CREATE TABLE IF NOT EXISTS player_registrations (
 			uid INTEGER PRIMARY KEY,
 			registered_at INTEGER NOT NULL
@@ -199,6 +206,21 @@ export function saveScannerDate(uid: number, medalId: string, date: number): voi
 			 WHERE excluded.achieved_at < medal_scan_dates.achieved_at`
 		)
 		.run(date, Math.floor(Date.now() / 1000), uid, medalId, date);
+}
+
+export function saveFirstCheck(uid: number, map: string): void {
+	getDb()
+		.prepare('INSERT OR REPLACE INTO medal_first_checks VALUES (?, ?, ?)')
+		.run(uid, map, Math.floor(Date.now() / 1000));
+}
+
+/** The maps read for `uid` since `since` (Unix seconds), with when. */
+export function getFirstChecks(uid: number, since: number): Array<{ map: string; at: number }> {
+	return getDb()
+		.prepare(
+			`SELECT map, checked_at AS at FROM medal_first_checks WHERE uid = ? AND checked_at > ?`
+		)
+		.all(uid, since) as unknown as Array<{ map: string; at: number }>;
 }
 
 /** Only profiles say when a player registered; other data is judged against what they said. */

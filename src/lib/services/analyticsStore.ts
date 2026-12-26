@@ -273,6 +273,28 @@ export function pruneFirstPlaceCandidates(
 	return { confirmed, skipped, toVerify };
 }
 
+/**
+ * The maps a player is said to be first on: by their shared scan, oldest play first, then by the
+ * leader reports. All of it comes from browsers, so it only says where to look.
+ */
+export function getClaimedFirstPlaces(uid: number, limit: number): string[] {
+	const db = getDb();
+	const rows = db
+		.prepare(
+			`SELECT hash FROM (
+			 SELECT lower(json_extract(first.value, '$.Hash')) AS hash, 0 AS source,
+			        json_extract(first.value, '$.PlayedDate') AS played
+			   FROM player_analytics, json_each(stats_json, '$.firstPlaces') AS first
+			  WHERE uid = ?1
+			 UNION ALL
+			 SELECT hash, 1, NULL FROM beatmap_leaders WHERE top_uid = ?1)
+			 ORDER BY source, played IS NULL, played
+			 LIMIT ?2`
+		)
+		.all(uid, limit) as unknown as Array<{ hash: string | null }>;
+	return [...new Set(rows.flatMap(({ hash }) => (/^[a-f0-9]{32}$/.test(hash ?? '') ? hash! : [])))];
+}
+
 /** The size of a stored snapshot, without loading it. */
 export function getSharedAnalyticsSize(uid: number): number | null {
 	const row = getDb()

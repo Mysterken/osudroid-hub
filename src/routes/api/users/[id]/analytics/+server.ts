@@ -5,6 +5,7 @@ import { saveSharedPlayerAnalytics } from '#lib/services/analyticsStore.ts';
 import { forgetSnapshot, openDownload } from '#lib/services/analyticsDownload.ts';
 import { addPart, clientKey, takeUpload, tooComplex } from '#lib/services/analyticsUpload.ts';
 import { dateFromScan } from '#lib/services/medals/dating.ts';
+import { queueFirstCheck } from '#lib/services/medals/firstCheck.ts';
 import { queueSetCheck } from '#lib/services/medals/setCheck.ts';
 import type { AnalyticsStats } from '#lib/models/analytics.ts';
 import logger from '#lib/utils/logger.ts';
@@ -81,6 +82,7 @@ function saveSnapshot(uid: number, client: string, body: unknown): Response {
 		);
 		// A deep scan says where scores sit: a hint only, checked against upstream in the background
 		if (parsedBody.output.mode === 'deep') queueSetCheck(uid, client, bestScores);
+		queueFirstCheck(uid, client);
 		// Said, so that the visitor is not told their scan was shared when it was not
 		if (stored === false) return invalid('A more complete snapshot is already stored', 409);
 		return Response.json({ ok: true });

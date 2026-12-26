@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Medals:** a first place listed by a player's shared scan now counts without anyone opening the map's page. The server reads that leaderboard itself, in the background, when the player's medals are viewed or a scan is shared.
+
 ### Added
 
 - **Tournament brackets:** in ODDT 19, the winner of a finished match now shows in the next match, and the loser in its lower bracket match, without waiting for the sheet to list them. A player the sheet lists is never replaced.
