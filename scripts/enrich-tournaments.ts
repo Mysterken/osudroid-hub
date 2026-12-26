@@ -18,6 +18,7 @@ import {
 	type TournamentEditionOverride,
 	type TournamentEntitiesOverride
 } from '../src/lib/models/tournamentOverrides.ts';
+import { finishedMisses } from './tournaments/misses.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
 
 interface CliOptions {
@@ -707,8 +708,16 @@ interface NormalizedHistoryScore {
 	userId: number;
 	userName: string;
 	score: number;
+	miss?: number;
 	team: string | null;
 }
+
+const toPlayerScore = ({ userId, userName, score, miss }: NormalizedHistoryScore) => ({
+	uid: userId,
+	username: userName,
+	score,
+	...(miss === undefined ? {} : { miss })
+});
 
 interface NormalizedHistorySession {
 	id: number;
@@ -778,6 +787,7 @@ async function fetchMatchHistoryRoom(apiUrl: string): Promise<NormalizedMatchHis
 								userId: Number(r.userId ?? r.user_id ?? 0),
 								userName: String(r.userName ?? r.user_name ?? '').trim(),
 								score: Number(r.score ?? 0),
+								miss: finishedMisses(r, rawScores as Record<string, unknown>[]),
 								team: teamVal === null || teamVal === undefined ? null : String(teamVal)
 							};
 						})
@@ -893,8 +903,8 @@ interface BuiltSession {
 	scoreA: number;
 	scoreB: number;
 	winner?: 'A' | 'B';
-	playerScoresA: { uid?: number; username: string; score: number }[];
-	playerScoresB: { uid?: number; username: string; score: number }[];
+	playerScoresA: ReturnType<typeof toPlayerScore>[];
+	playerScoresB: ReturnType<typeof toPlayerScore>[];
 }
 
 interface RoomMatchers {
@@ -1028,7 +1038,7 @@ function buildTeamModeSession(
 		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
 		const side =
 			sc.team === '0' ? teamZeroSide : sc.team === '1' ? teamOneSide : matchers.matchesSide(sc);
-		const entry = { uid: sc.userId, username: sc.userName, score: sc.score };
+		const entry = toPlayerScore(sc);
 		if (side === 'A') playersA.push(entry);
 		else if (side === 'B') playersB.push(entry);
 	}
@@ -1055,7 +1065,7 @@ function buildHeadToHeadSession(
 	for (const sc of s.scores) {
 		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
 		const side = matchers.matchesSide(sc);
-		const entry = { uid: sc.userId, username: sc.userName, score: sc.score };
+		const entry = toPlayerScore(sc);
 		if (side === 'A') playersA.push(entry);
 		else if (side === 'B') playersB.push(entry);
 		else unknownPlayers.push(sc);
@@ -1063,7 +1073,7 @@ function buildHeadToHeadSession(
 
 	if (unknownPlayers.length === 1) {
 		const u = unknownPlayers[0];
-		const entry = { uid: u.userId, username: u.userName, score: u.score };
+		const entry = toPlayerScore(u);
 		if (playersA.length === 1 && playersB.length === 0) playersB.push(entry);
 		else if (playersB.length === 1 && playersA.length === 0) playersA.push(entry);
 	}
@@ -1119,18 +1129,13 @@ function convertHistoryRoomToMaps(
 		if (session) built.push(session);
 	}
 
-	const isTeamFormat =
-		tournament.format !== '1v1' ||
-		(match.playersA?.length ?? 0) > 1 ||
-		(match.playersB?.length ?? 0) > 1;
-
 	return filterExtraSessions(built, match.scoreA + match.scoreB).map((s) => ({
 		...(s.slot ? { slot: s.slot } : {}),
 		scoreA: s.scoreA,
 		scoreB: s.scoreB,
 		...(s.winner ? { winner: s.winner } : {}),
-		...(isTeamFormat && s.playerScoresA.length > 0 ? { playerScoresA: s.playerScoresA } : {}),
-		...(isTeamFormat && s.playerScoresB.length > 0 ? { playerScoresB: s.playerScoresB } : {})
+		...(s.playerScoresA.length > 0 ? { playerScoresA: s.playerScoresA } : {}),
+		...(s.playerScoresB.length > 0 ? { playerScoresB: s.playerScoresB } : {})
 	}));
 }
 

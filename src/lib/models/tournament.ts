@@ -189,6 +189,7 @@ export const TournamentSchema = v.object({
 });
 
 export type TournamentMatchPlayerScore = v.InferOutput<typeof TournamentMatchPlayerScoreSchema>;
+export type TournamentMatchMapScore = v.InferOutput<typeof TournamentMatchMapScoreSchema>;
 export type TournamentPlayer = v.InferOutput<typeof TournamentPlayerSchema>;
 export type TournamentMappoolMap = v.InferOutput<typeof TournamentMappoolMapSchema>;
 export type TournamentFormat = v.InferOutput<typeof TournamentFormatSchema>;
