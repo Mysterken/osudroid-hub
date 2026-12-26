@@ -18,7 +18,7 @@ import {
 	type TournamentEditionOverride,
 	type TournamentEntitiesOverride
 } from '../src/lib/models/tournamentOverrides.ts';
-import { finishedMisses } from './tournaments/misses.ts';
+import { finishedMisses, roomPlayerRow, rosterIds } from './tournaments/misses.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
 
 interface CliOptions {
@@ -712,13 +712,6 @@ interface NormalizedHistoryScore {
 	team: string | null;
 }
 
-const toPlayerScore = ({ userId, userName, score, miss }: NormalizedHistoryScore) => ({
-	uid: userId,
-	username: userName,
-	score,
-	...(miss === undefined ? {} : { miss })
-});
-
 interface NormalizedHistorySession {
 	id: number;
 	mapName: string;
@@ -903,11 +896,12 @@ interface BuiltSession {
 	scoreA: number;
 	scoreB: number;
 	winner?: 'A' | 'B';
-	playerScoresA: ReturnType<typeof toPlayerScore>[];
-	playerScoresB: ReturnType<typeof toPlayerScore>[];
+	playerScoresA: ReturnType<typeof roomPlayerRow>[];
+	playerScoresB: ReturnType<typeof roomPlayerRow>[];
 }
 
 interface RoomMatchers {
+	toRow: (sc: NormalizedHistoryScore) => ReturnType<typeof roomPlayerRow>;
 	isRefRow: (sc: NormalizedHistoryScore) => boolean;
 	matchesSide: (sc: NormalizedHistoryScore) => 'A' | 'B' | null;
 }
@@ -926,7 +920,11 @@ function buildSideIdentitySets(
 	return { names, uids };
 }
 
-function buildRoomMatchers(match: TournamentMatch, room: NormalizedMatchHistoryRoom): RoomMatchers {
+function buildRoomMatchers(
+	match: TournamentMatch,
+	room: NormalizedMatchHistoryRoom,
+	idOf: ReturnType<typeof rosterIds>
+): RoomMatchers {
 	const refNames = new Set(
 		(match.referee ?? '')
 			.split(/[,/&]+/)
@@ -939,6 +937,7 @@ function buildRoomMatchers(match: TournamentMatch, room: NormalizedMatchHistoryR
 	const sideB = buildSideIdentitySets(match.teamB, match.uidB, match.playersB);
 
 	return {
+		toRow: (sc) => roomPlayerRow(sc, idOf),
 		isRefRow: (sc) =>
 			sc.score === 0 &&
 			((refUid !== undefined && sc.userId === refUid) ||
@@ -1038,7 +1037,7 @@ function buildTeamModeSession(
 		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
 		const side =
 			sc.team === '0' ? teamZeroSide : sc.team === '1' ? teamOneSide : matchers.matchesSide(sc);
-		const entry = toPlayerScore(sc);
+		const entry = matchers.toRow(sc);
 		if (side === 'A') playersA.push(entry);
 		else if (side === 'B') playersB.push(entry);
 	}
@@ -1065,7 +1064,7 @@ function buildHeadToHeadSession(
 	for (const sc of s.scores) {
 		if (sc.userId <= 1 || matchers.isRefRow(sc)) continue;
 		const side = matchers.matchesSide(sc);
-		const entry = toPlayerScore(sc);
+		const entry = matchers.toRow(sc);
 		if (side === 'A') playersA.push(entry);
 		else if (side === 'B') playersB.push(entry);
 		else unknownPlayers.push(sc);
@@ -1073,7 +1072,7 @@ function buildHeadToHeadSession(
 
 	if (unknownPlayers.length === 1) {
 		const u = unknownPlayers[0];
-		const entry = toPlayerScore(u);
+		const entry = matchers.toRow(u);
 		if (playersA.length === 1 && playersB.length === 0) playersB.push(entry);
 		else if (playersB.length === 1 && playersA.length === 0) playersA.push(entry);
 	}
@@ -1105,12 +1104,13 @@ function filterExtraSessions(built: BuiltSession[], expectedCount: number): Buil
 function convertHistoryRoomToMaps(
 	match: TournamentMatch,
 	room: NormalizedMatchHistoryRoom,
-	tournament: Tournament
+	tournament: Tournament,
+	idOf: ReturnType<typeof rosterIds>
 ): TournamentMatchMapScore[] {
 	const nonEmpty = room.sessions.filter((s) => s.scores.some((sc) => sc.score > 0));
 	if (nonEmpty.length === 0) return [];
 
-	const matchers = buildRoomMatchers(match, room);
+	const matchers = buildRoomMatchers(match, room, idOf);
 	const hasTeamMode = nonEmpty.some(
 		(s) =>
 			s.scores.some((sc) => sc.userId === 0 || sc.userId === 1) ||
@@ -1152,7 +1152,12 @@ function verifyMatchMapsAgainstSheet(
 	return `${key} (${m.teamA} ${m.scoreA}-${m.scoreB} ${m.teamB}: online=${wA}-${wB}, maps=${maps.length})`;
 }
 
-async function enrichEditionMatches(t: Tournament, dataDir: string, force: boolean): Promise<void> {
+async function enrichEditionMatches(
+	t: Tournament,
+	dataDir: string,
+	entities: TournamentEntitiesOverride,
+	force: boolean
+): Promise<void> {
 	const linkedMatches = (t.matches ?? []).filter((m) => resolveMatchHistoryApiUrl(m.mpLink));
 	if (linkedMatches.length === 0) return;
 
@@ -1160,6 +1165,7 @@ async function enrichEditionMatches(t: Tournament, dataDir: string, force: boole
 	const editionOverride = loadEditionOverrideFile(editionPath);
 	const matchPatches = { ...editionOverride.matchPatches };
 
+	const idOf = rosterIds(t, entities);
 	let fetched = 0;
 	let populated = 0;
 	let exactMatches = 0;
@@ -1187,7 +1193,7 @@ async function enrichEditionMatches(t: Tournament, dataDir: string, force: boole
 		await sleep(1200);
 		if (!room) continue;
 
-		const maps = convertHistoryRoomToMaps(m, room, t);
+		const maps = convertHistoryRoomToMaps(m, room, t, idOf);
 		if (maps.length === 0) continue;
 
 		matchPatches[key] = { ...existingPatch, maps };
@@ -1218,10 +1224,11 @@ async function enrichEditionMatches(t: Tournament, dataDir: string, force: boole
 async function enrichMatchesPass(
 	tournaments: Tournament[],
 	dataDir: string,
+	entities: TournamentEntitiesOverride,
 	force: boolean
 ): Promise<void> {
 	for (const t of tournaments) {
-		await enrichEditionMatches(t, dataDir, force);
+		await enrichEditionMatches(t, dataDir, entities, force);
 	}
 }
 
@@ -1297,7 +1304,7 @@ async function main() {
 	}
 
 	if (!opts.mapsOnly && !opts.playersOnly) {
-		await enrichMatchesPass(tournaments, dataDir, opts.force);
+		await enrichMatchesPass(tournaments, dataDir, entities, opts.force);
 	}
 
 	if (!opts.matchesOnly) {

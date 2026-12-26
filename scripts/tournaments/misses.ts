@@ -2,7 +2,11 @@
  * Ties recorded miss counts to the match scores a tournament edition already holds. Nothing here
  * changes a score, a name or a result: a miss count is added, or the row of a 1v1 map written out.
  */
-import { normalizeEntityKey } from '../../src/lib/models/tournamentOverrides.ts';
+import {
+	applyTournamentOverrides,
+	normalizeEntityKey,
+	type TournamentEntitiesOverride
+} from '../../src/lib/models/tournamentOverrides.ts';
 import type {
 	Tournament,
 	TournamentMatch,
@@ -218,6 +222,47 @@ export function finishedMisses(
 	if (raw.hit0 === undefined) return undefined;
 	const most = Math.max(0, ...all.filter((r) => !isTeamTotal(r)).map(judgedObjects));
 	return judgedObjects(raw) >= most ? Number(raw.hit0) : undefined;
+}
+
+/**
+ * Player ids by name, from the edition's roster and then the player registry. Match room servers
+ * number players their own way, so their ids are never used.
+ */
+export function rosterIds(
+	tournament: Tournament,
+	entities?: TournamentEntitiesOverride
+): (name: string) => number | undefined {
+	const merged = applyTournamentOverrides(tournament, entities);
+	const roster = [
+		...merged.standings.flatMap((s) => s.players),
+		...(merged.matches ?? []).flatMap((m) => [...(m.playersA ?? []), ...(m.playersB ?? [])])
+	];
+	const registry = Object.entries(entities?.players ?? {}).flatMap(([key, entry]) =>
+		[key, entry.username, ...(entry.aliases ?? [])].map((username) => ({
+			username,
+			uid: entry.uid
+		}))
+	);
+	const ids = new Map<string, number>();
+	for (const { username, uid } of [...roster, ...registry]) {
+		const name = username && normalizeEntityKey(username);
+		if (name && uid && !ids.has(name)) ids.set(name, uid);
+	}
+	return (name) => ids.get(normalizeEntityKey(name));
+}
+
+/** The row written for a room score. A player the roster does not know gets no id. */
+export function roomPlayerRow(
+	{ userName, score, miss }: { userName: string; score: number; miss?: number },
+	idOf: (name: string) => number | undefined
+) {
+	const uid = idOf(userName);
+	return {
+		...(uid ? { uid } : {}),
+		username: userName,
+		score,
+		...(miss === undefined ? {} : { miss })
+	};
 }
 
 export interface RoomSession {

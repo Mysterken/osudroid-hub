@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Tournament } from '../models/tournament.ts';
+import { applyTournamentOverrides } from '../models/tournamentOverrides.ts';
 import {
 	applyProofs,
 	finishedMisses,
 	matchRows,
 	parseBotMessage,
 	parseRoom,
+	roomPlayerRow,
+	rosterIds,
 	tieBotResults,
 	tieRoom,
 	toProof,
@@ -86,6 +89,49 @@ describe('match rooms', () => {
 			]
 		});
 		expect(session.scores).toEqual([{ userId: 1, userName: 'Alpha', score: 5, miss: 0 }]);
+	});
+});
+
+describe('player ids', () => {
+	const tournament = {
+		slug: 't',
+		standings: [
+			{
+				players: [
+					{ uid: 5000, username: 'Alpha' },
+					{ uid: 111, username: 'Beta' }
+				]
+			}
+		],
+		mappools: [],
+		matches: []
+	} as unknown as Tournament;
+	const entities = {
+		beatmaps: {},
+		players: {
+			beta: { uid: 222, username: 'Beta', replacesUids: [111] },
+			gamma: { uid: 300, username: 'Gamma', aliases: ['OldGamma'] }
+		}
+	};
+
+	it('takes a room player id from the roster by name, never from the room', () => {
+		const idOf = rosterIds(tournament, entities);
+		const row = (userName: string) => roomPlayerRow({ userName, score: 1, miss: 0 }, idOf);
+		expect(row('alpha')).toEqual({ uid: 5000, username: 'alpha', score: 1, miss: 0 });
+		expect(row('OldGamma')).toHaveProperty('uid', 300);
+		expect(row('Stranger')).not.toHaveProperty('uid');
+	});
+
+	it('replaces an id the sheet has wrong, wherever it appears', () => {
+		const merged = applyTournamentOverrides(
+			{
+				...tournament,
+				matches: [{ round: 'Finals', teamA: 'Beta', teamB: 'Alpha', uidA: 111 }]
+			} as unknown as Tournament,
+			entities
+		);
+		expect(merged.standings[0].players[1].uid).toBe(222);
+		expect(merged.matches![0].uidA).toBe(222);
 	});
 });
 

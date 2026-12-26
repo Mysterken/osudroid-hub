@@ -14,7 +14,9 @@ export const PlayerEntityOverrideSchema = v.object({
 	username: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1))),
 	country: v.optional(v.pipe(v.string(), v.trim())),
 	countryCode: v.optional(v.pipe(v.string(), v.trim())),
-	aliases: v.optional(v.array(v.pipe(v.string(), v.trim(), v.minLength(1))))
+	aliases: v.optional(v.array(v.pipe(v.string(), v.trim(), v.minLength(1)))),
+	/** Ids an edition's sheet lists for this player by mistake. */
+	replacesUids: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))))
 });
 
 export const BeatmapEntityOverrideSchema = v.object({
@@ -397,6 +399,26 @@ function mergeEditionMeta(
 	};
 }
 
+/** Swaps every mistaken id for the right one, so that a new import cannot bring one back. */
+function replaceUids<T>(value: T, replaced: Map<number, number>): T {
+	if (Array.isArray(value)) return value.map((item) => replaceUids(item, replaced)) as T;
+	if (!value || typeof value !== 'object') return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([key, item]) => [
+			key,
+			/^uid[AB]?$/.test(key) ? (replaced.get(item) ?? item) : replaceUids(item, replaced)
+		])
+	) as T;
+}
+
+function buildReplacedUids(entities?: TournamentEntitiesOverride): Map<number, number> {
+	return new Map(
+		Object.values(entities?.players ?? {}).flatMap(({ uid, replacesUids }) =>
+			uid ? (replacesUids ?? []).map((wrong) => [wrong, uid] as const) : []
+		)
+	);
+}
+
 export function applyTournamentOverrides(
 	tournament: Tournament,
 	entities?: TournamentEntitiesOverride,
@@ -459,7 +481,7 @@ export function applyTournamentOverrides(
 	const tiebreakerSetId =
 		edition?.tiebreakerSetId ?? tournament.tiebreakerSetId ?? resolveTiebreakerSetId(mappools);
 
-	return {
+	const merged = {
 		...tournament,
 		...mergeEditionMeta(tournament, edition, tiebreakerSetId),
 		standings,
@@ -469,4 +491,6 @@ export function applyTournamentOverrides(
 		qualifiers: enrichQualList(tournament.qualifiers),
 		teamQualifiers: enrichQualList(tournament.teamQualifiers)
 	};
+	const replaced = buildReplacedUids(entities);
+	return replaced.size ? replaceUids(merged, replaced) : merged;
 }
