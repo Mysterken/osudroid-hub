@@ -46,6 +46,7 @@
 	let formattedCombo = $derived(formatNumber(combo));
 	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
 	let formattedDate = $derived(date ? formatDateTime(date) : '');
+	let modsLabel = $derived(playUtils.formatModsLabel(mods));
 
 	let { songArtist, songTitle, difficulty } = $derived(
 		playUtils.convertTitleToBeatmapMetadata(filename.replaceAll('_', ' '))
@@ -152,7 +153,7 @@
 					{rank}
 				/>
 
-				<p class="text-[#505050] text-xs italic">{mods.length ? `+${mods.join('')}` : 'NM'}</p>
+				<p class="text-[#505050] text-xs italic">{modsLabel ? `+${modsLabel}` : 'NM'}</p>
 			</div>
 
 			<div class="flex flex-col text-right">

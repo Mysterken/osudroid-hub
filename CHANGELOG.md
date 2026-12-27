@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Profiles:** the First Place Ranks section no longer shows the `RV6` replay version marker among a score's mods.
+- **Profiles:** the First Place Ranks section, and Recent Plays on phones, no longer show the `RV6` replay version marker among a score's mods.
 - **Medals:** a first place listed by a player's shared scan now counts without anyone opening the map's page. The server reads that leaderboard itself, in the background, when the player's medals are viewed or a scan is shared.
 
 ### Added
