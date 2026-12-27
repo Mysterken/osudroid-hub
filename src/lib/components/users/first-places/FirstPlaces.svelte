@@ -179,6 +179,7 @@
 				<div class="flex flex-col gap-1 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
 					{#each sortedFirstPlaces as fp (fp.Hash || fp.Filename)}
 						{@const meta = playUtils.convertTitleToBeatmapMetadata(fp.Filename)}
+						{@const modsLabel = playUtils.formatModsLabel(fp.Mods)}
 						<div
 							class="flex items-center bg-[#1E1E1E] p-2 phone-sm:px-4 rounded-lg border border-[#3C3C3C] hover:border-pink-500 hover:bg-[#252525] transition-all group shrink-0 cursor-pointer gap-3 phone-sm:gap-4 overflow-hidden"
 							onclick={() => loadBeatmapModal(fp)}
@@ -214,17 +215,11 @@
 									{fp.MapPP && fp.MapPP > 0 ? `${Math.round(fp.MapPP)}pp` : m.unranked()}
 								</p>
 
-								{#if Array.isArray(fp.Mods) && fp.Mods.length > 0 && fp.Mods[0] !== 'NM'}
+								{#if modsLabel}
 									<span
 										class="bg-[#2A2A2A] text-gray-300 border border-[#3C3C3C] px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider"
 									>
-										+{fp.Mods.map((mod) => (typeof mod === 'string' ? mod : mod.acronym)).join('')}
-									</span>
-								{:else if typeof fp.Mods === 'string' && fp.Mods && fp.Mods !== 'NM'}
-									<span
-										class="bg-[#2A2A2A] text-gray-300 border border-[#3C3C3C] px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider"
-									>
-										+{fp.Mods}
+										+{modsLabel}
 									</span>
 								{/if}
 

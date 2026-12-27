@@ -237,6 +237,18 @@ export function parseModsArray(mods: BeatmapScore['mods'] | null | undefined): s
 	return [...parsedMods, ...multiplierMods];
 }
 
+/**
+ * The mods of a play as a badge shows them: "HRHD", or nothing for a play without mods.
+ * Replay version markers such as `RV6` are left out. Display only.
+ */
+function formatModsLabel(mods: string | Array<string | { acronym: string }> | undefined): string {
+	const names = Array.isArray(mods)
+		? mods.map((mod) => (typeof mod === 'string' ? mod : mod.acronym))
+		: [mods ?? ''];
+	const label = names.join('').replace(/RV\d+/g, '');
+	return label.startsWith('NM') ? '' : label;
+}
+
 export interface ModStats {
 	count: number;
 	ppCount: number;
@@ -328,5 +340,6 @@ export const playUtils = {
 	convertTitleToBeatmapMetadata,
 	formatLength,
 	getSimulatedPerformancePoints,
-	parseModsArray
+	parseModsArray,
+	formatModsLabel
 };

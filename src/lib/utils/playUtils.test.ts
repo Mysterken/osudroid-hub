@@ -122,3 +122,18 @@ describe('playUtils', () => {
 		).toEqual(['HD', 'DT', 'x1.5']);
 	});
 });
+
+describe('formatModsLabel', () => {
+	it('leaves replay version markers out and keeps real mods', () => {
+		const mods = [{ acronym: 'HR' }, { acronym: 'HD' }, { acronym: 'RV6' }];
+		expect(playUtils.formatModsLabel(mods)).toBe('HRHD');
+		expect(playUtils.formatModsLabel(['DT', 'x1.3'])).toBe('DTx1.3');
+		expect(playUtils.formatModsLabel('NCRV6HD')).toBe('NCHD');
+	});
+
+	it('shows a score with only a marker like one without mods', () => {
+		for (const mods of [[{ acronym: 'RV6' }], ['NM'], [], 'RV6', undefined]) {
+			expect(playUtils.formatModsLabel(mods)).toBe('');
+		}
+	});
+});
