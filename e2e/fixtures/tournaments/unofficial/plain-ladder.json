@@ -14,5 +14,27 @@
 			"username": "Fir",
 			"score": 7.5
 		}
+	],
+	"mappools": [
+		{
+			"round": "Challenge",
+			"packUrl": "https://example.com/pack-1.zip",
+			"maps": [
+				{
+					"slot": "B1",
+					"title": "Invented Artist - Invented Song [Easy]"
+				}
+			]
+		},
+		{
+			"round": "Extraordinarily Long Invented Tiebreaker Showdown",
+			"packUrl": "https://example.com/pack-2.zip",
+			"maps": [
+				{
+					"slot": "B1",
+					"title": "Invented Artist - Invented Song [Easy]"
+				}
+			]
+		}
 	]
 }

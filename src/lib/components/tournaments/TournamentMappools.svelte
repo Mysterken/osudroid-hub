@@ -183,14 +183,14 @@
 					type="button"
 					onclick={() => toggleRound(roundGroup.round)}
 					aria-expanded={isOpen}
-					class="flex-1 min-w-0 flex items-center justify-between gap-2.5 text-left {selectedRound ===
+					class="flex-auto min-w-0 flex items-center justify-between gap-2.5 text-left {selectedRound ===
 					'ALL'
 						? 'cursor-pointer group'
 						: ''}"
 				>
 					<div class="flex items-center gap-2.5 min-w-0">
 						<h3
-							class="text-base font-bold text-white group-hover:text-pink-300 transition-colors truncate"
+							class="text-base font-bold text-white group-hover:text-pink-300 transition-colors wrap-break-word"
 						>
 							{roundGroup.round}
 						</h3>
