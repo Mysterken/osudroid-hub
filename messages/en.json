@@ -590,5 +590,14 @@
 	"medals_collected_note": "Medals are collected from the pages viewed on this site, so a locked medal may simply not have been seen yet.",
 	"medals_unavailable": "No medals are set up on this site.",
 	"medals_player": "Player #{uid}",
-	"medals_view_profile": "Open profile"
+	"medals_view_profile": "Open profile",
+	"format_ranking": "Ranking",
+	"tab_ranking": "Ranking (top {count})",
+	"ranking_title": "Ranking",
+	"ranking_partial": "Showing the top {count} of {total} players.",
+	"ranking_score": "Score",
+	"link_rules": "Rules",
+	"link_results": "Results post",
+	"link_forum": "Forum post",
+	"tournament_seo_ranking": "{name} ({dates}). {participants} participants, {maps} mappool maps. Ranking of the top {count}."
 }

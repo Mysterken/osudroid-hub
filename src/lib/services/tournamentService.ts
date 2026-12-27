@@ -19,6 +19,7 @@ import {
 	type TournamentEntitiesOverride
 } from '#lib/models/tournamentOverrides.ts';
 import { advanceBracket } from '#lib/utils/tournamentAdvance.ts';
+import { getRankingProfileUid } from '#lib/utils/tournamentRanking.ts';
 import logger from '#lib/utils/logger.ts';
 
 const SCAN_THROTTLE_MS = 5_000;
@@ -258,6 +259,13 @@ function collectStandingsSearchTerms(
 	}
 }
 
+function rankingPlayers(t: Tournament): Array<{ uid?: number; username: string }> {
+	return (t.ranking ?? []).map((entry) => ({
+		uid: getRankingProfileUid(entry),
+		username: entry.username
+	}));
+}
+
 function collectMapSearchTerms(mappools: Tournament['mappools'], maps: Set<string>): void {
 	for (const round of mappools ?? []) {
 		for (const map of round.maps) {
@@ -276,6 +284,7 @@ function buildSearchIndex(t: Tournament): TournamentSearchIndex {
 	collectStandingsSearchTerms(t.standings, players, teams);
 	addPlayerUsernames(players, t.qualifiers);
 	addPlayerUsernames(teams, t.teamQualifiers);
+	addPlayerUsernames(players, rankingPlayers(t));
 
 	for (const m of t.matches ?? []) {
 		addPlayerUsernames(players, m.playersA);
@@ -333,7 +342,7 @@ function toSummary(t: Tournament): TournamentSummary {
 		tiebreakerSetId: t.tiebreakerSetId,
 		accentColor: t.accentColor,
 		links: t.links ?? {},
-		participantCount: uniquePlayers.size,
+		participantCount: t.participantCount ?? uniquePlayers.size,
 		mappoolCount,
 		matchCount: t.matches?.length ?? 0,
 		staffCount,
@@ -532,6 +541,7 @@ export function getTournamentUidAliases(tournament: Tournament): Record<number, 
 
 	for (const s of tournament.standings) collect(s.players);
 	collect(tournament.qualifiers);
+	collect(rankingPlayers(tournament));
 	return result;
 }
 

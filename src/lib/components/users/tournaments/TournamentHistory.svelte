@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatPlacement, formatStaffRole } from '#lib/utils/tournamentLabels.ts';
+	import {
+		formatPlacement,
+		formatStaffRole,
+		formatTournamentFormat
+	} from '#lib/utils/tournamentLabels.ts';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
@@ -162,7 +166,7 @@
 								<CalendarIcon size={11} />
 								<span>{entry.year}</span>
 								<span>•</span>
-								<span class="uppercase">{entry.format}</span>
+								<span class="uppercase">{formatTournamentFormat(entry.format)}</span>
 							</p>
 						</div>
 						<ChevronRightIcon

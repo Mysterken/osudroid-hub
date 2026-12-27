@@ -45,3 +45,8 @@ export function formatTournamentStatus(status: string): string {
 	if (status === 'ongoing') return m.tournament_status_ongoing();
 	return m.tournament_status_completed();
 }
+
+/** The sheet formats read the same in every language; a score ranking is a word. */
+export function formatTournamentFormat(format: string): string {
+	return format === 'ranking' ? m.format_ranking() : format;
+}

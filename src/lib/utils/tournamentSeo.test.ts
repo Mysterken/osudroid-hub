@@ -99,4 +99,20 @@ describe('tournamentSeo', () => {
 		});
 		expect(updatedSeo.imageUrl).not.toBe(matchSeo.imageUrl);
 	});
+
+	it('describes a score ranking by its field, without matches', () => {
+		const seo = buildTournamentDetailSeo(
+			{
+				...sampleTournament,
+				slug: 'ladder',
+				format: 'ranking',
+				matches: [],
+				participantCount: 57,
+				ranking: [{ rank: 1, username: 'Asore', score: 8.5 }]
+			},
+			'https://odp.mysterken.com'
+		);
+		expect(seo.description).toContain('57 participants, 1 mappool maps. Ranking of the top 1.');
+		expect(seo.description).not.toMatch(/match/i);
+	});
 });

@@ -12,7 +12,7 @@ const UNOFFICIAL_DIR = path.resolve('data/tournaments/unofficial');
 
 function printUsage(): void {
 	console.log(`Usage:
-  pnpm run tournament:init <slug> [--name "Tournament Name"] [--format 1v1|2v2|3v3|4v4|team|country] [--force]
+  pnpm run tournament:init <slug> [--name "Tournament Name"] [--format 1v1|2v2|3v3|4v4|team|country|ranking] [--force]
   pnpm run tournament:validate [file-or-dir]`);
 }
 
@@ -46,7 +46,7 @@ function cmdInit(args: string[]): void {
 	const parsedFormat = v.safeParse(TournamentFormatSchema, rawFormat);
 	if (!parsedFormat.success) {
 		console.error(
-			`Error: Invalid format "${rawFormat}". Expected one of 1v1, 2v2, 3v3, 4v4, team, country.`
+			`Error: Invalid format "${rawFormat}". Expected one of 1v1, 2v2, 3v3, 4v4, team, country, ranking.`
 		);
 		process.exit(1);
 	}

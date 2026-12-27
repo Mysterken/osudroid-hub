@@ -7,6 +7,14 @@ export function formatNumber(value: number): string {
 	return new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(value);
 }
 
+/** `7.5` as "7.50" in English and "7,50" in French. */
+export function formatDecimal(value: number, digits = 2): string {
+	return new Intl.NumberFormat(getLocale(), {
+		minimumFractionDigits: digits,
+		maximumFractionDigits: digits
+	}).format(value);
+}
+
 /** `98.765` as "98.77%" in English and "98,77 %" in French. */
 export function formatPercent(value: number, digits = 2): string {
 	return new Intl.NumberFormat(getLocale(), {

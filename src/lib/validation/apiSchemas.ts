@@ -295,7 +295,7 @@ export const tournamentsQuerySchema = v.object({
 			v.transform((value) => Number(value))
 		)
 	),
-	format: v.optional(v.picklist(['1v1', '2v2', '3v3', '4v4', 'team', 'country'])),
+	format: v.optional(v.picklist(['1v1', '2v2', '3v3', '4v4', 'team', 'country', 'ranking'])),
 	q: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(100)))
 });
 

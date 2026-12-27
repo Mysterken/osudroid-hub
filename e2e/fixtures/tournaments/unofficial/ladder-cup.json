@@ -1,0 +1,103 @@
+{
+	"slug": "ladder-cup",
+	"name": "Invented Ladder Cup",
+	"shortName": "LADDER",
+	"year": 2026,
+	"startDate": "2026-03-01",
+	"endDate": "2026-03-10",
+	"format": "ranking",
+	"status": "completed",
+	"participantCount": 64,
+	"description": "An invented event decided by score.",
+	"links": {
+		"wiki": "https://example.com/rules",
+		"results": "https://example.com/results"
+	},
+	"standings": [
+		{
+			"placement": "1st",
+			"placementRank": 1,
+			"players": [
+				{
+					"uid": 900001,
+					"username": "Alder"
+				}
+			]
+		},
+		{
+			"placement": "2nd",
+			"placementRank": 2,
+			"players": [
+				{
+					"uid": 900002,
+					"username": "Birch"
+				}
+			]
+		},
+		{
+			"placement": "3rd",
+			"placementRank": 3,
+			"players": [
+				{
+					"uid": 900003,
+					"username": "Cedar"
+				}
+			]
+		}
+	],
+	"ranking": [
+		{
+			"rank": 1,
+			"uid": 900001,
+			"username": "Alder",
+			"score": 9.5,
+			"best5": 9.6,
+			"recent10": 9.1
+		},
+		{
+			"rank": 2,
+			"uid": 900002,
+			"username": "Birch",
+			"score": 9.2,
+			"best5": 9.3,
+			"recent10": 8.8
+		},
+		{
+			"rank": 3,
+			"uid": 900003,
+			"username": "Cedar",
+			"score": 8.9,
+			"best5": 9.0,
+			"recent10": 8.5
+		},
+		{
+			"rank": 4,
+			"uid": 900004,
+			"username": "Dogwood",
+			"score": 8.6,
+			"best5": 8.7,
+			"recent10": 8.2,
+			"profileUid": null
+		},
+		{
+			"rank": 5,
+			"uid": 900005,
+			"username": "Elm",
+			"score": 8.3,
+			"best5": 8.4,
+			"recent10": 7.9
+		}
+	],
+	"mappools": [
+		{
+			"round": "Beginner",
+			"maps": [
+				{
+					"slot": "B1",
+					"title": "Invented Artist - Invented Song [Easy]",
+					"description": "Rating 3.0"
+				}
+			]
+		}
+	]
+}

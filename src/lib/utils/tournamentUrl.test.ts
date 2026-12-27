@@ -15,6 +15,37 @@ const tournament = {
 const parse = (search: string, hash = '', t = tournament) =>
 	parseTournamentUrl(t, new URLSearchParams(search), hash);
 
+const ranked = {
+	slug: 'ladder',
+	standings: [{ placement: '1st', placementRank: 1, players: [{ username: 'A' }] }],
+	ranking: [{ rank: 1, username: 'A', score: 8.5 }],
+	mappools: [{ round: 'Beginner', maps: [] }]
+} as unknown as Tournament;
+
+describe('score ranking URLs', () => {
+	it('opens on the ranking, which takes the place of the standings', () => {
+		expect(parse('', '', ranked).tab).toBe('ranking');
+		expect(parse('tab=ranking', '', ranked).tab).toBe('ranking');
+		expect(parse('tab=standings', '', ranked).tab).toBe('ranking');
+		expect(parse('tab=matches', '', ranked).tab).toBe('ranking');
+		expect(parse('tab=mappools', '', ranked).tab).toBe('mappools');
+	});
+
+	it('highlights a player linked with a standings or ranking fragment', () => {
+		for (const hash of ['#standings=A', '#player=A', '#ranking=A']) {
+			expect(parse('', hash, ranked)).toMatchObject({ tab: 'ranking', highlight: 'a' });
+		}
+	});
+
+	it('does not offer a ranking to a tournament without one', () => {
+		expect(parse('tab=ranking').tab).toBe('standings');
+	});
+
+	it('does not write the first tab to the URL', () => {
+		expect(buildTournamentSearch(new URLSearchParams(), { tab: 'ranking' })).toBe('');
+	});
+});
+
 describe('parseTournamentUrl', () => {
 	it('defaults to standings with nothing selected', () => {
 		expect(parse('')).toEqual({

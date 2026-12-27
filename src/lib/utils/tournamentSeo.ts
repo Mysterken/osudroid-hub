@@ -141,14 +141,23 @@ export function buildTournamentDetailSeo(
 	const champion = formatStandingLabel(tournament);
 	const championSuffix = champion ? ` ${m.tournament_seo_champion({ champion })}` : '';
 	const title = `${tournament.name} (${tournament.shortName}) - osu!droid Hub`;
-	const description = `${m.tournament_seo({
-		name: tournament.name,
-		format: tournament.format,
-		dates: dateSpan,
-		participants: tournament.standings.length,
-		maps: totalMaps,
-		matches: matchCount
-	})}${championSuffix}`;
+	const summary = tournament.ranking?.length
+		? m.tournament_seo_ranking({
+				name: tournament.name,
+				dates: dateSpan,
+				participants: tournament.participantCount ?? tournament.ranking.length,
+				maps: totalMaps,
+				count: tournament.ranking.length
+			})
+		: m.tournament_seo({
+				name: tournament.name,
+				format: tournament.format,
+				dates: dateSpan,
+				participants: tournament.standings.length,
+				maps: totalMaps,
+				matches: matchCount
+			});
+	const description = `${summary}${championSuffix}`;
 	const canonicalUrl = `${origin}${localHref(`/tournaments/${tournament.slug}`)}`;
 
 	const jsonLd = safeJsonLd({

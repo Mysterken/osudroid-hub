@@ -1,6 +1,7 @@
 import type { Tournament, TournamentMatch } from '#lib/models/tournament.ts';
 
-export type TournamentTab = 'standings' | 'matches' | 'mappools' | 'qualifiers' | 'staff';
+export type TournamentTab =
+	'standings' | 'ranking' | 'matches' | 'mappools' | 'qualifiers' | 'staff';
 
 export interface TournamentView {
 	tab: TournamentTab;
@@ -26,6 +27,7 @@ const PARAM_ORDER = ['tab', 'view', 'round', 'match'] as const;
 
 const HASH_TABS: Record<string, TournamentTab> = {
 	staff: 'staff',
+	ranking: 'ranking',
 	standings: 'standings',
 	player: 'standings',
 	matches: 'matches',
@@ -42,7 +44,8 @@ export function roundSlug(round: string): string {
 }
 
 function hasTab(tournament: Tournament, tab: TournamentTab): boolean {
-	if (tab === 'standings') return true;
+	// A score ranking takes the place of the standings, which then only make its podium
+	if (tab === 'standings') return !tournament.ranking?.length;
 	if (tab === 'qualifiers') {
 		return Boolean(tournament.qualifiers?.length || tournament.teamQualifiers?.length);
 	}
@@ -78,14 +81,18 @@ export function parseTournamentUrl(
 		? ((tournament.matches ?? []).find((m) => m.id?.toLowerCase() === matchId) ?? null)
 		: null;
 
+	const defaultTab: TournamentTab = tournament.ranking?.length ? 'ranking' : 'standings';
+	// Links to a player's standings, as made by searches and profiles, land on the ranking
+	const inPlace = (candidate: string | undefined) =>
+		candidate === 'standings' ? defaultTab : candidate;
 	const tabParam = params.get('tab')?.trim().toLowerCase();
 	const tab =
-		[tabParam, hashTab, match ? 'matches' : undefined].find(
+		[inPlace(tabParam), inPlace(hashTab), match ? 'matches' : undefined].find(
 			(candidate): candidate is TournamentTab =>
 				candidate !== undefined &&
 				Object.values(HASH_TABS).includes(candidate as TournamentTab) &&
 				hasTab(tournament, candidate as TournamentTab)
-		) ?? 'standings';
+		) ?? defaultTab;
 
 	const view = params.get('view')?.trim().toLowerCase();
 	const hasIndividual = Boolean(tournament.qualifiers?.length);
@@ -98,7 +105,7 @@ export function parseTournamentUrl(
 		qualifiersView: hasTeam && (view === 'team' || !hasIndividual) ? 'team' : 'individual',
 		round: roundSlug(params.get('round') ?? '') || null,
 		highlight:
-			hash.value && hash.key !== 'match' && hash.key !== 'matches' && hashTab === tab
+			hash.value && hash.key !== 'match' && hash.key !== 'matches' && inPlace(hashTab) === tab
 				? hash.value.toLowerCase()
 				: null
 	};
@@ -114,7 +121,8 @@ export function buildTournamentSearch(
 ): string {
 	const next = new URLSearchParams(current.toString());
 	for (const name of PARAM_ORDER) next.delete(name);
-	const values = { tab: tab === 'standings' ? null : tab, view, round, match };
+	// Both are a tournament's first tab, so neither is written
+	const values = { tab: tab === 'standings' || tab === 'ranking' ? null : tab, view, round, match };
 	for (const name of PARAM_ORDER) {
 		const value = values[name];
 		if (value) next.set(name, value);

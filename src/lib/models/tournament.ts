@@ -1,6 +1,14 @@
 import * as v from 'valibot';
 
-export const TournamentFormatSchema = v.picklist(['1v1', '2v2', '3v3', '4v4', 'team', 'country']);
+export const TournamentFormatSchema = v.picklist([
+	'1v1',
+	'2v2',
+	'3v3',
+	'4v4',
+	'team',
+	'country',
+	'ranking'
+]);
 
 export const TournamentStatusSchema = v.picklist(['completed', 'ongoing', 'upcoming']);
 export const TournamentCategorySchema = v.picklist(['official', 'unofficial']);
@@ -11,7 +19,8 @@ export const TournamentLinksSchema = v.object({
 	forum: v.optional(v.string()),
 	discord: v.optional(v.string()),
 	stream: v.optional(v.string()),
-	wiki: v.optional(v.string())
+	wiki: v.optional(v.string()),
+	results: v.optional(v.string())
 });
 
 export const TournamentRulesSchema = v.object({
@@ -162,6 +171,20 @@ export const TournamentQualifierEntrySchema = v.object({
 	)
 });
 
+/** One row of a score ranking: an event decided by score alone, without matches. */
+export const TournamentRankingEntrySchema = v.object({
+	rank: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	/** The account the player used at the time. */
+	uid: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	/** The account to link to, when it is not `uid`; `null` when there is none to link to. */
+	profileUid: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1)))),
+	/** The name the player used at the time. */
+	username: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	score: v.number(),
+	best5: v.optional(v.number()),
+	recent10: v.optional(v.number())
+});
+
 export const TournamentSchema = v.object({
 	slug: v.pipe(v.string(), v.regex(/^[a-z0-9-]+$/)),
 	name: v.pipe(v.string(), v.trim(), v.minLength(1)),
@@ -181,6 +204,9 @@ export const TournamentSchema = v.object({
 	rules: v.optional(TournamentRulesSchema),
 	links: v.optional(TournamentLinksSchema, {}),
 	standings: v.array(TournamentStandingSchema),
+	/** May hold only the top of the field; `participantCount` then gives its full size. */
+	ranking: v.optional(v.array(TournamentRankingEntrySchema)),
+	participantCount: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	staff: v.optional(v.array(TournamentStaffGroupSchema), []),
 	mappools: v.optional(v.array(TournamentMappoolRoundSchema), []),
 	matches: v.optional(v.array(TournamentMatchSchema), []),
@@ -198,6 +224,7 @@ export type TournamentCategory = v.InferOutput<typeof TournamentCategorySchema>;
 type TournamentLinks = v.InferOutput<typeof TournamentLinksSchema>;
 type TournamentBadgeGrant = v.InferOutput<typeof TournamentBadgeGrantSchema>;
 export type TournamentStanding = v.InferOutput<typeof TournamentStandingSchema>;
+export type TournamentRankingEntry = v.InferOutput<typeof TournamentRankingEntrySchema>;
 export type TournamentMappoolRound = v.InferOutput<typeof TournamentMappoolRoundSchema>;
 export type TournamentMatch = v.InferOutput<typeof TournamentMatchSchema>;
 export type Tournament = v.InferOutput<typeof TournamentSchema>;

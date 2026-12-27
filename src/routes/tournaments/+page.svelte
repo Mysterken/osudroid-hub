@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatPlacement } from '#lib/utils/tournamentLabels.ts';
+	import { formatPlacement, formatTournamentFormat } from '#lib/utils/tournamentLabels.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
@@ -37,12 +37,23 @@
 	const tournaments = $derived(clientPayload?.tournaments ?? data.tournaments);
 	const hallOfFame = $derived(clientPayload?.hallOfFame ?? data.hallOfFame);
 	const years = $derived(clientPayload?.years ?? data.years);
-	const formats = $derived(clientPayload?.formats ?? data.formats);
 
 	let activeCategory = $state<'official' | 'unofficial'>('official');
 	let selectedYear = $state('all');
 	let selectedFormat = $state('all');
 	let searchText = $state('');
+	// Only the formats of the category shown, so that no choice leads to an empty list
+	const formats = $derived([
+		...new Set(
+			tournaments.filter((t) => (t.category ?? 'official') === activeCategory).map((t) => t.format)
+		)
+	]);
+
+	function showCategory(category: 'official' | 'unofficial') {
+		activeCategory = category;
+		selectedFormat = 'all';
+	}
+
 	let sortBy = $state<'newest' | 'oldest' | 'participants' | 'matches' | 'maps'>('newest');
 
 	const officialCount = $derived(
@@ -251,7 +262,7 @@
 			<button
 				type="button"
 				aria-pressed={activeCategory === 'official'}
-				onclick={() => (activeCategory = 'official')}
+				onclick={() => showCategory('official')}
 				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
 				'official'
 					? 'bg-pink-600 text-white'
@@ -262,7 +273,7 @@
 			<button
 				type="button"
 				aria-pressed={activeCategory === 'unofficial'}
-				onclick={() => (activeCategory = 'unofficial')}
+				onclick={() => showCategory('unofficial')}
 				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
 				'unofficial'
 					? 'bg-pink-600 text-white'
@@ -331,7 +342,7 @@
 				>
 					<option value="all">{m.archive_all_formats()}</option>
 					{#each formats as fmt (fmt)}
-						<option value={fmt}>{fmt.toUpperCase()}</option>
+						<option value={fmt}>{formatTournamentFormat(fmt).toUpperCase()}</option>
 					{/each}
 				</select>
 			</div>

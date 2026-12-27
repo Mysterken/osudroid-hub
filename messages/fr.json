@@ -590,5 +590,14 @@
 	"medals_collected_note": "Les médailles sont relevées sur les pages consultées sur ce site : une médaille verrouillée n’a peut-être simplement pas encore été vue.",
 	"medals_unavailable": "Aucune médaille n’est configurée sur ce site.",
 	"medals_player": "Joueur n°{uid}",
-	"medals_view_profile": "Ouvrir le profil"
+	"medals_view_profile": "Ouvrir le profil",
+	"format_ranking": "Classement",
+	"tab_ranking": "Classement (top {count})",
+	"ranking_title": "Classement",
+	"ranking_partial": "Les {count} premiers sur {total} joueurs.",
+	"ranking_score": "Score",
+	"link_rules": "Règlement",
+	"link_results": "Annonce des résultats",
+	"link_forum": "Message du forum",
+	"tournament_seo_ranking": "{name} ({dates}). {participants} participants, {maps} maps dans le mappool. Classement des {count} premiers."
 }

@@ -9,6 +9,7 @@
 	import Footer from '#lib/components/layouts/Footer.svelte';
 	import TournamentBanner from '#lib/components/tournaments/TournamentBanner.svelte';
 	import TournamentBracket from '#lib/components/tournaments/TournamentBracket.svelte';
+	import TournamentRanking from '#lib/components/tournaments/TournamentRanking.svelte';
 	import TournamentMappools from '#lib/components/tournaments/TournamentMappools.svelte';
 	import MatchDetailModal from '#lib/components/tournaments/MatchDetailModal.svelte';
 	import TeamAvatar from '#lib/components/tournaments/TeamAvatar.svelte';
@@ -303,7 +304,10 @@
 			links.sheet ? { label: m.link_google_sheet(), url: links.sheet } : null,
 			links.bracket ? { label: m.bracket(), url: links.bracket } : null,
 			links.discord ? { label: 'Discord', url: links.discord } : null,
-			links.stream ? { label: m.link_stream(), url: links.stream } : null
+			links.stream ? { label: m.link_stream(), url: links.stream } : null,
+			links.wiki ? { label: m.link_rules(), url: links.wiki } : null,
+			links.results ? { label: m.link_results(), url: links.results } : null,
+			links.forum ? { label: m.link_forum(), url: links.forum } : null
 		].filter((item): item is { label: string; url: string } => item !== null);
 	});
 
@@ -451,7 +455,7 @@
 			endDate={tournament.endDate}
 			bannerUrl={tournament.bannerUrl}
 			accentColor={tournament.accentColor}
-			participantCount={tournament.standings.length}
+			participantCount={tournament.participantCount ?? tournament.standings.length}
 			mappoolCount={totalMaps}
 			matchCount={tournament.matches?.length ?? 0}
 		>
@@ -584,7 +588,11 @@
 			aria-label={m.tournament_sections()}
 			class="flex flex-wrap gap-2 border-b border-[#3C3C3C] pb-3"
 		>
-			{@render tabLink('standings', m.tab_standings({ count: tournament.standings.length }))}
+			{#if tournament.ranking?.length}
+				{@render tabLink('ranking', m.tab_ranking({ count: tournament.ranking.length }))}
+			{:else}
+				{@render tabLink('standings', m.tab_standings({ count: tournament.standings.length }))}
+			{/if}
 			{#if (tournament.matches?.length ?? 0) > 0}
 				{@render tabLink('matches', m.tab_matches({ count: tournament.matches?.length ?? 0 }))}
 			{/if}
@@ -599,7 +607,15 @@
 			{/if}
 		</nav>
 
-		{#if activeTab === 'standings'}
+		{#if activeTab === 'ranking'}
+			<TournamentRanking
+				ranking={tournament.ranking ?? []}
+				participantCount={tournament.participantCount}
+				summary={tournament.description}
+				{uidAliases}
+				{highlightedTarget}
+			/>
+		{:else if activeTab === 'standings'}
 			<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
 				<div
 					class="p-4 border-b border-[#383838] flex flex-col tablet-sm:flex-row tablet-sm:items-center justify-between gap-3"

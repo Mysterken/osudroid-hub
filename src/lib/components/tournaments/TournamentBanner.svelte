@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatDate } from '#lib/utils/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatTournamentStatus } from '#lib/utils/tournamentLabels.ts';
+	import { formatTournamentFormat, formatTournamentStatus } from '#lib/utils/tournamentLabels.ts';
 	import { CalendarIcon, LayersIcon, SwordsIcon, UsersIcon } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
@@ -99,7 +99,7 @@
 				<span
 					class="px-2 py-0.5 rounded-md text-xs font-semibold uppercase bg-black/40 text-gray-200 border border-white/15"
 				>
-					{format}
+					{formatTournamentFormat(format)}
 				</span>
 				<span
 					class="px-2 py-0.5 rounded-md text-xs font-semibold inline-block first-letter:uppercase border {statusColor(

@@ -334,6 +334,51 @@ describe('tournamentService', () => {
 		expect(fullCup?.category).toBe('unofficial');
 	});
 
+	it('serves a score ranking: field size, search, profile history and Hall of Fame', () => {
+		const unofficialDir = path.join(tempDir, 'unofficial');
+		fs.mkdirSync(unofficialDir, { recursive: true });
+		fs.writeFileSync(
+			path.join(unofficialDir, 'score-ladder.json'),
+			JSON.stringify({
+				slug: 'score-ladder',
+				name: 'Score Ladder',
+				shortName: 'LADDER',
+				year: 2024,
+				startDate: '2024-01-01',
+				format: 'ranking',
+				status: 'completed',
+				participantCount: 57,
+				standings: [
+					{ placement: '1st', placementRank: 1, players: [{ uid: 501, username: 'LadderTop' }] }
+				],
+				ranking: [
+					{ rank: 1, uid: 501, username: 'LadderTop', score: 9.1, best5: 9.2, recent10: 8.7 },
+					{ rank: 2, uid: 502, profileUid: null, username: 'GoneAccount', score: 8.4 },
+					{ rank: 3, profileUid: 503, username: 'OldName', score: 8.2 }
+				]
+			})
+		);
+
+		const all = listTournaments();
+		const summary = all.tournaments.find((t) => t.slug === 'score-ladder');
+		expect(summary).toMatchObject({
+			category: 'unofficial',
+			format: 'ranking',
+			participantCount: 57,
+			matchCount: 0,
+			hasBracket: false,
+			hasQualifiers: false
+		});
+		expect(all.hallOfFame.some((e) => e.username === 'LadderTop')).toBe(false);
+		expect(listTournaments({ q: 'oldname' }).tournaments.map((t) => t.slug)).toEqual([
+			'score-ladder'
+		]);
+		expect(getPlayerTournamentHistory(501).map((e) => e.slug)).toEqual(['score-ladder']);
+		// Below the podium, a ranking place is not a placement on the profile
+		expect(getPlayerTournamentHistory(503, 'OldName')).toEqual([]);
+		expect(getTournamentBySlug('score-ladder')?.ranking).toHaveLength(3);
+	});
+
 	it('indexes canonical usernames and aliases from entities.json for archive search', () => {
 		const overridesDir = path.join(tempDir, 'overrides');
 		fs.mkdirSync(overridesDir, { recursive: true });
