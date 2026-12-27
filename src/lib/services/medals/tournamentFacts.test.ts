@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { configureTournamentsDir, listTournaments } from '../tournamentService.ts';
+import {
+	configureTournamentsDir,
+	getPlayerTournamentHistory,
+	listTournaments
+} from '../tournamentService.ts';
 import { tournamentTotals } from './evaluate.ts';
 import { getTournamentFacts } from './tournamentFacts.ts';
 
@@ -52,7 +56,13 @@ fs.writeFileSync(
 		standings: [
 			{ placement: '1st', placementRank: 1, players: [{ uid: 500, username: 'Ladder' }] }
 		],
-		ranking: [{ rank: 1, uid: 500, username: 'Ladder', score: 8.5 }]
+		// Twenty ranked players: only the first is on a podium
+		ranking: Array.from({ length: 20 }, (_, i) => ({
+			rank: i + 1,
+			uid: 500 + i,
+			username: `Ladder${i}`,
+			score: 9 - i / 10
+		}))
 	})
 );
 configureTournamentsDir(dir);
@@ -61,9 +71,15 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 describe('tournament match facts', () => {
 	const totals = (uid: number) => tournamentTotals(getTournamentFacts(uid));
 
-	it('gives nothing for an unofficial score ranking, even to its winner', () => {
-		expect(listTournaments().tournaments.map((t) => t.slug)).toContain('ladder');
-		expect(getTournamentFacts(500)).toEqual([]);
+	it('gives nothing for an unofficial score ranking, to its winner or anyone ranked', () => {
+		expect(listTournaments().hallOfFame.map((e) => e.username)).not.toContain('Ladder');
+		for (let uid = 500; uid < 520; uid++) {
+			// The profile history has it, so the medals must be the ones leaving it out
+			expect(getPlayerTournamentHistory(uid)).toHaveLength(1);
+			expect(getTournamentFacts(uid)).toEqual([]);
+		}
+		expect(totals(512)).toMatchObject({ editions: 0, wins: 0, podiums: 0, matchScores: 0 });
+		expect(totals(512).bestPlacement).toBeUndefined();
 	});
 
 	it('does not count a qualifiers map as played without a miss', () => {

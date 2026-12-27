@@ -1,8 +1,9 @@
 <script lang="ts">
+	import GradeBadge from '#lib/components/tournaments/GradeBadge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatDecimal } from '#lib/utils/format.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
-	import { getRankingProfileUid } from '#lib/utils/tournamentRanking.ts';
+	import { getRankingGrades, getRankingProfileUid } from '#lib/utils/tournamentRanking.ts';
 	import type { TournamentRankingEntry } from '#lib/models/tournament.ts';
 	import { TrophyIcon } from '@lucide/svelte';
 
@@ -22,6 +23,7 @@
 		highlightedTarget?: string | null;
 	} = $props();
 
+	const grades = $derived(getRankingGrades(ranking));
 	const isPartial = $derived((participantCount ?? 0) > ranking.length);
 	const hasBest5 = $derived(ranking.some((entry) => entry.best5 !== undefined));
 	const hasRecent10 = $derived(ranking.some((entry) => entry.recent10 !== undefined));
@@ -93,16 +95,27 @@
 							{entry.rank}
 						</td>
 						<td class="px-2 py-2.5 tablet-sm:px-4 break-all">
-							{#if uid}
-								<a
-									href={localHref(`/users/${uid}`)}
-									class="text-white font-medium hover:text-pink-300"
-								>
-									{entry.username}
-								</a>
-							{:else}
-								<span class="text-white font-medium">{entry.username}</span>
-							{/if}
+							<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+								<span class="inline-flex items-center gap-2">
+									{#if entry.countryCode}
+										<span class="fi fi-{entry.countryCode.toLowerCase()} rounded-xs shrink-0"
+										></span>
+									{/if}
+									{#if uid}
+										<a
+											href={localHref(`/users/${uid}`)}
+											class="text-white font-medium hover:text-pink-300"
+										>
+											{entry.username}
+										</a>
+									{:else}
+										<span class="text-white font-medium">{entry.username}</span>
+									{/if}
+								</span>
+								{#if entry.grade}
+									<GradeBadge grade={entry.grade} tier={grades.indexOf(entry.grade)} />
+								{/if}
+							</span>
 						</td>
 						{@render value(entry.score, 'font-bold text-white')}
 						{#if hasBest5}

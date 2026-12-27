@@ -9,6 +9,7 @@ import {
 	getTournamentUidAliases,
 	listTournaments
 } from './tournamentService.ts';
+import { getPlayerBadges } from './badgeService.ts';
 
 describe('tournamentService', () => {
 	let tempDir: string;
@@ -352,9 +353,17 @@ describe('tournamentService', () => {
 					{ placement: '1st', placementRank: 1, players: [{ uid: 501, username: 'LadderTop' }] }
 				],
 				ranking: [
-					{ rank: 1, uid: 501, username: 'LadderTop', score: 9.1, best5: 9.2, recent10: 8.7 },
+					{ rank: 1, uid: 501, username: 'LadderTop', score: 9.1, grade: 'Gold' },
 					{ rank: 2, uid: 502, profileUid: null, username: 'GoneAccount', score: 8.4 },
-					{ rank: 3, profileUid: 503, username: 'OldName', score: 8.2 }
+					{ rank: 3, profileUid: 503, username: 'OldName', score: 8.2 },
+					{
+						rank: 13,
+						uid: 504,
+						profileUid: 505,
+						username: 'Thirteenth',
+						score: 7.1,
+						grade: 'Silver'
+					}
 				]
 			})
 		);
@@ -373,10 +382,30 @@ describe('tournamentService', () => {
 		expect(listTournaments({ q: 'oldname' }).tournaments.map((t) => t.slug)).toEqual([
 			'score-ladder'
 		]);
-		expect(getPlayerTournamentHistory(501).map((e) => e.slug)).toEqual(['score-ladder']);
-		// Below the podium, a ranking place is not a placement on the profile
-		expect(getPlayerTournamentHistory(503, 'OldName')).toEqual([]);
-		expect(getTournamentBySlug('score-ladder')?.ranking).toHaveLength(3);
+		expect(getPlayerTournamentHistory(501)[0]).toMatchObject({ grade: 'Gold', gradeTier: 0 });
+		expect(getPlayerTournamentHistory(504)[0]).toMatchObject({ grade: 'Silver', gradeTier: 1 });
+		expect(getPlayerTournamentHistory(503)[0]).not.toHaveProperty('grade');
+		// On the podium and in the ranking, but listed once
+		expect(getPlayerTournamentHistory(501)).toMatchObject([
+			{ slug: 'score-ladder', placement: '1st', placementRank: 1, participantCount: 57 }
+		]);
+		expect(getPlayerBadges(501).map((b) => b.id)).toEqual(['tournament-score-ladder-1st']);
+		expect(getPlayerBadges(504)).toEqual([]);
+		// The account that played and the one used now both find the place
+		for (const uid of [504, 505]) {
+			expect(getPlayerTournamentHistory(uid)).toMatchObject([
+				{
+					kind: 'player',
+					placement: '13th',
+					placementRank: 13,
+					participantCount: 57,
+					highlightName: 'Thirteenth'
+				}
+			]);
+		}
+		// Matched by uid only: a name alone claims nothing
+		expect(getPlayerTournamentHistory(999, 'Thirteenth')).toEqual([]);
+		expect(getTournamentBySlug('score-ladder')?.ranking).toHaveLength(4);
 	});
 
 	it('indexes canonical usernames and aliases from entities.json for archive search', () => {

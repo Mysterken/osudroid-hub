@@ -19,7 +19,7 @@ import {
 	type TournamentEntitiesOverride
 } from '#lib/models/tournamentOverrides.ts';
 import { advanceBracket } from '#lib/utils/tournamentAdvance.ts';
-import { getRankingProfileUid } from '#lib/utils/tournamentRanking.ts';
+import { getRankingGrades, getRankingProfileUid, ordinal } from '#lib/utils/tournamentRanking.ts';
 import logger from '#lib/utils/logger.ts';
 
 const SCAN_THROTTLE_MS = 5_000;
@@ -555,6 +555,18 @@ export function getPlayerTournamentHistory(
 
 	for (const t of all) {
 		const bannerUrl = resolveBannerUrl(t);
+		const ranked = t.ranking?.find((entry) => entry.uid === uid || entry.profileUid === uid);
+		const rankedFields = ranked && {
+			participantCount: t.participantCount,
+			highlightName: ranked.username,
+			...(ranked.grade
+				? {
+						grade: ranked.grade,
+						gradeTier: getRankingGrades(t.ranking ?? []).indexOf(ranked.grade)
+					}
+				: {})
+		};
+		let placed = false;
 		for (const standing of t.standings) {
 			const matched = standing.players.some(
 				(p) =>
@@ -562,6 +574,7 @@ export function getPlayerTournamentHistory(
 					(p.uid === undefined && normalizedName && p.username.toLowerCase() === normalizedName)
 			);
 			if (matched) {
+				placed = true;
 				history.push({
 					slug: t.slug,
 					name: t.name,
@@ -572,6 +585,7 @@ export function getPlayerTournamentHistory(
 					endDate: t.endDate,
 					format: t.format,
 					kind: 'player',
+					...rankedFields,
 					placement: standing.placement,
 					placementRank: getStandingRank(standing),
 					teamName: standing.teamName,
@@ -581,6 +595,27 @@ export function getPlayerTournamentHistory(
 					accentColor: t.accentColor
 				});
 			}
+		}
+
+		// Everyone else in a score ranking took part, at the place it gives them
+		if (ranked && !placed) {
+			history.push({
+				slug: t.slug,
+				name: t.name,
+				shortName: t.shortName,
+				edition: t.edition,
+				year: t.year,
+				startDate: t.startDate,
+				endDate: t.endDate,
+				format: t.format,
+				kind: 'player',
+				...rankedFields,
+				placement: ordinal(ranked.rank),
+				placementRank: ranked.rank,
+				badgeImageUrl: t.badgeImageUrl,
+				bannerUrl,
+				accentColor: t.accentColor
+			});
 		}
 
 		for (const staffGroup of t.staff ?? []) {

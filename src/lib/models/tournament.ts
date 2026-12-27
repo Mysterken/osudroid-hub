@@ -180,9 +180,11 @@ export const TournamentRankingEntrySchema = v.object({
 	profileUid: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1)))),
 	/** The name the player used at the time. */
 	username: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	countryCode: v.optional(v.pipe(v.string(), v.trim())),
 	score: v.number(),
 	best5: v.optional(v.number()),
-	recent10: v.optional(v.number())
+	recent10: v.optional(v.number()),
+	grade: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1)))
 });
 
 export const TournamentSchema = v.object({
@@ -291,6 +293,13 @@ export interface PlayerTournamentEntry {
 	kind: 'player' | 'staff';
 	placement?: string;
 	placementRank?: number;
+	/** Size of the whole field, to say what a place in a score ranking is out of. */
+	participantCount?: number;
+	/** Name the ranking lists the player under, when it may not be their current one. */
+	highlightName?: string;
+	grade?: string;
+	/** Position of `grade` among the event's grades, best first. */
+	gradeTier?: number;
 	teamName?: string;
 	staffRole?: string;
 	grantsBadge?: boolean;

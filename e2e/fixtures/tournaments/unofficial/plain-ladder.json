@@ -1,0 +1,18 @@
+{
+	"slug": "plain-ladder",
+	"name": "Invented Plain Ladder",
+	"shortName": "PLAIN",
+	"year": 2025,
+	"startDate": "2025-03-01",
+	"format": "ranking",
+	"status": "completed",
+	"standings": [],
+	"ranking": [
+		{
+			"rank": 1,
+			"uid": 910001,
+			"username": "Fir",
+			"score": 7.5
+		}
+	]
+}

@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Score ranking tournaments:** an event decided by score, without matches, has its own `ranking` format, with a ranking tab and the size of the whole field even when only its top is known.
+- **Score ranking tournaments:** an event decided by score, without matches, has its own `ranking` format, with a ranking tab and the size of the whole field even when only its top is known. Every ranked player sees the event and their place in their profile's tournament history, and the ranking shows country flags and, where the event had them, grades.
 - **Tournament brackets:** in ODDT 19, the winner of a finished match now shows in the next match, and the loser in its lower bracket match, without waiting for the sheet to list them. A player the sheet lists is never replaced.
 - **Tournament data:** miss counts can be imported from the referee bot's messages, match room histories and the scores osu!droid still holds, and match rooms keep them for 1v1 matches too. An S or SS rank now counts as a match map played without a miss. Qualifiers lobbies do not count towards maps played without a miss.
 

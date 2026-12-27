@@ -500,6 +500,7 @@
 	"standings_seed_rank": "Seed / Rang",
 	"mixed_countries": "Mixte",
 	"also_known_as": "alias {name}",
+	"placement_of_field": "{placement} sur {total}",
 	"placement_participation": "Participation",
 	"placement_disqualified": "Disqualification",
 	"placement_forfeited": "Forfait",

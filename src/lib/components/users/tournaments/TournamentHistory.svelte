@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GradeBadge from '#lib/components/tournaments/GradeBadge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		formatPlacement,
@@ -36,7 +37,8 @@
 
 	function buildEntryHref(entry: PlayerTournamentEntry): string {
 		const base = localHref(`/tournaments/${entry.slug}`);
-		const target = username ? `=${encodeURIComponent(username)}` : '';
+		const name = entry.highlightName ?? username;
+		const target = name ? `=${encodeURIComponent(name)}` : '';
 		return entry.kind === 'staff'
 			? `${base}?tab=staff#staff${target}`
 			: `${base}#standings${target}`;
@@ -140,7 +142,7 @@
 							></div>
 						{/if}
 						<div class="relative z-10 min-w-0 flex-1">
-							<div class="flex items-center gap-2 mb-1">
+							<div class="flex flex-wrap items-center gap-2 mb-1">
 								<span
 									class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold border {placementBadgeClasses(
 										entry
@@ -150,9 +152,17 @@
 										<ShieldIcon size={11} />
 										{formatStaffRole(entry.staffRole ?? '')}
 									{:else}
-										{formatPlacement(entry.placement ?? '')}
+										{entry.participantCount
+											? m.placement_of_field({
+													placement: formatPlacement(entry.placement ?? ''),
+													total: entry.participantCount
+												})
+											: formatPlacement(entry.placement ?? '')}
 									{/if}
 								</span>
+								{#if entry.grade}
+									<GradeBadge grade={entry.grade} tier={entry.gradeTier ?? 0} />
+								{/if}
 								{#if entry.teamName}
 									<span class="text-xs text-gray-400 truncate">({entry.teamName})</span>
 								{/if}
