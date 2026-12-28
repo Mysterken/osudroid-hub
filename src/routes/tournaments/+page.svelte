@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatPlacement, formatTournamentFormat } from '#lib/utils/tournamentLabels.ts';
+	import {
+		formatPlacement,
+		formatTournamentFormat,
+		podiumColor
+	} from '#lib/utils/tournamentLabels.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
@@ -220,11 +224,6 @@
 		return hits;
 	}
 
-	function podiumColor(rankIndex: number): string {
-		if (rankIndex === 0) return 'text-amber-400';
-		if (rankIndex === 1) return 'text-slate-300';
-		return 'text-orange-400';
-	}
 	let seo = $derived(buildTournamentArchiveSeo(tournaments, data.origin ?? page.url.origin));
 </script>
 
@@ -421,6 +420,7 @@
 							{#if tournament.podium.length > 0}
 								<div class="flex flex-col gap-1.5">
 									{#each tournament.podium as entry, idx (`${tournament.slug}-podium-${idx}`)}
+										{@const color = podiumColor(entry.placementRank ?? idx + 1)}
 										{@const countryInfo = resolveTeamCountryDisplay(
 											entry.players,
 											entry.countryCode,
@@ -429,8 +429,8 @@
 										)}
 										<div class="flex items-center justify-between text-sm">
 											<span class="flex items-center gap-2 min-w-0">
-												<MedalIcon size={14} class="{podiumColor(idx)} shrink-0" />
-												<span class="font-bold {podiumColor(idx)} w-8 shrink-0">
+												<MedalIcon size={14} class="{color} shrink-0" />
+												<span class="font-bold {color} w-8 shrink-0">
 													{formatPlacement(entry.placement)}
 												</span>
 												{#each countryInfo.codes as code (code)}

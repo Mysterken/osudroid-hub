@@ -489,6 +489,7 @@
 	"tab_standings": "Standings ({count})",
 	"tab_matches": "Bracket & Matches ({count})",
 	"tab_mappools": "Mappools ({count})",
+	"tab_mappools_packs": "Mappools",
 	"tab_qualifiers": "Qualifiers ({count})",
 	"tab_staff": "Staff ({count})",
 	"standings_title": "Final Standings",

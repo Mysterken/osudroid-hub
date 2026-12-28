@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatPlacement, formatStaffRole } from './tournamentLabels.ts';
+import {
+	formatMappoolTab,
+	formatPlacement,
+	formatStaffRole,
+	podiumColor
+} from './tournamentLabels.ts';
 
 describe('tournament labels', () => {
 	it('shows the original text in English', () => {
@@ -21,5 +26,20 @@ describe('tournament labels', () => {
 		expect(formatStaffRole('Mappool Selector', 'fr')).toBe('Sélection des mappools');
 		expect(formatStaffRole('Statictian', 'fr')).toBe('Statistiques');
 		expect(formatStaffRole('Cat herder', 'fr')).toBe('Cat herder');
+	});
+
+	it('colours a podium place by its rank, not by its position in the list', () => {
+		expect(podiumColor(1)).toBe('text-amber-400');
+		expect(podiumColor(2)).toBe('text-slate-300');
+		expect(podiumColor(3)).toBe('text-orange-400');
+	});
+
+	it('leaves the map count out of the mappool tab when there are only packs', () => {
+		const pack = { round: 'Finals', maps: [], packUrl: 'https://example.com/pack.osz' };
+		expect(formatMappoolTab([pack])).toBe('Mappools');
+		expect(formatMappoolTab([{ ...pack, maps: [{ slot: 'NM1', title: 'Song' }] }])).toBe(
+			'Mappools (1)'
+		);
+		expect(formatMappoolTab([{ round: 'Finals', maps: [] }])).toBe('Mappools (0)');
 	});
 });

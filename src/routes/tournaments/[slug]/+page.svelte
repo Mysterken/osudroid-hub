@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatNumber } from '#lib/utils/format.ts';
-	import { formatPlacement, formatStaffRole } from '#lib/utils/tournamentLabels.ts';
+	import {
+		formatMappoolTab,
+		formatPlacement,
+		formatStaffRole
+	} from '#lib/utils/tournamentLabels.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
@@ -601,7 +605,7 @@
 				{@render tabLink('matches', m.tab_matches({ count: tournament.matches?.length ?? 0 }))}
 			{/if}
 			{#if (tournament.mappools?.length ?? 0) > 0}
-				{@render tabLink('mappools', m.tab_mappools({ count: totalMaps }))}
+				{@render tabLink('mappools', formatMappoolTab(tournament.mappools ?? []))}
 			{/if}
 			{#if hasIndvQualifiers || hasTeamQualifiers}
 				{@render tabLink('qualifiers', m.tab_qualifiers({ count: activeQualifiers.length }))}
