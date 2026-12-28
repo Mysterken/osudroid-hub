@@ -1,4 +1,4 @@
-import type { TournamentRankingEntry } from '#lib/models/tournament.ts';
+import type { TournamentRankingEntry, TournamentStanding } from '#lib/models/tournament.ts';
 
 /** The account a ranking row links to, if there is one. */
 export function getRankingProfileUid(entry: TournamentRankingEntry): number | undefined {
@@ -29,4 +29,14 @@ export function compareSeeds(entries: { rank: number; group?: string }[]) {
 	const groups = [...new Set(entries.map((e) => e.group))];
 	return (a: { rank: number; group?: string }, b: { rank: number; group?: string }): number =>
 		(perGroup ? groups.indexOf(a.group) - groups.indexOf(b.group) : 0) || a.rank - b.rank;
+}
+
+/** Place of a standing as a number, read from its text when the archive has no rank for it. */
+export function getStandingRank(standing: TournamentStanding): number {
+	if (standing.placementRank !== undefined) return standing.placementRank;
+	const numMatch = standing.placement.match(/^(\d+)/);
+	if (numMatch) return Number(numMatch[1]);
+	const topMatch = standing.placement.match(/^Top\s+(\d+)/i);
+	if (topMatch) return Number(topMatch[1]);
+	return 999;
 }

@@ -1,7 +1,7 @@
 import type { Tournament, TournamentPlayer } from '#lib/models/tournament.ts';
 
 /** A place in a bracket that no player is known for. */
-const EMPTY_PLACE = /^(tbd|tba|bye|n\/a|unknown|-+|—|\?+|(winner|loser) of .*)$/i;
+export const EMPTY_PLACE = /^(tbd|tba|bye|n\/a|unknown|-+|—|\?+|(winner|loser) of .*)$/i;
 
 type Known = { uid?: number; username: string; aliases?: string[] };
 

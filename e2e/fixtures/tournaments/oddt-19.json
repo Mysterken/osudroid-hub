@@ -6,7 +6,53 @@
 	"startDate": "2024-01-01",
 	"format": "1v1",
 	"status": "ongoing",
-	"standings": [],
+	"standings": [
+		{
+			"placement": "QL",
+			"placementRank": 64,
+			"players": [
+				{
+					"username": "QuinnOut"
+				}
+			]
+		},
+		{
+			"placement": "FF",
+			"placementRank": 500,
+			"players": [
+				{
+					"username": "FredGone"
+				}
+			]
+		},
+		{
+			"placement": "Participant",
+			"placementRank": 100,
+			"players": [
+				{
+					"username": "BobTwo"
+				}
+			]
+		},
+		{
+			"placement": "Participant",
+			"placementRank": 100,
+			"players": [
+				{
+					"username": "DanTwo"
+				}
+			]
+		},
+		{
+			"placement": "Participant",
+			"placementRank": 100,
+			"players": [
+				{
+					"username": "AnnOne"
+				}
+			]
+		}
+	],
 	"matches": [
 		{
 			"id": "RO32-1",

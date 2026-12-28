@@ -496,6 +496,8 @@
 	"tab_qualifiers": "Qualifiers ({count})",
 	"tab_staff": "Staff ({count})",
 	"standings_title": "Classement final",
+	"standings_title_current": "Classement actuel",
+	"standings_still_in": "En lice",
 	"standings_filter_label": "Filtrer le classement",
 	"standings_filter_placeholder": "Filtrer par joueur ou placement...",
 	"standings_unavailable": "Le classement n'est pas exploitable dans la feuille archivée : consultez le Google Sheet d'origine ci-dessus.",

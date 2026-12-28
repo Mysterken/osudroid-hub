@@ -37,6 +37,10 @@
 	import type { PageData } from './$types';
 	import type { TournamentMatch, TournamentStanding } from '#lib/models/tournament.ts';
 	import {
+		hasCurrentStandings,
+		type CurrentStanding
+	} from '#lib/utils/tournamentCurrentStandings.ts';
+	import {
 		ArrowDownIcon,
 		ArrowLeftIcon,
 		ArrowUpDownIcon,
@@ -190,8 +194,8 @@
 		const filtered = q
 			? list.filter(
 					(s) =>
-						s.placement.toLowerCase().includes(q) ||
-						formatPlacement(s.placement).toLowerCase().includes(q) ||
+						(!s.current && s.placement.toLowerCase().includes(q)) ||
+						standingLabel(s).toLowerCase().includes(q) ||
 						(s.teamName?.toLowerCase().includes(q) ?? false) ||
 						(s.country?.toLowerCase().includes(q) ?? false) ||
 						resolveTeamCountryDisplay(s.players, s.countryCode, s.country, tournament.format)
@@ -232,7 +236,9 @@
 				const rB = b.players[0]?.rank ?? Number.MAX_SAFE_INTEGER;
 				cmp = sA !== sB ? sA - sB : rA - rB;
 			} else {
-				cmp = (a.placementRank ?? 999) - (b.placementRank ?? 999);
+				cmp =
+					(a.current?.group ?? a.placementRank ?? 999) -
+					(b.current?.group ?? b.placementRank ?? 999);
 			}
 			return standingsSortDir === 'asc' ? cmp : -cmp;
 		});
@@ -385,8 +391,14 @@
 		};
 	}
 
-	function standingBadgeClass(s: TournamentStanding): string {
-		const rank = s.placementRank ?? 999;
+	function standingLabel(s: CurrentStanding): string {
+		if (s.current?.stillIn) return m.standings_still_in();
+		return formatPlacement(s.current?.label ?? s.placement);
+	}
+
+	function standingBadgeClass(s: CurrentStanding): string {
+		if (s.current?.stillIn) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+		const rank = s.current?.place ?? s.placementRank ?? 999;
 		if (rank === 1) return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
 		if (rank === 2) return 'bg-slate-400/20 text-slate-200 border-slate-400/40';
 		if (rank === 3) return 'bg-orange-500/20 text-orange-300 border-orange-500/40';
@@ -638,7 +650,7 @@
 				>
 					<h2 class="text-lg font-bold text-white flex items-center gap-2">
 						<TrophyIcon size={18} class="text-pink-400" />
-						{m.standings_title()}
+						{hasCurrentStandings(tournament) ? m.standings_title_current() : m.standings_title()}
 					</h2>
 					<div class="relative w-full tablet-sm:w-72">
 						<SearchIcon size={15} class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -770,7 +782,7 @@
 													entry
 												)}"
 											>
-												{formatPlacement(entry.placement)}
+												{standingLabel(entry)}
 											</span>
 										</td>
 										<td class="px-3 py-2.5 tablet-sm:px-5 tablet-sm:py-3 w-full">

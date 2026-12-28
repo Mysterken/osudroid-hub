@@ -20,7 +20,12 @@ import {
 	type TournamentEntitiesOverride
 } from '#lib/models/tournamentOverrides.ts';
 import { advanceBracket } from '#lib/utils/tournamentAdvance.ts';
-import { getRankingGrades, getRankingProfileUid, ordinal } from '#lib/utils/tournamentRanking.ts';
+import {
+	getRankingGrades,
+	getRankingProfileUid,
+	getStandingRank,
+	ordinal
+} from '#lib/utils/tournamentRanking.ts';
 import logger from '#lib/utils/logger.ts';
 
 const SCAN_THROTTLE_MS = 5_000;
@@ -209,15 +214,6 @@ function loadAllTournaments(): Tournament[] {
 	}
 	lastScanAt = Date.now();
 	return cachedTournaments;
-}
-
-function getStandingRank(standing: TournamentStanding): number {
-	if (standing.placementRank !== undefined) return standing.placementRank;
-	const numMatch = standing.placement.match(/^(\d+)/);
-	if (numMatch) return Number(numMatch[1]);
-	const topMatch = standing.placement.match(/^Top\s+(\d+)/i);
-	if (topMatch) return Number(topMatch[1]);
-	return 999;
 }
 
 function buildPodium(standings: TournamentStanding[]): TournamentStanding[] {

@@ -496,6 +496,8 @@
 	"tab_qualifiers": "Qualifiers ({count})",
 	"tab_staff": "Staff ({count})",
 	"standings_title": "Final Standings",
+	"standings_title_current": "Current Standings",
+	"standings_still_in": "Still in",
 	"standings_filter_label": "Filter standings",
 	"standings_filter_placeholder": "Filter players or placements...",
 	"standings_unavailable": "Standings data is not structured in the archive sheet — check the original Google Sheet link above.",

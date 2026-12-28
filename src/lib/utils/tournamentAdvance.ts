@@ -1,7 +1,7 @@
 import type { Tournament, TournamentMatch } from '#lib/models/tournament.ts';
 import { getMatchWinner } from '#lib/utils/tournamentFlags.ts';
 
-type Side = 'A' | 'B';
+export type Side = 'A' | 'B';
 type Feeder = readonly [take: 'winner' | 'loser', matchId: string];
 
 interface Slot {
@@ -60,6 +60,10 @@ const BRACKETS: Record<string, ReadonlyMap<string, Slot>> = {
 	'oddt-19': DOUBLE_ELIMINATION_32
 };
 
+/** Maps needed to take a match, when the bracket of the tournament is known. */
+export const knownTarget = (slug: string, match: TournamentMatch): number | undefined =>
+	BRACKETS[slug]?.get(matchKey(match.id))?.target;
+
 const matchKey = (id = '') =>
 	id
 		.trim()
@@ -69,7 +73,7 @@ const matchKey = (id = '') =>
 const isOpen = (name: string) => name.trim().toUpperCase() === 'TBD';
 
 /** The winning side of a match that is over, so that a match being played moves nobody. */
-function finishedWinner(match: TournamentMatch, target: number): Side | undefined {
+export function finishedWinner(match: TournamentMatch, target: number): Side | undefined {
 	const decided =
 		match.winner !== undefined ||
 		(match.resultType !== undefined && match.resultType !== 'normal') ||
@@ -77,15 +81,15 @@ function finishedWinner(match: TournamentMatch, target: number): Side | undefine
 	return decided ? getMatchWinner(match) : undefined;
 }
 
-function sideOf(match: TournamentMatch, side: Side) {
+export function sideOf(match: TournamentMatch, side: Side) {
 	return side === 'A'
 		? { name: match.teamA, uid: match.uidA, players: match.playersA, country: match.countryA }
 		: { name: match.teamB, uid: match.uidB, players: match.playersB, country: match.countryB };
 }
 
-type Entrant = ReturnType<typeof sideOf>;
+export type Entrant = ReturnType<typeof sideOf>;
 
-const sameEntrant = (a: Entrant, b: Entrant) =>
+export const sameEntrant = (a: Entrant, b: Entrant) =>
 	a.uid && b.uid ? a.uid === b.uid : a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
 
 function fill(match: TournamentMatch, side: Side, from: Entrant): TournamentMatch {
