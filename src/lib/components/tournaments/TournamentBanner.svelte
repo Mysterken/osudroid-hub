@@ -125,7 +125,7 @@
 					<CalendarIcon size={13} class="text-pink-400" />
 					{formatDate(startDate)}{endDate ? ` → ${formatDate(endDate)}` : ''}
 				</span>
-				{#if participantCount !== undefined}
+				{#if participantCount}
 					<span class="flex items-center gap-1.5">
 						<UsersIcon size={13} class="text-sky-400" />
 						{m.tournament_players({ count: participantCount })}

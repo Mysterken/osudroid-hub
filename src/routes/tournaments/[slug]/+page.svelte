@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { countTournamentPlayers } from '#lib/utils/tournamentPlayers.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatNumber } from '#lib/utils/format.ts';
 	import {
@@ -461,7 +462,7 @@
 			endDate={tournament.endDate}
 			bannerUrl={tournament.bannerUrl}
 			accentColor={tournament.accentColor}
-			participantCount={tournament.participantCount ?? tournament.standings.length}
+			participantCount={countTournamentPlayers(tournament)}
 			mappoolCount={totalMaps}
 			matchCount={tournament.matches?.length ?? 0}
 		>
@@ -601,7 +602,12 @@
 			{#if tournament.ranking?.length}
 				{@render tabLink('ranking', m.tab_ranking({ count: tournament.ranking.length }))}
 			{:else}
-				{@render tabLink('standings', m.tab_standings({ count: tournament.standings.length }))}
+				{@render tabLink(
+					'standings',
+					tournament.standings.length
+						? m.tab_standings({ count: tournament.standings.length })
+						: m.tab_standings_unknown()
+				)}
 			{/if}
 			{#if (tournament.matches?.length ?? 0) > 0}
 				{@render tabLink('matches', m.tab_matches({ count: tournament.matches?.length ?? 0 }))}
@@ -648,7 +654,13 @@
 
 				{#if filteredStandings.length === 0}
 					<div class="py-12 text-center text-gray-400 text-sm">
-						{tournament.standings.length === 0 ? m.standings_unavailable() : m.standings_empty()}
+						{#if tournament.standings.length > 0}
+							{m.standings_empty()}
+						{:else if tournament.links.sheet}
+							{m.standings_unavailable()}
+						{:else}
+							{m.standings_unknown()}
+						{/if}
 					</div>
 				{:else}
 					<div class="overflow-x-auto">

@@ -1,3 +1,4 @@
+import { countTournamentPlayers } from '#lib/utils/tournamentPlayers.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as v from 'valibot';
@@ -324,12 +325,6 @@ function matchesQuery(t: Tournament, q: string, index: TournamentSearchIndex): b
 function toSummary(t: Tournament): TournamentSummary {
 	const mappoolCount = (t.mappools ?? []).reduce((sum, round) => sum + round.maps.length, 0);
 	const staffCount = (t.staff ?? []).reduce((sum, g) => sum + g.players.length, 0);
-	const uniquePlayers = new Set<string>();
-	for (const s of t.standings) {
-		for (const p of s.players) {
-			uniquePlayers.add(p.uid ? `uid:${p.uid}` : `name:${p.username.toLowerCase()}`);
-		}
-	}
 
 	return {
 		slug: t.slug,
@@ -347,7 +342,7 @@ function toSummary(t: Tournament): TournamentSummary {
 		tiebreakerSetId: t.tiebreakerSetId,
 		accentColor: t.accentColor,
 		links: t.links ?? {},
-		participantCount: t.participantCount ?? uniquePlayers.size,
+		participantCount: countTournamentPlayers(t),
 		mappoolCount,
 		matchCount: t.matches?.length ?? 0,
 		staffCount,

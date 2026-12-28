@@ -447,7 +447,7 @@
 								</div>
 							{:else}
 								<p class="text-xs text-gray-400">
-									{tournament.status === 'upcoming'
+									{tournament.status === 'upcoming' && tournament.participantCount
 										? m.archive_registered({ count: tournament.participantCount })
 										: m.archive_no_podium()}
 								</p>

@@ -475,6 +475,7 @@
 		}
 	],
 	"tournament_seo": "{name} ({format}, {dates}). {participants} participants, {maps} mappool maps, {matches} matches.",
+	"tournament_seo_unknown_players": "{name} ({format}, {dates}). {maps} mappool maps, {matches} matches.",
 	"tournament_seo_champion": "Champion: {champion}.",
 	"tournament_date_range": "{start} to {end}",
 	"link_google_sheet": "Google Sheet",
@@ -487,6 +488,7 @@
 	"podium_second": "2nd Place Finalist",
 	"podium_third": "3rd Place",
 	"tab_standings": "Standings ({count})",
+	"tab_standings_unknown": "Standings",
 	"tab_matches": "Bracket & Matches ({count})",
 	"tab_mappools": "Mappools ({count})",
 	"tab_mappools_packs": "Mappools",
@@ -496,6 +498,7 @@
 	"standings_filter_label": "Filter standings",
 	"standings_filter_placeholder": "Filter players or placements...",
 	"standings_unavailable": "Standings data is not structured in the archive sheet — check the original Google Sheet link above.",
+	"standings_unknown": "The final standings of this event are not known.",
 	"standings_empty": "No matching participants found.",
 	"standings_placement": "Placement",
 	"standings_seed_rank": "Seed / Rank",

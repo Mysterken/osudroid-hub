@@ -1,3 +1,4 @@
+import { countTournamentPlayers } from './tournamentPlayers.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { formatDate } from '#lib/utils/format.ts';
 import { localHref } from '#lib/utils/localHref.ts';
@@ -147,6 +148,14 @@ export function buildTournamentDetailSeo(
 	const champion = formatStandingLabel(tournament);
 	const championSuffix = champion ? ` ${m.tournament_seo_champion({ champion })}` : '';
 	const title = `${tournament.name} (${tournament.shortName}) - osu!droid Hub`;
+	const players = countTournamentPlayers(tournament);
+	const details = {
+		name: tournament.name,
+		format: tournament.format,
+		dates: dateSpan,
+		maps: totalMaps,
+		matches: matchCount
+	};
 	const summary = tournament.ranking?.length
 		? m.tournament_seo_ranking({
 				name: tournament.name,
@@ -155,14 +164,9 @@ export function buildTournamentDetailSeo(
 				maps: totalMaps,
 				count: tournament.ranking.length
 			})
-		: m.tournament_seo({
-				name: tournament.name,
-				format: tournament.format,
-				dates: dateSpan,
-				participants: tournament.standings.length,
-				maps: totalMaps,
-				matches: matchCount
-			});
+		: players
+			? m.tournament_seo({ ...details, participants: players })
+			: m.tournament_seo_unknown_players(details);
 	const description = `${summary}${championSuffix}`;
 	const canonicalUrl = `${origin}${localHref(`/tournaments/${tournament.slug}`)}`;
 

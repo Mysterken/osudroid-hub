@@ -115,4 +115,13 @@ describe('tournamentSeo', () => {
 		expect(seo.description).toContain('57 participants, 1 mappool maps. Ranking of the top 1.');
 		expect(seo.description).not.toMatch(/match/i);
 	});
+
+	it('leaves an unknown player count out instead of saying zero', () => {
+		const seo = buildTournamentDetailSeo(
+			{ ...sampleTournament, format: '2v2', standings: [], matches: [] },
+			'https://odp.mysterken.com'
+		);
+		expect(seo.description).toContain('1 mappool maps');
+		expect(seo.description).not.toContain('participants');
+	});
 });
