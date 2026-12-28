@@ -3,8 +3,10 @@ import {
 	computeQualifierTotalsAndRanks,
 	parseMappoolGrid,
 	parseMultiSectionScheduleMatches,
+	parseQualifiersGrid,
 	parseStaffGrid
 } from '../../../scripts/tournaments/parsers/shared.ts';
+import { resolveBpmRanges } from '../../../scripts/tournaments/bpmRanges.ts';
 import type { Grid } from '../../../scripts/tournaments/types.ts';
 import {
 	canonicalMatchId,
@@ -212,5 +214,84 @@ describe('ODDT 19 importer helpers', () => {
 				HR1: { rank: 3, score: 600_000 }
 			}
 		});
+	});
+});
+
+describe('mappool cells with more than one number', () => {
+	const HEADER = ['Mods', 'Beatmap Name', 'SR', 'AR', 'OD', 'CS', 'HP', 'BPM', 'Beatmap ID'];
+	const readMap = (slot: string, stats: string[], beatmapId = '1') =>
+		parseMappoolGrid(
+			toGrid([['FINALS'], HEADER, [slot, 'Aria - Dusk [Hard]', ...stats, beatmapId]])
+		).mappools;
+	const readStats = (...stats: string[]) => {
+		const { sr, ar, od, cs, hp } = readMap('FM1', [...stats, '180'])[0].maps[0];
+		return [sr, ar, od, cs, hp];
+	};
+	const readBpm = (cell: string, slot = 'NM1', known?: number, beatmapId = '1') => {
+		const mappools = readMap(slot, ['5', '9', '8', '4', '6', cell], beatmapId);
+		resolveBpmRanges(mappools, {
+			players: {},
+			beatmaps: known === undefined ? {} : { 'b:1': { beatmapId: 1, bpm: known } }
+		});
+		expect(mappools[0].maps[0]).not.toHaveProperty('bpmRange');
+		return mappools[0].maps[0].bpm;
+	};
+
+	it('keeps the value without mods of a "without / with HardRock" cell', () => {
+		expect(readStats('5.01/5.41', '9/10', '8 / 10', '3.8/4.8', '6/8.4')).toEqual([
+			5.01, 9, 8, 3.8, 6
+		]);
+		expect(readStats('6/7.05', '9,2/10', '7.83 /10', '4/ 5', '5,5 / 7,7')).toEqual([
+			6, 9.2, 7.83, 4, 5.5
+		]);
+	});
+
+	it('reads a single number as before', () => {
+		expect(readStats('5.41', '9', '8.25', '4.2', '10')).toEqual([5.41, 9, 8.25, 4.2, 10]);
+		expect(readStats('5.41*', '-1.00', '', '-', '0')).toEqual([
+			5.41,
+			undefined,
+			undefined,
+			undefined,
+			undefined
+		]);
+		expect(readBpm('182.5', 'NM1', 200)).toBe(182.5);
+		expect(readBpm('180 BPM', 'DT1', 200)).toBe(180);
+	});
+
+	it('takes the main BPM a range names in brackets', () => {
+		expect(readBpm('120 - 270 (196)', 'NM1', 150)).toBe(196);
+		expect(readBpm('120-270 (196.5)', 'DT1')).toBe(196.5);
+	});
+
+	it('takes the known BPM of the beatmap when it lies in the range', () => {
+		expect(readBpm('52 - 250', 'NM1', 250)).toBe(250);
+		expect(readBpm('70.5–307.5', 'HD1', 160)).toBe(160);
+		expect(readBpm('222 - 237', 'DT1', 158)).toBe(237);
+		expect(readBpm('170 - 180', 'DT1', 117.98)).toBe(176.97);
+	});
+
+	it('keeps the low end of a range without a fitting known BPM', () => {
+		expect(readBpm('52 - 250')).toBe(52);
+		expect(readBpm('52 - 250', 'NM1', 251)).toBe(52);
+		expect(readBpm('222 - 237', 'NM1', 158)).toBe(222);
+		expect(readBpm('150 - 170', 'DT1', 158)).toBe(150);
+		expect(readBpm('52 - 250', 'NM1', 200, '2')).toBe(52);
+	});
+});
+
+describe('qualifier summary rows', () => {
+	it('are not players', () => {
+		const entries = parseQualifiersGrid(
+			toGrid([
+				['Player', 'Time Slot', 'NM1', 'HD1'],
+				['Total Recall', 'SAT1', '900,000', '800,000'],
+				['Zed Score', 'SAT1', '700,000', '600,000'],
+				['Total Count', '(Except 0)', '2', '2'],
+				['Average Score', '(Except 0)', '800000', '700000'],
+				['Z Score', '', '12.5', '10.5']
+			])
+		);
+		expect(entries.map((e) => e.username)).toEqual(['Total Recall', 'Zed Score']);
 	});
 });

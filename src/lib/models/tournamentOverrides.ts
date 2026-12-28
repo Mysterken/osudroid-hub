@@ -304,7 +304,7 @@ function buildTeamRosterLookup(
 	return lookup;
 }
 
-function buildBeatmapLookup(
+export function buildBeatmapLookup(
 	entities?: TournamentEntitiesOverride
 ): Map<string, BeatmapEntityOverride> {
 	const lookup = new Map<string, BeatmapEntityOverride>();
@@ -343,13 +343,21 @@ function resolveBeatmapUrl(
 
 const BEATMAP_OPTIONAL_FIELDS = ['sr', 'ar', 'od', 'cs', 'hp', 'bpm', 'length', 'mapper'] as const;
 
+export function findBeatmap(
+	m: Pick<TournamentMappoolMap, 'title' | 'beatmapId'>,
+	beatmapLookup: Map<string, BeatmapEntityOverride>
+): BeatmapEntityOverride | undefined {
+	return (
+		beatmapLookup.get(normalizeBeatmapKey(m.title)) ??
+		(m.beatmapId ? beatmapLookup.get(`b:${m.beatmapId}`) : undefined)
+	);
+}
+
 function enrichMappoolMap(
 	m: TournamentMappoolMap,
 	beatmapLookup: Map<string, BeatmapEntityOverride>
 ): TournamentMappoolMap {
-	const ov =
-		beatmapLookup.get(normalizeBeatmapKey(m.title)) ??
-		(m.beatmapId ? beatmapLookup.get(`b:${m.beatmapId}`) : undefined);
+	const ov = findBeatmap(m, beatmapLookup);
 	if (!ov) return m;
 
 	const beatmapId = m.beatmapId ?? ov.beatmapId;

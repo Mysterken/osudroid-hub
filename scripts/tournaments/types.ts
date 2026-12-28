@@ -1,6 +1,9 @@
 import type { Tournament, TournamentMappoolRound } from '../../src/lib/models/tournament.ts';
 
-export type TournamentMappoolMap = TournamentMappoolRound['maps'][number];
+export type TournamentMappoolMap = TournamentMappoolRound['maps'][number] & {
+	/** Lowest and highest BPM of the sheet, until the import picks one. Never written to the file. */
+	bpmRange?: [number, number];
+};
 export type TournamentQualifierEntry = NonNullable<Tournament['qualifiers']>[number];
 
 export interface Cell {

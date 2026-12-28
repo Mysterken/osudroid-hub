@@ -407,9 +407,17 @@ function resolveMappoolRowSlot(
 	return resolveImplicitMappoolSlot(row, texts, colIdx, currentModBucket, modCounters);
 }
 
+/** Free mod cells such as "9/10" list the value without mods, then the one with HardRock. */
+const TWO_VALUES_REGEX = /^(\d+(?:[.,]\d+)?)\s*\/\s*\d+(?:[.,]\d+)?$/;
+
+/** "52 - 250", or "120 - 270 (196)" with the main BPM in brackets. */
+const BPM_RANGE_REGEX = /^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*(?:\((\d+(?:\.\d+)?)\))?$/;
+
 function parseNumAt(texts: string[], idx: number): number | undefined {
 	if (idx < 0) return undefined;
-	const val = Number.parseFloat((texts[idx] ?? '').replace(/[^\d.-]/g, ''));
+	const text = (texts[idx] ?? '').trim();
+	const withoutMods = text.match(TWO_VALUES_REGEX)?.[1].replace(',', '.');
+	const val = Number.parseFloat((withoutMods ?? text).replace(/[^\d.-]/g, ''));
 	return Number.isFinite(val) && val > 0 ? val : undefined;
 }
 
@@ -420,8 +428,14 @@ function parseStrAt(texts: string[], idx: number): string | undefined {
 function extractLengthAndBpm(
 	texts: string[],
 	colIdx: MappoolColIndices
-): { length?: string; bpm?: number } {
+): Pick<TournamentMappoolMap, 'length' | 'bpm' | 'bpmRange'> {
 	let length = parseStrAt(texts, colIdx.length);
+	const range = parseStrAt(texts, colIdx.bpm)?.match(BPM_RANGE_REGEX);
+	if (range?.[3]) return { length, bpm: Number(range[3]) };
+	if (range) {
+		const [low, high] = [Number(range[1]), Number(range[2])];
+		return { length, bpm: low, bpmRange: [low, high] };
+	}
 	let bpm = parseNumAt(texts, colIdx.bpm);
 	const lb = parseStrAt(texts, colIdx.lengthBpm);
 	if (!lb) return { length, bpm };
@@ -460,7 +474,7 @@ function buildMappoolEntry(
 		!osuInfo.beatmapId && colIdx.beatmapId >= 0
 			? (texts[colIdx.beatmapId] ?? '').replace(/[^\d]/g, '')
 			: '';
-	const { length, bpm } = extractLengthAndBpm(texts, colIdx);
+	const { length, bpm, bpmRange } = extractLengthAndBpm(texts, colIdx);
 
 	return compact({
 		slot,
@@ -475,6 +489,7 @@ function buildMappoolEntry(
 		cs: parseNumAt(texts, colIdx.cs),
 		hp: parseNumAt(texts, colIdx.hp),
 		bpm,
+		bpmRange,
 		length,
 		mapper: parseStrAt(texts, colIdx.mapper),
 		nominator: parseStrAt(texts, colIdx.nominator),
@@ -1043,6 +1058,8 @@ function buildQualifierEntry(
 ): TournamentQualifierEntry | null {
 	const username = (row[layout.nameCol]?.text ?? '').trim();
 	if (!username || /^(player|players|team|avg|average|note)$/i.test(username)) return null;
+	// ODDT 11 sums up each map under the players
+	if (/^(total count|average score|z score)$/i.test(username)) return null;
 
 	const rawRank =
 		layout.rankCol >= 0 ? (row[layout.rankCol]?.text ?? '').replace(/[^\d]/g, '') : '';

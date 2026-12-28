@@ -9,6 +9,7 @@ import {
 	TournamentEntitiesOverrideSchema
 } from '../src/lib/models/tournamentOverrides.ts';
 import { lastRoundFirst } from '../src/lib/utils/tournamentPools.ts';
+import { resolveBpmRanges } from './tournaments/bpmRanges.ts';
 import { EDITION_IMPORTERS } from './tournaments/editions/index.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
 import type { ArchiveManifestEntry, EditionImporter } from './tournaments/types.ts';
@@ -117,6 +118,7 @@ async function importSingleEdition(
 	);
 	const rawTournament = correctEditionPlayers(buildRawTournament(spec, parsed), editionOverride);
 
+	resolveBpmRanges(rawTournament.mappools ?? [], entitiesOverride);
 	await enricher.enrichTournament(rawTournament, fetchMissingPlayers);
 
 	const mergedTournament = applyTournamentOverrides(
