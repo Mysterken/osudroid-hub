@@ -4,7 +4,6 @@
 	import type {
 		TournamentMatch,
 		TournamentMatchMapScore,
-		TournamentMappoolMap,
 		TournamentMappoolRound,
 		TournamentMatchPlayerScore
 	} from '#lib/models/tournament.ts';
@@ -15,6 +14,7 @@
 		formatSideScore,
 		resolveTeamCountryDisplay
 	} from '#lib/utils/tournamentFlags.ts';
+	import { findPoolMap } from '#lib/utils/tournamentPools.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -94,29 +94,6 @@
 				? [{ username: match.teamB, uid: match.uidB }]
 				: []
 	);
-
-	function findPoolMap(slot?: string): TournamentMappoolMap | undefined {
-		if (!slot || mappools.length === 0) return undefined;
-		const normSlot = slot.trim().toUpperCase();
-		const normRound = (match?.poolRound ?? match?.round ?? '')
-			.toLowerCase()
-			.replace(/^(winners|losers)\s+/i, '')
-			.trim();
-
-		const roundCandidate = mappools.find((r) => {
-			const rr = r.round.toLowerCase().trim();
-			return rr === normRound || normRound.includes(rr) || rr.includes(normRound);
-		});
-		if (roundCandidate) {
-			const hit = roundCandidate.maps.find((mp) => mp.slot.toUpperCase() === normSlot);
-			if (hit) return hit;
-		}
-		for (const r of mappools) {
-			const hit = r.maps.find((mp) => mp.slot.toUpperCase() === normSlot);
-			if (hit) return hit;
-		}
-		return undefined;
-	}
 
 	// A 1v1 row can repeat the name and score of its column, kept only for its miss count
 	function addsToColumns(map: TournamentMatchMapScore): boolean {
@@ -523,7 +500,7 @@
 								</thead>
 								<tbody class="divide-y divide-[#2A2A32]">
 									{#each match.maps ?? [] as map, idx (idx)}
-										{@const poolMap = findPoolMap(map.slot)}
+										{@const poolMap = findPoolMap(mappools, match, map.slot)}
 										{@const hasPlayerScores = addsToColumns(map)}
 										{@const isExpanded = expandedMapIndices.has(idx)}
 										<tr>

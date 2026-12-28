@@ -63,6 +63,7 @@ export const TournamentEntitiesOverrideSchema = v.object({
 });
 
 export const MatchPatchSchema = v.object({
+	poolRound: v.optional(v.string()),
 	scoreA: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
 	scoreB: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
 	winner: v.optional(v.picklist(['A', 'B'])),
@@ -305,6 +306,7 @@ function enrichPlayerScoresList(
 }
 
 const MATCH_PATCH_FIELDS = [
+	'poolRound',
 	'scoreA',
 	'scoreB',
 	'winner',

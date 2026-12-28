@@ -19,6 +19,17 @@ const base = v.parse(TournamentSchema, {
 });
 
 describe('match patches', () => {
+	it('names the pool a match used', () => {
+		const edition = v.parse(TournamentEditionOverrideSchema, {
+			matchPatches: { 'Play-Off::a::b': { poolRound: 'Quarterfinals' } }
+		});
+
+		expect(applyTournamentOverrides(base, undefined, edition).matches[0]).toMatchObject({
+			round: 'Play-Off',
+			poolRound: 'Quarterfinals'
+		});
+	});
+
 	it('applies picks, bans and detailed per-player map stats', () => {
 		const stats = {
 			username: 'a',

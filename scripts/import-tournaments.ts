@@ -7,6 +7,7 @@ import {
 	TournamentEditionOverrideSchema,
 	TournamentEntitiesOverrideSchema
 } from '../src/lib/models/tournamentOverrides.ts';
+import { lastRoundFirst } from '../src/lib/utils/tournamentPools.ts';
 import { EDITION_IMPORTERS } from './tournaments/editions/index.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
 import type { ArchiveManifestEntry, EditionImporter } from './tournaments/types.ts';
@@ -71,7 +72,7 @@ function buildRawTournament(
 		},
 		standings: parsed.standings ?? [],
 		staff: parsed.staff ?? [],
-		mappools: parsed.mappools ?? [],
+		mappools: lastRoundFirst(parsed.mappools ?? []),
 		matches: parsed.matches ?? [],
 		qualifiers: parsed.qualifiers ?? [],
 		...(parsed.teamQualifiers?.length ? { teamQualifiers: parsed.teamQualifiers } : {})
