@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	computeQualifierTotalsAndRanks,
 	parseMappoolGrid,
 	parseMultiSectionScheduleMatches,
 	parseQualifiersGrid,
-	parseStaffGrid
+	parseStaffGrid,
+	parseStandardTabsEdition
 } from '../../../scripts/tournaments/parsers/shared.ts';
 import { resolveBpmRanges } from '../../../scripts/tournaments/bpmRanges.ts';
 import type { Grid } from '../../../scripts/tournaments/types.ts';
@@ -293,5 +294,88 @@ describe('qualifier summary rows', () => {
 			])
 		);
 		expect(entries.map((e) => e.username)).toEqual(['Total Recall', 'Zed Score']);
+	});
+});
+
+describe('qualifier tabs of an edition', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	const SCORES = ['#1', '1,900,000', '#2', '1,700,000'];
+	const SLOTS = ['', 'QUALIFIER RESULT', '', '', 'NM1', '', 'HD1', ''];
+	const row = (rank: string, name: string) => ['', rank, name, '3,600,000', ...SCORES];
+	const entry = (rank: number, username: string) => ({
+		rank,
+		username,
+		totalScore: 3_600_000,
+		mapScores: { NM1: { rank: 1, score: 1_900_000 }, HD1: { rank: 2, score: 1_700_000 } }
+	});
+
+	/** Imports an edition whose sheet has only these tabs. */
+	async function importTabs(tabs: Record<string, string[][]>, isTeam = true) {
+		const names = Object.keys(tabs);
+		vi.stubGlobal('fetch', async (input: string) => {
+			const url = new URL(input);
+			if (url.pathname.endsWith('/htmlview')) {
+				return new Response(
+					names.map((name, gid) => `items.push({name: "${name}", gid: "${gid}"});`).join('')
+				);
+			}
+			if (!url.pathname.endsWith('/export')) return new Response('');
+			const rows = tabs[names[Number(url.searchParams.get('gid'))]];
+			return new Response(
+				rows.map((cells) => cells.map((cell) => `"${cell}"`).join(',')).join('\n')
+			);
+		});
+		const { qualifiers, teamQualifiers } = await parseStandardTabsEdition(
+			{
+				edition: 99,
+				slug: 'cup-99',
+				shortName: 'CUP 99',
+				name: 'Invented Cup',
+				year: 2020,
+				startDate: '2020-01-01',
+				sheetId: 'invented',
+				format: isTeam ? '2v2' : '1v1'
+			},
+			{ isTeam }
+		);
+		return { qualifiers, teamQualifiers };
+	}
+
+	it('reads a lone tab of teams as team rows, named without their players', async () => {
+		const result = await importTabs({
+			'Qualifier Result': [
+				SLOTS,
+				['', '#', 'Team', 'Total'],
+				row('#1', 'Paper Kites\nMaple + Birch'),
+				row('#2', 'Salt + Pepper\nCedar + Willow'),
+				row('#2', 'Lone Name')
+			]
+		});
+		expect(result).toEqual({
+			qualifiers: [],
+			teamQualifiers: [entry(1, 'Paper Kites'), entry(2, 'Salt + Pepper'), entry(2, 'Lone Name')]
+		});
+	});
+
+	it('keeps reading a team tab beside an individual one', async () => {
+		const result = await importTabs({
+			'Qualifiers Results': [SLOTS, ['', '#', 'Team Name', 'Total'], row('#1', 'Paper Kites')],
+			'Qualifiers Results (Indv.)': [SLOTS, ['', '#', 'Player Name', 'Total'], row('#1', 'Maple')]
+		});
+		expect(result).toEqual({
+			qualifiers: [entry(1, 'Maple')],
+			teamQualifiers: [entry(1, 'Paper Kites')]
+		});
+	});
+
+	it('keeps reading a lone tab of players as players', async () => {
+		const players = { qualifiers: [entry(1, 'Maple')], teamQualifiers: undefined };
+		const tab = (header: string) => ({
+			'Qualifier Result': [SLOTS, ['', '#', header, 'Total'], row('#1', 'Maple')]
+		});
+		expect(await importTabs(tab('Player'))).toEqual(players);
+		expect(await importTabs(tab('Player'), false)).toEqual(players);
+		expect(await importTabs(tab('Team'), false)).toEqual(players);
 	});
 });

@@ -970,6 +970,8 @@ interface QualifiersHeaderLayout {
 	headerRow: number;
 	rankCol: number;
 	nameCol: number;
+	/** The rows are teams, not players. */
+	listsTeams: boolean;
 	totalCol: number;
 	zSumCol: number;
 	slotCols: Array<{ slot: string; col: number }>;
@@ -1008,6 +1010,7 @@ function detectQualifiersHeader(grid: Grid): QualifiersHeaderLayout | null {
 			headerRow: r,
 			rankCol: rIdx,
 			nameCol: nIdx,
+			listsTeams: lower[nIdx] === 'team' || lower[nIdx] === 'team name',
 			totalCol: lower.findIndex((c) => c.includes('total') || c === 'avg'),
 			zSumCol: lower.findIndex((c) => c.includes('z-sum') || c.includes('zsum')),
 			slotCols
@@ -1056,7 +1059,9 @@ function buildQualifierEntry(
 	currentGroup: string | undefined,
 	fallbackRank: number
 ): TournamentQualifierEntry | null {
-	const username = (row[layout.nameCol]?.text ?? '').trim();
+	const name = (row[layout.nameCol]?.text ?? '').trim();
+	// ODDT 14 lists a team's players on a second line, under its name
+	const username = layout.listsTeams ? name.split('\n')[0].trim() : name;
 	if (!username || /^(player|players|team|avg|average|note)$/i.test(username)) return null;
 	// ODDT 11 sums up each map under the players
 	if (/^(total count|average score|z score)$/i.test(username)) return null;
@@ -2038,9 +2043,10 @@ export async function parseStandardTabsEdition(
 		standings = derivePlacementsFromMatches(standings, matches);
 	}
 
-	let qualifiers = primaryQualsTab
-		? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, primaryQualsTab.gid))
+	const primaryQualsGrid = primaryQualsTab
+		? await fetchSheetGrid(meta.sheetId, primaryQualsTab.gid)
 		: [];
+	let qualifiers = parseQualifiersGrid(primaryQualsGrid);
 	if (primaryQualsTab && primaryQualsTab === correctedQualsTab && qualifiers.length > 0) {
 		qualifiers = computeQualifierTotalsAndRanks(qualifiers);
 	} else if (totalScoreQualsTab && qualifiers.length > 0) {
@@ -2049,10 +2055,19 @@ export async function parseStandardTabsEdition(
 		);
 		qualifiers = mergeTotalScoreQualifiers(qualifiers, totalEntries);
 	}
-	const teamQualifiers =
+	let teamQualifiers =
 		indvQualsTab && teamQualsTab && teamQualsTab.gid !== indvQualsTab.gid
 			? parseQualifiersGrid(await fetchSheetGrid(meta.sheetId, teamQualsTab.gid))
 			: [];
+	// ODDT 14 has no individual results: its only qualifiers tab ranks the teams
+	if (
+		opts.isTeam &&
+		primaryQualsTab === teamQualsTab &&
+		detectQualifiersHeader(primaryQualsGrid)?.listsTeams
+	) {
+		teamQualifiers = qualifiers;
+		qualifiers = [];
+	}
 
 	return {
 		links: info.links,
