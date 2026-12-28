@@ -124,6 +124,8 @@ export const TournamentMatchSchema = v.object({
 	id: v.optional(v.string()),
 	round: v.pipe(v.string(), v.trim(), v.minLength(1)),
 	bracket: v.optional(v.picklist(['upper', 'lower', 'grand_finals', 'group', 'qualifiers'])),
+	/** Name of the mappool the match was played on, when the round name does not say it. */
+	poolRound: v.optional(v.string()),
 	roomId: v.optional(v.string()),
 	date: v.optional(v.string()),
 	timestamp: v.optional(v.number()),
@@ -137,6 +139,8 @@ export const TournamentMatchSchema = v.object({
 	countryB: v.optional(v.string()),
 	scoreA: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	scoreB: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	/** The source says who won but not by how much: `winner` is shown instead of the score. */
+	scoresUnknown: v.optional(v.boolean()),
 	winner: v.optional(v.picklist(['A', 'B'])),
 	referee: v.optional(v.string()),
 	streamer: v.optional(v.string()),

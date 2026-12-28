@@ -457,3 +457,36 @@ describe('tournamentService', () => {
 		});
 	});
 });
+
+describe('unofficial tournaments', () => {
+	let dir: string;
+	const event = {
+		slug: 'side-event',
+		name: 'Side Event',
+		shortName: 'Side',
+		year: 2019,
+		startDate: '2019-01-01',
+		format: '1v1',
+		status: 'completed',
+		standings: [{ placement: '1st', placementRank: 1, players: [{ username: 'Nick' }] }]
+	};
+
+	beforeEach(() => {
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'osudroid-unofficial-'));
+		fs.mkdirSync(path.join(dir, 'unofficial'));
+		fs.mkdirSync(path.join(dir, 'overrides'));
+		fs.writeFileSync(path.join(dir, 'unofficial', 'side-event.json'), JSON.stringify(event));
+		fs.writeFileSync(
+			path.join(dir, 'overrides', 'entities.json'),
+			JSON.stringify({ players: { nick: { uid: 7, username: 'Nick' } } })
+		);
+		configureTournamentsDir(dir);
+	});
+
+	afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+	it('does not link a player to a profile by name alone', () => {
+		expect(getTournamentBySlug('side-event')?.standings[0]?.players[0]?.uid).toBeUndefined();
+		expect(getPlayerTournamentHistory(7, 'Nick')).toEqual([]);
+	});
+});

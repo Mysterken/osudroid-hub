@@ -10,7 +10,11 @@
 	} from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import TeamAvatar from './TeamAvatar.svelte';
-	import { getMatchWinner, resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
+	import {
+		getMatchWinner,
+		formatSideScore,
+		resolveTeamCountryDisplay
+	} from '#lib/utils/tournamentFlags.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -94,7 +98,7 @@
 	function findPoolMap(slot?: string): TournamentMappoolMap | undefined {
 		if (!slot || mappools.length === 0) return undefined;
 		const normSlot = slot.trim().toUpperCase();
-		const normRound = (match?.round ?? '')
+		const normRound = (match?.poolRound ?? match?.round ?? '')
 			.toLowerCase()
 			.replace(/^(winners|losers)\s+/i, '')
 			.trim();
@@ -328,9 +332,13 @@
 						<div
 							class="flex items-center justify-center gap-3 text-2xl phone-lg:text-3xl font-black"
 						>
-							<span class={aWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreA}</span>
+							<span class={aWon ? 'text-amber-400' : 'text-gray-400'}>
+								{formatSideScore(match, 'A')}
+							</span>
 							<span class="text-gray-600 text-xl">-</span>
-							<span class={bWon ? 'text-amber-400' : 'text-gray-400'}>{match.scoreB}</span>
+							<span class={bWon ? 'text-amber-400' : 'text-gray-400'}>
+								{formatSideScore(match, 'B')}
+							</span>
 						</div>
 						{#if cumulativeTotals}
 							<span class="text-[11px] text-gray-400 font-medium whitespace-nowrap">

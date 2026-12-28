@@ -24,6 +24,7 @@ export function getMatchOgFingerprint(tournament: Tournament, match: TournamentM
 		tB: match.teamB,
 		sA: match.scoreA,
 		sB: match.scoreB,
+		u: match.scoresUnknown,
 		w: match.winner,
 		rt: match.resultType,
 		cA: match.countryA,

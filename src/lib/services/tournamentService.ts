@@ -169,9 +169,14 @@ function loadAllTournaments(): Tournament[] {
 				category: result.output.category ?? entry.defaultCategory
 			};
 			const editionOv = editionOverrides.get(withCategory.slug.toLowerCase());
+			// The shared player list links by name, which is only safe for official editions
+			const entities =
+				entitiesOverride && withCategory.category === 'unofficial'
+					? { ...entitiesOverride, players: {} }
+					: entitiesOverride;
 			const merged =
-				entitiesOverride || editionOv
-					? applyTournamentOverrides(withCategory, entitiesOverride, editionOv)
+				entities || editionOv
+					? applyTournamentOverrides(withCategory, entities, editionOv)
 					: withCategory;
 			parsed.push(advanceBracket(merged));
 		} catch (err) {
@@ -513,6 +518,12 @@ export function listTournaments(filters?: {
 	};
 }
 
+/** Own banner of an unofficial event, stored beside its data so that it is never committed. */
+export function getTournamentBanner(slug: string): Buffer | null {
+	const file = path.join(tournamentsDir, 'unofficial', 'banners', `${slug}.jpg`);
+	return /^[a-z0-9-]+$/.test(slug) && fs.existsSync(file) ? fs.readFileSync(file) : null;
+}
+
 export function getTournamentBySlug(slug: string): Tournament | null {
 	const normalized = slug.trim().toLowerCase();
 	const found = loadAllTournaments().find((t) => t.slug === normalized) ?? null;
@@ -566,12 +577,14 @@ export function getPlayerTournamentHistory(
 					}
 				: {})
 		};
+		// An unofficial event links a profile by uid only, never by name alone
+		const nameToMatch = t.category === 'unofficial' ? undefined : normalizedName;
 		let placed = false;
 		for (const standing of t.standings) {
 			const matched = standing.players.some(
 				(p) =>
 					p.uid === uid ||
-					(p.uid === undefined && normalizedName && p.username.toLowerCase() === normalizedName)
+					(p.uid === undefined && nameToMatch && p.username.toLowerCase() === nameToMatch)
 			);
 			if (matched) {
 				placed = true;
@@ -622,7 +635,7 @@ export function getPlayerTournamentHistory(
 			const matched = staffGroup.players.some(
 				(p) =>
 					p.uid === uid ||
-					(p.uid === undefined && normalizedName && p.username.toLowerCase() === normalizedName)
+					(p.uid === undefined && nameToMatch && p.username.toLowerCase() === nameToMatch)
 			);
 			if (matched) {
 				history.push({

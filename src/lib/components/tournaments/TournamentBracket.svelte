@@ -2,7 +2,11 @@
 	import { m as msg } from '#lib/paraglide/messages.js';
 	import type { TournamentMatch } from '#lib/models/tournament.ts';
 	import TeamAvatar from './TeamAvatar.svelte';
-	import { getMatchWinner, resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
+	import {
+		getMatchWinner,
+		formatSideScore,
+		resolveTeamCountryDisplay
+	} from '#lib/utils/tournamentFlags.ts';
 	import { roundSlug } from '#lib/utils/tournamentUrl.ts';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -426,7 +430,7 @@
 							? 'text-amber-300 bg-amber-500/15'
 							: 'text-gray-400'}"
 					>
-						{m.scoreA}
+						{formatSideScore(m, 'A')}
 					</span>
 					{#if aWon}
 						<span class="text-[9px] text-amber-300 leading-none" aria-hidden="true">◀</span>
@@ -452,7 +456,7 @@
 							? 'text-amber-300 bg-amber-500/15'
 							: 'text-gray-400'}"
 					>
-						{m.scoreB}
+						{formatSideScore(m, 'B')}
 					</span>
 					{#if bWon}
 						<span class="text-[9px] text-amber-300 leading-none" aria-hidden="true">◀</span>
@@ -756,7 +760,7 @@
 									{m.teamA}
 								</td>
 								<td class="px-4 py-3 text-center font-black whitespace-nowrap">
-									{m.scoreA} - {m.scoreB}
+									{formatSideScore(m, 'A')} - {formatSideScore(m, 'B')}
 								</td>
 								<td
 									class="px-4 py-3 text-left font-semibold {getMatchWinner(m) === 'B'

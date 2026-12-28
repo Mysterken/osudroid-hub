@@ -1,10 +1,11 @@
+import { getTournamentBanner } from '#lib/services/tournamentService.ts';
 import fs from 'node:fs';
 import { getMatchOgFingerprint } from './matchOgFingerprint.ts';
 import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import sharp from 'sharp';
-import { getMatchWinner } from '#lib/utils/tournamentFlags.ts';
+import { getMatchWinner, formatSideScore } from '#lib/utils/tournamentFlags.ts';
 import type { Tournament, TournamentMatch, TournamentPlayer } from '#lib/models/tournament.ts';
 import { httpGetBuffer } from '#lib/utils/httpClient.ts';
 import logger from '#lib/utils/logger.ts';
@@ -86,9 +87,14 @@ async function fetchImageBuffer(url: string): Promise<Buffer | null> {
 	}
 }
 
-async function buildBlurredBackgroundDataUri(bannerUrl?: string): Promise<string | null> {
+async function buildBlurredBackgroundDataUri(
+	slug: string,
+	bannerUrl?: string
+): Promise<string | null> {
 	if (!bannerUrl) return null;
-	const raw = await fetchImageBuffer(bannerUrl);
+	const raw = bannerUrl.startsWith('/')
+		? getTournamentBanner(slug)
+		: await fetchImageBuffer(bannerUrl);
 	if (!raw) return null;
 
 	try {
@@ -191,7 +197,8 @@ function detectMatchOutcome(match: TournamentMatch): {
 		note.includes('walkover') ||
 		note.includes('default');
 
-	const hasPlayed = match.scoreA > 0 || match.scoreB > 0 || (match.maps?.length ?? 0) > 0;
+	const hasPlayed =
+		match.scoresUnknown || match.scoreA > 0 || match.scoreB > 0 || (match.maps?.length ?? 0) > 0;
 	const winnerSide: 'A' | 'B' | null = getMatchWinner(match) ?? null;
 
 	let badgeLabel: 'WBD' | 'FF' | null = null;
@@ -493,13 +500,13 @@ function buildCenterScore(
 			el(
 				'span',
 				{ style: { color: outcome.winnerSide === 'A' ? '#fbbf24' : '#94a3b8' } },
-				String(match.scoreA)
+				formatSideScore(match, 'A')
 			),
 			el('span', { style: { color: '#475569', fontSize: '56px' } }, '-'),
 			el(
 				'span',
 				{ style: { color: outcome.winnerSide === 'B' ? '#fbbf24' : '#94a3b8' } },
-				String(match.scoreB)
+				formatSideScore(match, 'B')
 			)
 		)
 	);
@@ -823,7 +830,7 @@ export async function getOrRenderMatchOgImage(
 		const flagB = loadCountryFlagDataUri(match.countryB ?? playersB[0]?.countryCode);
 
 		const [bgUri, avatarA, avatarB] = await Promise.all([
-			buildBlurredBackgroundDataUri(tournament.bannerUrl),
+			buildBlurredBackgroundDataUri(tournament.slug, tournament.bannerUrl),
 			buildSideAvatarDataUri(playersA),
 			buildSideAvatarDataUri(playersB)
 		]);

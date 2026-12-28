@@ -472,6 +472,10 @@
 			{/snippet}
 		</TournamentBanner>
 
+		{#if tournament.category === 'unofficial' && !tournament.ranking?.length && tournament.description}
+			<p class="text-sm text-gray-300 whitespace-pre-line">{tournament.description}</p>
+		{/if}
+
 		{#if tournament.rules}
 			<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
 				<button

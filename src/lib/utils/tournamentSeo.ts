@@ -14,6 +14,10 @@ export interface TournamentSeoMeta {
 	jsonLd: string;
 }
 
+/** Social previews need a full address; an own banner is stored as a path on this site. */
+const absolute = (url: string | undefined, origin: string) =>
+	url?.startsWith('/') ? `${origin}${url}` : url;
+
 function safeJsonLd(payload: Record<string, unknown>): string {
 	return JSON.stringify(payload).replace(/</g, '\\u003c');
 }
@@ -23,7 +27,7 @@ export function buildTournamentArchiveSeo(
 	origin: string
 ): TournamentSeoMeta {
 	const official = tournaments.filter((t) => (t.category ?? 'official') === 'official');
-	const latestBanner = tournaments.find((t) => t.bannerUrl)?.bannerUrl;
+	const latestBanner = absolute(tournaments.find((t) => t.bannerUrl)?.bannerUrl, origin);
 	const canonicalUrl = `${origin}${localHref('/tournaments')}`;
 	const title = `${m.archive_title()} - osu!droid Hub`;
 	const description =
@@ -70,7 +74,9 @@ function buildMatchSeoMeta(
 	origin: string
 ): TournamentSeoMeta {
 	const idPrefix = match.id ? `${match.id}: ` : '';
-	const scoreLine = `${match.teamA} ${match.scoreA}–${match.scoreB} ${match.teamB}`;
+	const scoreLine = match.scoresUnknown
+		? `${match.teamA} vs ${match.teamB}`
+		: `${match.teamA} ${match.scoreA}–${match.scoreB} ${match.teamB}`;
 	const title = `${idPrefix}${scoreLine} — ${tournament.shortName} - osu!droid Hub`;
 	const mapCount = match.maps?.length ?? 0;
 	const summary = {
@@ -89,7 +95,7 @@ function buildMatchSeoMeta(
 		: tournamentUrl;
 	const ogImageUrl = match.id
 		? `${origin}/api/og/tournaments/${encodeURIComponent(tournament.slug)}?match=${encodeURIComponent(match.id)}&v=${getMatchOgFingerprint(tournament, match)}`
-		: tournament.bannerUrl;
+		: absolute(tournament.bannerUrl, origin);
 
 	const jsonLd = safeJsonLd({
 		'@context': 'https://schema.org',
@@ -160,6 +166,7 @@ export function buildTournamentDetailSeo(
 	const description = `${summary}${championSuffix}`;
 	const canonicalUrl = `${origin}${localHref(`/tournaments/${tournament.slug}`)}`;
 
+	const bannerUrl = absolute(tournament.bannerUrl, origin);
 	const jsonLd = safeJsonLd({
 		'@context': 'https://schema.org',
 		'@type': 'SportsEvent',
@@ -172,7 +179,7 @@ export function buildTournamentDetailSeo(
 			tournament.status === 'upcoming'
 				? 'https://schema.org/EventScheduled'
 				: 'https://schema.org/EventCompleted',
-		...(tournament.bannerUrl ? { image: tournament.bannerUrl } : {}),
+		...(bannerUrl ? { image: bannerUrl } : {}),
 		...(champion ? { winner: { '@type': 'Person', name: champion } } : {})
 	});
 
@@ -180,7 +187,7 @@ export function buildTournamentDetailSeo(
 		title,
 		description,
 		canonicalUrl,
-		imageUrl: tournament.bannerUrl,
+		imageUrl: bannerUrl,
 		jsonLd
 	};
 }

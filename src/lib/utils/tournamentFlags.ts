@@ -112,3 +112,12 @@ export function getMatchWinner(match: {
 	if (match.scoreB > match.scoreA) return 'B';
 	return undefined;
 }
+
+/** What to show for one side of a match: its score, or only who won when no score was kept. */
+export function formatSideScore(
+	match: { scoreA: number; scoreB: number; winner?: 'A' | 'B'; scoresUnknown?: boolean },
+	side: 'A' | 'B'
+): string {
+	if (match.scoresUnknown) return match.winner === side ? '✓' : '–';
+	return String(side === 'A' ? match.scoreA : match.scoreB);
+}
