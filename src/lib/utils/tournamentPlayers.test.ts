@@ -58,12 +58,20 @@ describe('countTournamentPlayers', () => {
 		expect(countTournamentPlayers(event({ participantCount: 318 }))).toBe(318);
 	});
 
-	it('ignores a name only an official match sheet has, as that is a typo of another', () => {
+	it('takes the standings of an official event as its field, whatever else names players', () => {
 		const parts = {
-			standings: [{ placement: '1st', players: [{ username: 'Ann' }] }],
-			matches: [match('Ann', 'Anm')]
+			standings: [{ placement: 'QL', players: [{ uid: 1, username: 'Ann' }] }],
+			qualifiers: [{ rank: 1, username: 'Ann under another name' }],
+			matches: [match('Ann', 'Bo', { uidB: 2 })]
 		};
 		expect(countTournamentPlayers(event({ ...parts, category: 'official' }))).toBe(1);
-		expect(countTournamentPlayers(event({ ...parts, category: 'unofficial' }))).toBe(2);
+		expect(countTournamentPlayers(event({ ...parts, category: 'unofficial' }))).toBe(3);
+	});
+
+	it('counts the players met so far while an official event has no standings', () => {
+		const count = countTournamentPlayers(
+			event({ category: 'official', qualifiers: [{ rank: 1, username: 'Ann' }] })
+		);
+		expect(count).toBe(1);
 	});
 });

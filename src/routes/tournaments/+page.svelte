@@ -449,7 +449,9 @@
 								<p class="text-xs text-gray-400">
 									{tournament.status === 'upcoming' && tournament.participantCount
 										? m.archive_registered({ count: tournament.participantCount })
-										: m.archive_no_podium()}
+										: tournament.links.sheet
+											? m.archive_no_podium()
+											: m.archive_no_podium_unknown()}
 								</p>
 							{/if}
 

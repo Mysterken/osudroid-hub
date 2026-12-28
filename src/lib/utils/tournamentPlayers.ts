@@ -11,10 +11,10 @@ type CountedTournament = Pick<
 >;
 
 /**
- * Size of the field: the recorded one, else the distinct players named in the standings, matches
- * and qualifiers. Staff and team names are not players. An official event lists its whole field in
- * the standings and qualifiers, so a name that only its match sheets have, without a uid, is a
- * misspelling of one of those. An unofficial event often keeps only a podium.
+ * Size of the field: the recorded one, else the distinct players known. The standings of an official
+ * event list its whole field, and other names in its qualifiers or match sheets cannot be told apart
+ * from a second name of one of those. An unofficial event often keeps only a podium, so its
+ * standings, matches and qualifiers are read together. Staff and team names are not players.
  */
 export function countTournamentPlayers(t: CountedTournament): number {
 	if (t.participantCount !== undefined) return t.participantCount;
@@ -24,18 +24,19 @@ export function countTournamentPlayers(t: CountedTournament): number {
 		if (players?.length) return players;
 		return t.format === '1v1' ? [{ username: name, uid }] : [];
 	};
-	const named = (players: Known[]) => players.filter((p) => !EMPTY_PLACE.test(p.username.trim()));
-	const listed = named([...t.standings.flatMap((s) => s.players), ...(t.qualifiers ?? [])]);
-	const listedNames = new Set(listed.map((p) => p.username.trim().toLowerCase()));
-	const played = named(
-		(t.matches ?? []).flatMap((match) => [
-			...side(match.teamA, match.uidA, match.playersA),
-			...side(match.teamB, match.uidB, match.playersB)
-		])
-	).filter(
-		(p) => t.category === 'unofficial' || p.uid || listedNames.has(p.username.trim().toLowerCase())
-	);
-	const known = [...listed, ...played];
+	const standing: Known[] = t.standings.flatMap((s) => s.players);
+	const all: Known[] =
+		t.category !== 'unofficial' && standing.length
+			? standing
+			: [
+					...standing,
+					...(t.matches ?? []).flatMap((match) => [
+						...side(match.teamA, match.uidA, match.playersA),
+						...side(match.teamB, match.uidB, match.playersB)
+					]),
+					...(t.qualifiers ?? [])
+				];
+	const known: Known[] = all.filter((p) => !EMPTY_PLACE.test(p.username.trim()));
 
 	const uidByName = new Map<string, number>();
 	for (const p of known) {

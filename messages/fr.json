@@ -403,6 +403,7 @@
 		}
 	],
 	"archive_no_podium": "Consultez le classement complet et la feuille du tournoi pour les résultats.",
+	"archive_no_podium_unknown": "Le classement final de cet événement n'est pas connu.",
 	"archive_hit_player": "Joueur :",
 	"archive_hit_team": "Équipe :",
 	"archive_hit_staff": "Staff :",

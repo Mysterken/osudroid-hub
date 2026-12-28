@@ -403,6 +403,7 @@
 		}
 	],
 	"archive_no_podium": "Check full standings and tournament sheet for historical placements.",
+	"archive_no_podium_unknown": "The final standings of this event are not known.",
 	"archive_hit_player": "Player:",
 	"archive_hit_team": "Team:",
 	"archive_hit_staff": "Staff:",
