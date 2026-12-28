@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	formatMappoolTab,
 	formatPlacement,
+	formatRoundChip,
 	formatStaffRole,
 	podiumColor
 } from './tournamentLabels.ts';
@@ -41,5 +42,12 @@ describe('tournament labels', () => {
 			'Mappools (1)'
 		);
 		expect(formatMappoolTab([{ round: 'Finals', maps: [] }])).toBe('Mappools (0)');
+	});
+
+	it('gives no map count to a round whose maps are unknown', () => {
+		expect(formatRoundChip({ round: 'Finals', maps: [] })).toBe('Finals');
+		expect(formatRoundChip({ round: 'Finals', maps: [{ slot: 'NM1', title: 'Song' }] })).toBe(
+			'Finals (1)'
+		);
 	});
 });

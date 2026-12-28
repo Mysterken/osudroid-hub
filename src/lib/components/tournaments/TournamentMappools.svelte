@@ -3,6 +3,7 @@
 	import type { TournamentMappoolMap, TournamentMappoolRound } from '#lib/models/tournament.ts';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import { localHref } from '#lib/utils/localHref.ts';
+	import { formatRoundChip } from '#lib/utils/tournamentLabels.ts';
 	import { roundSlug } from '#lib/utils/tournamentUrl.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -84,6 +85,9 @@
 		mappools.length > 0 && mappools.every((r, idx) => isRoundOpen(r, idx))
 	);
 
+	// Some archived events kept their packs only: nothing to filter or expand then
+	const hasMaps = $derived(mappools.some((r) => r.maps.length > 0));
+
 	function toggleExpandAll() {
 		hasInteracted = true;
 		if (allExpanded) {
@@ -129,41 +133,39 @@
 						selectedRound === 'ALL'
 					)}
 					{#each mappools as r (r.round)}
-						{@render roundLink(
-							roundSlug(r.round),
-							`${r.round} (${r.maps.length})`,
-							selectedRound === r.round
-						)}
+						{@render roundLink(roundSlug(r.round), formatRoundChip(r), selectedRound === r.round)}
 					{/each}
 				</div>
 			{:else}
 				<div></div>
 			{/if}
 
-			<div class="flex items-center gap-2 ml-auto">
-				<div class="relative w-full tablet-sm:w-56">
-					<SearchIcon
-						size={14}
-						class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-					/>
-					<input
-						type="search"
-						bind:value={mapSearch}
-						placeholder={m.mappools_filter_placeholder()}
-						aria-label={m.mappools_filter_label()}
-						class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#1C1C1C] border border-[#3B3B3B] text-xs text-white placeholder-gray-400"
-					/>
+			{#if hasMaps}
+				<div class="flex items-center gap-2 ml-auto">
+					<div class="relative w-full tablet-sm:w-56">
+						<SearchIcon
+							size={14}
+							class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+						/>
+						<input
+							type="search"
+							bind:value={mapSearch}
+							placeholder={m.mappools_filter_placeholder()}
+							aria-label={m.mappools_filter_label()}
+							class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#1C1C1C] border border-[#3B3B3B] text-xs text-white placeholder-gray-400"
+						/>
+					</div>
+					{#if selectedRound === 'ALL' && mappools.length > 1 && !mapSearch.trim()}
+						<button
+							type="button"
+							onclick={toggleExpandAll}
+							class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#2A2A2A] hover:bg-[#353535] text-gray-300 hover:text-white border border-[#3C3C3C] transition-colors cursor-pointer shrink-0"
+						>
+							{allExpanded ? m.mappools_collapse() : m.mappools_expand()}
+						</button>
+					{/if}
 				</div>
-				{#if selectedRound === 'ALL' && mappools.length > 1 && !mapSearch.trim()}
-					<button
-						type="button"
-						onclick={toggleExpandAll}
-						class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#2A2A2A] hover:bg-[#353535] text-gray-300 hover:text-white border border-[#3C3C3C] transition-colors cursor-pointer shrink-0"
-					>
-						{allExpanded ? m.mappools_collapse() : m.mappools_expand()}
-					</button>
-				{/if}
-			</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -179,34 +181,40 @@
 		{@const isOpen = isRoundOpen(roundGroup, rIdx)}
 		<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
 			<header class="px-5 py-3.5 bg-[#1F1F24] flex flex-wrap items-center justify-between gap-3">
-				<button
-					type="button"
-					onclick={() => toggleRound(roundGroup.round)}
-					aria-expanded={isOpen}
-					class="flex-auto min-w-0 flex items-center justify-between gap-2.5 text-left {selectedRound ===
-					'ALL'
-						? 'cursor-pointer group'
-						: ''}"
-				>
-					<div class="flex items-center gap-2.5 min-w-0">
-						<h3
-							class="text-base font-bold text-white group-hover:text-pink-300 transition-colors wrap-break-word"
-						>
-							{roundGroup.round}
-						</h3>
-						<span class="text-xs px-2 py-0.5 rounded bg-[#2C2C34] text-gray-300 shrink-0">
-							{m.maps_count({ count: roundGroup.maps.length })}
-						</span>
-					</div>
-					{#if selectedRound === 'ALL'}
-						<ChevronDownIcon
-							size={17}
-							class="text-gray-400 group-hover:text-white shrink-0 transition-transform duration-200 {isOpen
-								? 'rotate-180'
-								: ''}"
-						/>
-					{/if}
-				</button>
+				{#if roundGroup.maps.length > 0}
+					<button
+						type="button"
+						onclick={() => toggleRound(roundGroup.round)}
+						aria-expanded={isOpen}
+						class="flex-auto min-w-0 flex items-center justify-between gap-2.5 text-left {selectedRound ===
+						'ALL'
+							? 'cursor-pointer group'
+							: ''}"
+					>
+						<div class="flex items-center gap-2.5 min-w-0">
+							<h3
+								class="text-base font-bold text-white group-hover:text-pink-300 transition-colors wrap-break-word"
+							>
+								{roundGroup.round}
+							</h3>
+							<span class="text-xs px-2 py-0.5 rounded bg-[#2C2C34] text-gray-300 shrink-0">
+								{m.maps_count({ count: roundGroup.maps.length })}
+							</span>
+						</div>
+						{#if selectedRound === 'ALL'}
+							<ChevronDownIcon
+								size={17}
+								class="text-gray-400 group-hover:text-white shrink-0 transition-transform duration-200 {isOpen
+									? 'rotate-180'
+									: ''}"
+							/>
+						{/if}
+					</button>
+				{:else}
+					<h3 class="flex-auto min-w-0 text-base font-bold text-white wrap-break-word">
+						{roundGroup.round}
+					</h3>
+				{/if}
 
 				{#if roundGroup.packUrl}
 					<ExternalLink
@@ -219,7 +227,7 @@
 				{/if}
 			</header>
 
-			{#if isOpen}
+			{#if isOpen && roundGroup.maps.length > 0}
 				<div class="p-4 border-t border-[#383842] grid grid-cols-1 tablet-lg:grid-cols-2 gap-3">
 					{#each roundGroup.maps as map, idx (`${roundGroup.round}-${map.slot}-${idx}`)}
 						{@const isHighlighted = Boolean(

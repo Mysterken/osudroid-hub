@@ -552,7 +552,7 @@
 								players={entry.players}
 								teamName={entry.teamName}
 								size="md"
-								highlight={idx === 0}
+								highlight={idx === 0 && (entry.placementRank ?? 1) === 1}
 							/>
 							<div class="min-w-0">
 								{#if entry.teamName}

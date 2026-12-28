@@ -36,6 +36,11 @@ export function formatMappoolTab(rounds: TournamentMappoolRound[]): string {
 	return m.tab_mappools({ count });
 }
 
+/** A round with no known maps only has its pack, so it is named without a count. */
+export function formatRoundChip({ round, maps }: TournamentMappoolRound): string {
+	return maps.length ? `${round} (${maps.length})` : round;
+}
+
 const STAFF_ROLES: [RegExp, (inputs: object, options: { locale: Locale }) => string][] = [
 	[/^(tournament )?hosts?(\/organizer)?$/, m.staff_role_host],
 	[/^referees?$/, m.staff_role_referee],
