@@ -73,3 +73,28 @@ describe('match patches', () => {
 		]);
 	});
 });
+
+describe('qualifier ids', () => {
+	const entities = {
+		players: { main: { uid: 7, username: 'main', aliases: ['other'] } },
+		beatmaps: {}
+	};
+	const uids = (qualifiers: object[]) =>
+		applyTournamentOverrides(
+			v.parse(TournamentSchema, { ...base, qualifiers }),
+			entities
+		).qualifiers?.map((q) => q.uid);
+
+	it('links an entry by an alias', () => {
+		expect(uids([{ rank: 1, username: 'other' }])).toEqual([7]);
+	});
+
+	it('does not give a second row the account another row already has', () => {
+		expect(
+			uids([
+				{ rank: 1, username: 'other' },
+				{ rank: 2, username: 'main', uid: 7 }
+			])
+		).toEqual([undefined, 7]);
+	});
+});

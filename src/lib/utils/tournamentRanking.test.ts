@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getRankingGrades, getRankingProfileUid, ordinal } from './tournamentRanking.ts';
+import {
+	compareSeeds,
+	getRankingGrades,
+	getRankingProfileUid,
+	ordinal
+} from './tournamentRanking.ts';
 
 const entry = { rank: 1, username: 'A', score: 8.5 };
 
@@ -26,5 +31,29 @@ describe('getRankingGrades', () => {
 		const graded = ['Gold', 'Silver', 'Silver'].map((grade) => ({ ...entry, grade }));
 		expect(getRankingGrades([...graded, entry])).toEqual(['Gold', 'Silver']);
 		expect(getRankingGrades([entry])).toEqual([]);
+	});
+});
+
+describe('compareSeeds', () => {
+	const names = (entries: { rank: number; group?: string; name: string }[]) =>
+		entries.toSorted(compareSeeds(entries)).map((e) => e.name);
+
+	it('keeps each group together when every group starts at rank 1', () => {
+		expect(
+			names([
+				{ rank: 1, group: 'PH', name: 'a' },
+				{ rank: 2, group: 'PH', name: 'b' },
+				{ rank: 1, group: 'KR', name: 'c' }
+			])
+		).toEqual(['a', 'b', 'c']);
+	});
+
+	it('orders by rank alone when the ranks are shared by nobody', () => {
+		expect(
+			names([
+				{ rank: 2, group: 'Playoff', name: 'b' },
+				{ rank: 1, group: 'RO32', name: 'a' }
+			])
+		).toEqual(['a', 'b']);
 	});
 });

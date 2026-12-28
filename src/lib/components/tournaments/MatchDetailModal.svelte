@@ -381,7 +381,11 @@
 							<div>
 								<p class="text-gray-400">{m.match_time()}</p>
 								<p class="font-semibold text-white">
-									{match.date ? `${match.date} UTC` : ''}
+									{match.date
+										? /\bUTC\b/i.test(match.date)
+											? match.date
+											: `${match.date} UTC`
+										: ''}
 									{#if localDate}
 										<span class="block text-[11px] text-gray-400">
 											{m.match_local_time({ date: localDate })}

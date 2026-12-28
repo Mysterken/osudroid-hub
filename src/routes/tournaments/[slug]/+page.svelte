@@ -20,6 +20,7 @@
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { localHref } from '#lib/utils/localHref.ts';
+	import { compareSeeds } from '#lib/utils/tournamentRanking.ts';
 	import { buildTournamentDetailSeo } from '#lib/utils/tournamentSeo.ts';
 	import {
 		buildTournamentSearch,
@@ -253,6 +254,7 @@
 
 	let filteredQualifiers = $derived.by(() => {
 		const list = activeQualifiers;
+		const bySeed = compareSeeds(list);
 		const q = qualifiersSearch.trim().toLowerCase();
 		const filtered = q
 			? list.filter(
@@ -275,7 +277,7 @@
 				const vB = b.mapScores?.[slot]?.score ?? -1;
 				cmp = vA - vB;
 			} else {
-				cmp = a.rank - b.rank;
+				cmp = bySeed(a, b);
 			}
 			return qualSortDir === 'asc' ? cmp : -cmp;
 		});

@@ -9,7 +9,12 @@ import {
 	placementToRank
 } from '../parsers/shared.ts';
 import { fetchSheetGrid, fetchSpreadsheetTabs } from '../sheetClient.ts';
-import type { ArchiveManifestEntry, EditionImporter, Grid } from '../types.ts';
+import type {
+	ArchiveManifestEntry,
+	EditionImporter,
+	Grid,
+	TournamentQualifierEntry
+} from '../types.ts';
 
 const meta: ArchiveManifestEntry = {
 	edition: 10,
@@ -86,6 +91,66 @@ function parseOddt10Standings(playerGrid: Grid): TournamentStanding[] {
 	return [...teamMap.values()].sort((a, b) => (a.placementRank ?? 999) - (b.placementRank ?? 999));
 }
 
+/** Names the tryout tab spells unlike the player list, matched by region. */
+const TRYOUT_SPELLINGS: Record<string, string> = {
+	uwO: 'uw0',
+	UoltSlayer: 'UoltShayer',
+	EchidnaSama: 'Echidna_Sama'
+};
+
+/** One table per region on the tryout tab, each already sorted by total score. */
+function parseOddt10Tryouts(
+	grid: Grid,
+	standings: TournamentStanding[]
+): TournamentQualifierEntry[] {
+	const players = new Map(
+		standings.flatMap((s) => s.players).map((p) => [p.username.toLowerCase(), p])
+	);
+	const entries: TournamentQualifierEntry[] = [];
+	let region = '';
+	let slots: string[] = [];
+	let rank = 0;
+
+	for (const row of grid) {
+		const texts = row.map((c) => c.text.trim());
+		const heading = texts[1]?.match(/^([A-Z]+) Region\b/);
+		if (heading) {
+			region = heading[1];
+			rank = 0;
+			continue;
+		}
+		if (/^player name$/i.test(texts[1] ?? '')) {
+			slots = texts.slice(2, texts.indexOf('Total'));
+			continue;
+		}
+		const totalScore = Number(texts[2 + slots.length]);
+		// A registered player who submitted nothing has a row of zeros
+		if (!region || !texts[1] || !totalScore) continue;
+
+		const username = TRYOUT_SPELLINGS[texts[1]] ?? texts[1];
+		const player = players.get(username.toLowerCase());
+		const mapScores = Object.fromEntries(
+			slots.flatMap((slot, i) => {
+				const score = Number(texts[2 + i]);
+				return score ? [[slot, { score }]] : [];
+			})
+		);
+		entries.push(
+			compact({
+				rank: ++rank,
+				group: region,
+				uid: player?.uid,
+				username,
+				countryCode: player?.countryCode,
+				totalScore,
+				mapScores
+			})
+		);
+	}
+
+	return entries;
+}
+
 export const oddt10: EditionImporter = {
 	meta,
 	async parse() {
@@ -103,6 +168,10 @@ export const oddt10: EditionImporter = {
 		const pool = poolTab
 			? parseMappoolGrid(await fetchSheetGrid(meta.sheetId, poolTab.gid))
 			: { mappools: [], tiebreakerSetId: undefined };
+		const tryoutTab = tabs.find((t) => /tryout result/i.test(t.name));
+		const qualifiers = tryoutTab
+			? parseOddt10Tryouts(await fetchSheetGrid(meta.sheetId, tryoutTab.gid), standings)
+			: [];
 		const matches = matchTab
 			? parseStackedMatchesGrid(await fetchSheetGrid(meta.sheetId, matchTab.gid), {
 					rowsPerSide: 4
@@ -116,7 +185,8 @@ export const oddt10: EditionImporter = {
 			standings,
 			mappools: pool.mappools,
 			...(pool.tiebreakerSetId ? { tiebreakerSetId: pool.tiebreakerSetId } : {}),
-			matches
+			matches,
+			qualifiers
 		};
 	}
 };

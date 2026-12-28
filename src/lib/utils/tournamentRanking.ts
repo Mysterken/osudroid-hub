@@ -19,3 +19,14 @@ export function ordinal(rank: number): string {
 export function getRankingGrades(ranking: TournamentRankingEntry[]): string[] {
 	return [...new Set(ranking.flatMap((entry) => entry.grade ?? []))];
 }
+
+/**
+ * Seed order of a qualifier table. Where each group is ranked on its own, as the regions of a
+ * tryout are, the groups stay together in the order listed.
+ */
+export function compareSeeds(entries: { rank: number; group?: string }[]) {
+	const perGroup = new Set(entries.map((e) => e.rank)).size < entries.length;
+	const groups = [...new Set(entries.map((e) => e.group))];
+	return (a: { rank: number; group?: string }, b: { rank: number; group?: string }): number =>
+		(perGroup ? groups.indexOf(a.group) - groups.indexOf(b.group) : 0) || a.rank - b.rank;
+}

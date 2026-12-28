@@ -184,8 +184,14 @@ export class PlayerEnricher {
 			}
 		}
 
-		for (const q of [...(tournament.qualifiers ?? []), ...(tournament.teamQualifiers ?? [])]) {
-			await this.applyToPlayer(q, fetchMissing);
+		for (const list of [tournament.qualifiers ?? [], tournament.teamQualifiers ?? []]) {
+			// A name lookup must not give one account a second row in the same ranking
+			const listed = new Set(list.map((q) => q.uid));
+			for (const q of list) {
+				const found = { ...q };
+				await this.applyToPlayer(found, fetchMissing);
+				if (q.uid || !listed.has(found.uid)) Object.assign(q, found);
+			}
 		}
 
 		for (const match of tournament.matches ?? []) {

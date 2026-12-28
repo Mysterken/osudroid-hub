@@ -214,11 +214,11 @@ function parse4RowMapSlot(
 
 function parse4RowMaps(
 	sideRows: Grid,
-	pickedCol: number,
+	mapsEnd: number,
 	players: [string, string, string, string]
 ): NonNullable<TournamentMatch['maps']> {
 	const maps: NonNullable<TournamentMatch['maps']> = [];
-	for (let c = 14; c < pickedCol - 2; c += 2) {
+	for (let c = 14; c < mapsEnd; c += 2) {
 		const map = parse4RowMapSlot(sideRows, c, players);
 		if (map) maps.push(map);
 	}
@@ -253,24 +253,35 @@ function isWbdMatch(mapsCount: number, scoreA: number, scoreB: number): boolean 
 	return mapsCount === 0 && (scoreA + scoreB === 1 || (scoreA === 0 && scoreB === 0));
 }
 
+/** The draw of the ODDT 4 first round misspells two registered players. */
+const MISSPELT_NAMES: Record<string, string> = {
+	Zendonioo: 'Zendunioo',
+	Restartzi: 'Restratzi'
+};
+
+function registeredName(name: string): string {
+	return MISSPELT_NAMES[name] ?? name;
+}
+
 function parse4RowMatchBlock(
 	grid: Grid,
 	r: number,
 	matchId: string,
 	currentSection: string,
 	totalCol: number,
-	foundTotal: number
+	foundTotal: number,
+	isDraw: boolean
 ): TournamentMatch | null {
 	const sideRows = [1, 2, 3, 4]
 		.map((dr) => grid[r + dr])
 		.filter((row): row is Grid[number] => Boolean(row && (row[13]?.text ?? '').trim()));
 	if (sideRows.length !== 4) return null;
 
-	const players: [string, string, string, string] = [
-		sideRows[0][13].text.trim(),
-		sideRows[1][13].text.trim(),
-		sideRows[2][13].text.trim(),
-		sideRows[3][13].text.trim()
+	const players = sideRows.map((row) => registeredName(row[13].text.trim())) as [
+		string,
+		string,
+		string,
+		string
 	];
 	const pickedCol = resolve4RowPickedCol(sideRows, totalCol, foundTotal);
 	const totalA =
@@ -280,7 +291,10 @@ function parse4RowMatchBlock(
 		(cleanLegacyScore(sideRows[2][pickedCol]?.text) ?? 0) +
 		(cleanLegacyScore(sideRows[3][pickedCol]?.text) ?? 0);
 
-	const maps = parse4RowMaps(sideRows, pickedCol, players);
+	// A first round block has no ban column: its last map sits right before the totals
+	const maps = parse4RowMaps(sideRows, isDraw ? pickedCol : pickedCol - 2, players);
+	// A drawn pair that never played has no score to say who went through
+	if (isDraw && maps.length === 0) return null;
 	const isThird =
 		/bronze|third\s*place/i.test(currentSection) || matchId.toLowerCase() === 'bronze';
 	const info = isThird
@@ -298,6 +312,13 @@ function parse4RowMatchBlock(
 		scoreA: finalA,
 		scoreB: finalB,
 		...(winner ? { winner } : {}),
+		// These pairs are only drawn for the round, so no standing lists them as a team
+		...(isDraw
+			? {
+					playersA: [{ username: players[0] }, { username: players[1] }],
+					playersB: [{ username: players[2] }, { username: players[3] }]
+				}
+			: {}),
 		bansA: nonEmptyArr(parseBanSlot(sideRows[0][pickedCol - 1]?.text)),
 		bansB: nonEmptyArr(parseBanSlot(sideRows[2][pickedCol - 1]?.text)),
 		maps: nonEmptyArr(maps),
@@ -406,15 +427,16 @@ function parseRightHandMatches(
 		const foundRes = row.findIndex((c, idx) => idx >= 24 && /^result$/i.test(c.text.trim()));
 		if (foundRes !== -1) resCol = foundRes;
 
-		const matchHeader = c11.match(/^Match\s+([A-Za-z0-9]+)$/i);
+		const matchHeader = c11.match(/^(Match|Bracket)\s+([A-Za-z0-9]+)$/i);
 		if (mode === '4row' && matchHeader) {
 			const match = parse4RowMatchBlock(
 				grid,
 				r,
-				matchHeader[1],
+				matchHeader[2],
 				currentSection,
 				totalCol,
-				foundTotal
+				foundTotal,
+				/^bracket$/i.test(matchHeader[1])
 			);
 			if (match) matches.push(match);
 			continue;

@@ -1,4 +1,5 @@
 import type { TournamentMatch } from '../../../src/lib/models/tournament.ts';
+import { parseBlockResultsGrid } from '../parsers/blockResults.ts';
 import { compact, parseStandardTabsEdition, SLOT_REGEX } from '../parsers/shared.ts';
 import { fetchSheetGrid, fetchSpreadsheetTabs } from '../sheetClient.ts';
 import type { ArchiveManifestEntry, EditionImporter, Grid } from '../types.ts';
@@ -14,6 +15,8 @@ const meta: ArchiveManifestEntry = {
 	sheetId: '1rs-Cm1rQp7fW_C0MyeEKiUGS1raJGzJmiz6Py29N3pg',
 	format: '1v1'
 };
+
+const FIRST_ROUND = { round: '1st Round', poolRound: 'Round of 64', idPrefix: '1STR-' };
 
 type Oddt11MatchDetail = {
 	bansA: string[];
@@ -176,6 +179,11 @@ export const oddt11: EditionImporter = {
 		if (resultTab && base.matches.length > 0) {
 			const resultGrid = await fetchSheetGrid(meta.sheetId, resultTab.gid);
 			base.matches = enrichMatchesFromResultSheet(base.matches, resultGrid);
+		}
+		const firstTab = tabs.find((t) => /^1st round$/i.test(t.name));
+		if (firstTab) {
+			const firstGrid = await fetchSheetGrid(meta.sheetId, firstTab.gid);
+			base.matches = [...parseBlockResultsGrid(firstGrid, FIRST_ROUND), ...base.matches];
 		}
 		return base;
 	}

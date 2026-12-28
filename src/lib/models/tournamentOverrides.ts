@@ -452,19 +452,23 @@ export function applyTournamentOverrides(
 		players: group.players.map(enrichSidePlayer)
 	}));
 
-	const enrichQualList = (list: Tournament['qualifiers']) =>
-		(list ?? []).map((q) => {
+	const enrichQualList = (list: Tournament['qualifiers']) => {
+		// A name lookup must not give one account a second row in the same ranking
+		const listed = new Set((list ?? []).map((q) => q.uid));
+		return (list ?? []).map((q) => {
 			const matched = enrichSidePlayer({
 				username: q.username,
 				uid: q.uid,
 				countryCode: q.countryCode
 			});
+			if (!q.uid && matched.uid && listed.has(matched.uid)) return q;
 			return {
 				...q,
 				...(matched.uid ? { uid: matched.uid } : {}),
 				...(matched.countryCode ? { countryCode: matched.countryCode } : {})
 			};
 		});
+	};
 
 	const mappools = (tournament.mappools ?? []).map((round) => {
 		const roundPatch = edition?.mappoolPatches?.[round.round];

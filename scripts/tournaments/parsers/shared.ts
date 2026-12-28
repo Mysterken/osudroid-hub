@@ -447,6 +447,8 @@ function buildMappoolEntry(
 		.find((c) => c.text.includes(' - ') || Boolean(c.href && c.text));
 	const title = (titleCell?.text || fallbackTitleCell?.text || '').trim();
 	if (!title) return null;
+	// Some sheets list the pack mirrors in the map column, under the tiebreaker
+	if (/^(google drive|mediafire)( \([^)]*\))?$/i.test(title)) return null;
 
 	const osuInfo = extractOsuBeatmapInfo([
 		titleCell?.href,
@@ -517,6 +519,12 @@ export function parseMappoolGrid(grid: Grid): {
 			if (!roundPacks.has(currentRound)) roundPacks.set(currentRound, packUrl);
 		}
 
+		// ODDT 12 played its low seed qualifiers on a pool of their own, under the qualifier one
+		if (texts.slice(0, 4).some((t) => /^low seed qualifiers\b/i.test(t))) {
+			switchRound('Low Seed Qualifiers', row);
+			continue;
+		}
+
 		const matchedHeading = matchHeadingInRow(texts);
 		if (matchedHeading) {
 			switchRound(formatRoundTitle(matchedHeading), row);
@@ -525,7 +533,7 @@ export function parseMappoolGrid(grid: Grid): {
 		const tierMatch = texts
 			.slice(0, 4)
 			.join(' ')
-			.match(/tier\s*[12](?=\s*pool)/i);
+			.match(/tier\s*[123](?=\s*pool)/i);
 		if (tierMatch) {
 			const label = tierMatch[0].replace(/\s+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 			switchRound(`Tryouts ${label}`, row);

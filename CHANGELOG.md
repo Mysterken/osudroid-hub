@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Match details:** a match time that already names UTC no longer shows it twice.
+- **Tournament qualifiers:** when an event seeds each region or tier separately, sorting by seed keeps each group together. A linked account is no longer given to a second entry of the same qualifiers.
+- **Tournament data:** the ODDT 4 and 11 first rounds, the ODDT 12 low seed qualifiers and the ODDT 10 tryouts can be imported from their sheets, and download links are no longer read as mappool maps.
 - **Match details:** the map shown for each slot is now always from the pool the match used. Finals could show quarterfinal maps, and lower bracket rounds could show maps of another round; a match whose pool is not known now shows the slot alone.
 - **Tournament mappools:** on phones, round names are no longer cut off by the pack download button, which now moves to its own line when both do not fit.
 - **Profiles:** the First Place Ranks section, and Recent Plays on phones, no longer show the `RV6` replay version marker among a score's mods.
