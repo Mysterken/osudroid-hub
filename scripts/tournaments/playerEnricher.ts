@@ -129,7 +129,9 @@ export class PlayerEnricher {
 		username: string,
 		fetchMissing: boolean
 	): Promise<{ uid: number; countryCode?: string } | null> {
-		return fetchMissing ? this.fetchProfile(uid, username) : this.lookupCached(uid, username);
+		return fetchMissing
+			? this.fetchProfile(uid, username)
+			: (this.lookupCached(uid, username) ?? null);
 	}
 
 	private async applyToPlayer(

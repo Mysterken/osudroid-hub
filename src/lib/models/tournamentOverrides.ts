@@ -81,7 +81,17 @@ export const MatchPatchSchema = v.object({
 	note: v.optional(v.string())
 });
 
+/** Who a name is in one edition, when the shared player list means someone else by it. */
+export const EditionPlayerSchema = v.object({
+	uid: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	username: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	/** Used where the edition's source gives no country. */
+	countryCode: v.optional(v.pipe(v.string(), v.trim()))
+});
+
 export const TournamentEditionOverrideSchema = v.object({
+	/** By the name the edition's sheet or match rooms use. Wins over the shared player list. */
+	players: v.optional(v.record(v.string(), EditionPlayerSchema)),
 	description: v.optional(v.string()),
 	bannerUrl: v.optional(v.string()),
 	tiebreakerSetId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
@@ -112,13 +122,101 @@ export function normalizeBeatmapKey(title: string): string {
 	return title.trim().replace(/\s+/g, ' ').replace(/[“”]/g, '"').replace(/[’]/g, "'").toLowerCase();
 }
 
+type EditionPlayer = v.InferOutput<typeof EditionPlayerSchema>;
+
+export function editionPlayersByName(
+	edition?: TournamentEditionOverride
+): Map<string, EditionPlayer> {
+	return new Map(
+		Object.entries(edition?.players ?? {}).map(([name, player]) => [
+			normalizeEntityKey(name),
+			player
+		])
+	);
+}
+
+type MatchMaps = NonNullable<MatchRecord['maps']>;
+
+function correctMapPlayers(maps: MatchMaps, players: Map<string, EditionPlayer>): MatchMaps {
+	const correct = (scores?: MatchMapPlayerScores) =>
+		scores?.map((row) => {
+			const known = players.get(normalizeEntityKey(row.username));
+			return known ? { ...row, uid: known.uid, username: known.username } : row;
+		});
+	return maps.map((map) => ({
+		...map,
+		...(map.playerScoresA ? { playerScoresA: correct(map.playerScoresA) } : {}),
+		...(map.playerScoresB ? { playerScoresB: correct(map.playerScoresB) } : {})
+	}));
+}
+
+/**
+ * Puts the edition's own players in place of the names it gives them. The import does this before
+ * anything looks a name up, so an id or a country of the other account never gets in. Match patches
+ * keyed by team names use the corrected ones.
+ */
+export function correctEditionPlayers(
+	tournament: Tournament,
+	edition?: TournamentEditionOverride
+): Tournament {
+	const players = editionPlayersByName(edition);
+	if (!players.size) return tournament;
+
+	const correct = <T extends { uid?: number; username: string; countryCode?: string }>(
+		row: T
+	): T => {
+		const known = players.get(normalizeEntityKey(row.username));
+		if (!known) return row;
+		const countryCode = row.countryCode ?? known.countryCode;
+		return {
+			...row,
+			uid: known.uid,
+			username: known.username,
+			...(countryCode ? { countryCode } : {})
+		};
+	};
+
+	const teamNames = new Set(
+		tournament.standings.flatMap((s) => (s.teamName ? [normalizeEntityKey(s.teamName)] : []))
+	);
+	const correctSide = (name: string, uid?: number) => {
+		if (teamNames.has(normalizeEntityKey(name))) return { name, uid };
+		const known = players.get(normalizeEntityKey(name));
+		if (known) return { name: known.username, uid: known.uid };
+		const pair = name.split(' & ');
+		const names = pair.map((n) => players.get(normalizeEntityKey(n))?.username ?? n);
+		return { name: names.join(' & '), uid };
+	};
+
+	return {
+		...tournament,
+		standings: tournament.standings.map((s) => ({ ...s, players: s.players.map(correct) })),
+		staff: tournament.staff.map((group) => ({ ...group, players: group.players.map(correct) })),
+		qualifiers: tournament.qualifiers.map(correct),
+		matches: tournament.matches.map((match) => {
+			const sideA = correctSide(match.teamA, match.uidA);
+			const sideB = correctSide(match.teamB, match.uidB);
+			return {
+				...match,
+				teamA: sideA.name,
+				teamB: sideB.name,
+				...(sideA.uid ? { uidA: sideA.uid } : {}),
+				...(sideB.uid ? { uidB: sideB.uid } : {}),
+				...(match.playersA ? { playersA: match.playersA.map(correct) } : {}),
+				...(match.playersB ? { playersB: match.playersB.map(correct) } : {}),
+				...(match.maps ? { maps: correctMapPlayers(match.maps, players) } : {})
+			};
+		})
+	};
+}
+
 function buildPlayerLookup(
-	entities?: TournamentEntitiesOverride
+	entities?: TournamentEntitiesOverride,
+	edition?: TournamentEditionOverride
 ): Map<string, PlayerEntityOverride> {
 	const map = new Map<string, PlayerEntityOverride>();
-	if (!entities?.players) return map;
 
-	for (const [rawKey, entry] of Object.entries(entities.players)) {
+	for (const [rawKey, entry] of Object.entries(entities?.players ?? {})) {
 		const normKey = normalizeEntityKey(rawKey);
 		if (normKey) map.set(normKey, entry);
 		if (entry.username) {
@@ -128,6 +226,10 @@ function buildPlayerLookup(
 			const normAlias = normalizeEntityKey(alias);
 			if (normAlias) map.set(normAlias, entry);
 		}
+	}
+	for (const [name, player] of editionPlayersByName(edition)) {
+		map.set(name, player);
+		map.set(normalizeEntityKey(player.username), player);
 	}
 
 	return map;
@@ -364,7 +466,10 @@ function enrichMatchRecord(
 		enrichSidePlayer
 	);
 
-	const updatedMaps = (patch?.maps ?? match.maps)?.map((mp) => {
+	const maps = patch?.maps
+		? correctMapPlayers(patch.maps, editionPlayersByName(edition))
+		: match.maps;
+	const updatedMaps = maps?.map((mp) => {
 		const playerScoresA = enrichPlayerScoresList(mp.playerScoresA, enrichSidePlayer);
 		const playerScoresB = enrichPlayerScoresList(mp.playerScoresB, enrichSidePlayer);
 		return {
@@ -422,11 +527,12 @@ function buildReplacedUids(entities?: TournamentEntitiesOverride): Map<number, n
 }
 
 export function applyTournamentOverrides(
-	tournament: Tournament,
+	source: Tournament,
 	entities?: TournamentEntitiesOverride,
 	edition?: TournamentEditionOverride
 ): Tournament {
-	const playerLookup = buildPlayerLookup(entities);
+	const tournament = correctEditionPlayers(source, edition);
+	const playerLookup = buildPlayerLookup(entities, edition);
 	const beatmapLookup = buildBeatmapLookup(entities);
 	const localPlayers = new Map<string, TournamentPlayer>();
 	indexLocalPlayers(tournament.standings, localPlayers);

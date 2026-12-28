@@ -9,6 +9,7 @@ import {
 	type TournamentMappoolMap
 } from '../src/lib/models/tournament.ts';
 import {
+	correctEditionPlayers,
 	normalizeBeatmapKey,
 	normalizeEntityKey,
 	TournamentEditionOverrideSchema,
@@ -18,7 +19,12 @@ import {
 	type TournamentEditionOverride,
 	type TournamentEntitiesOverride
 } from '../src/lib/models/tournamentOverrides.ts';
-import { finishedMisses, roomPlayerRow, rosterIds } from './tournaments/misses.ts';
+import {
+	correctRoomNames,
+	finishedMisses,
+	roomPlayerRow,
+	rosterIds
+} from './tournaments/misses.ts';
 import { PlayerEnricher } from './tournaments/playerEnricher.ts';
 
 interface CliOptions {
@@ -1165,7 +1171,7 @@ async function enrichEditionMatches(
 	const editionOverride = loadEditionOverrideFile(editionPath);
 	const matchPatches = { ...editionOverride.matchPatches };
 
-	const idOf = rosterIds(t, entities);
+	const idOf = rosterIds(t, entities, editionOverride);
 	let fetched = 0;
 	let populated = 0;
 	let exactMatches = 0;
@@ -1193,7 +1199,7 @@ async function enrichEditionMatches(
 		await sleep(1200);
 		if (!room) continue;
 
-		const maps = convertHistoryRoomToMaps(m, room, t, idOf);
+		const maps = convertHistoryRoomToMaps(m, correctRoomNames(room, editionOverride), t, idOf);
 		if (maps.length === 0) continue;
 
 		matchPatches[key] = { ...existingPatch, maps };
@@ -1243,7 +1249,8 @@ function loadTargetTournaments(dataDir: string, only?: string): Tournament[] {
 		const slug = file.replace(/\.json$/i, '');
 		if (only && slug !== only) continue;
 		const raw = JSON.parse(fs.readFileSync(path.join(dataDir, file), 'utf-8'));
-		tournaments.push(v.parse(TournamentSchema, raw));
+		const edition = loadEditionOverrideFile(path.join(dataDir, 'overrides', file));
+		tournaments.push(correctEditionPlayers(v.parse(TournamentSchema, raw), edition));
 	}
 	return tournaments;
 }

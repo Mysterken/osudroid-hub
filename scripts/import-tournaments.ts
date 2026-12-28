@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { TournamentSchema, type Tournament } from '../src/lib/models/tournament.ts';
 import {
 	applyTournamentOverrides,
+	correctEditionPlayers,
 	TournamentEditionOverrideSchema,
 	TournamentEntitiesOverrideSchema
 } from '../src/lib/models/tournamentOverrides.ts';
@@ -105,10 +106,6 @@ async function importSingleEdition(
 ): Promise<void> {
 	const spec = importer.meta;
 	const parsed = await importer.parse();
-	const rawTournament = buildRawTournament(spec, parsed);
-
-	await enricher.enrichTournament(rawTournament, fetchMissingPlayers);
-
 	const overridesDir = path.join(outDir, 'overrides');
 	const entitiesOverride = loadOptionalOverride(
 		path.join(overridesDir, 'entities.json'),
@@ -118,6 +115,10 @@ async function importSingleEdition(
 		path.join(overridesDir, `${spec.slug}.json`),
 		TournamentEditionOverrideSchema
 	);
+	const rawTournament = correctEditionPlayers(buildRawTournament(spec, parsed), editionOverride);
+
+	await enricher.enrichTournament(rawTournament, fetchMissingPlayers);
+
 	const mergedTournament = applyTournamentOverrides(
 		rawTournament,
 		entitiesOverride,

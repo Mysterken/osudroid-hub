@@ -4,7 +4,9 @@
  */
 import {
 	applyTournamentOverrides,
+	editionPlayersByName,
 	normalizeEntityKey,
+	type TournamentEditionOverride,
 	type TournamentEntitiesOverride
 } from '../../src/lib/models/tournamentOverrides.ts';
 import type {
@@ -225,14 +227,16 @@ export function finishedMisses(
 }
 
 /**
- * Player ids by name, from the edition's roster and then the player registry. Match room servers
- * number players their own way, so their ids are never used.
+ * Player ids by name: the edition's own players, its roster, then the player registry. Match room
+ * servers number players their own way, so their ids are never used.
  */
 export function rosterIds(
 	tournament: Tournament,
-	entities?: TournamentEntitiesOverride
+	entities?: TournamentEntitiesOverride,
+	edition?: TournamentEditionOverride
 ): (name: string) => number | undefined {
-	const merged = applyTournamentOverrides(tournament, entities);
+	const merged = applyTournamentOverrides(tournament, entities, edition);
+	const own = [...editionPlayersByName(edition).values()];
 	const roster = [
 		...merged.standings.flatMap((s) => s.players),
 		...(merged.matches ?? []).flatMap((m) => [...(m.playersA ?? []), ...(m.playersB ?? [])])
@@ -244,11 +248,23 @@ export function rosterIds(
 		}))
 	);
 	const ids = new Map<string, number>();
-	for (const { username, uid } of [...roster, ...registry]) {
+	for (const { username, uid } of [...own, ...roster, ...registry]) {
 		const name = username && normalizeEntityKey(username);
 		if (name && uid && !ids.has(name)) ids.set(name, uid);
 	}
 	return (name) => ids.get(normalizeEntityKey(name));
+}
+
+/** Gives a room's scores the names the edition's own players go by. */
+export function correctRoomNames<T extends { sessions: { scores: { userName: string }[] }[] }>(
+	room: T,
+	edition?: TournamentEditionOverride
+): T {
+	const players = editionPlayersByName(edition);
+	for (const score of room.sessions.flatMap((s) => s.scores)) {
+		score.userName = players.get(normalizeEntityKey(score.userName))?.username ?? score.userName;
+	}
+	return room;
 }
 
 /** The row written for a room score. A player the roster does not know gets no id. */
