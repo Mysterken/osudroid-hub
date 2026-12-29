@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { playUtils, type ModStats } from '#lib/utils/playUtils.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
@@ -385,7 +386,7 @@
 				<ul class="grid grid-cols-4 gap-2.5 text-center">
 					{#each ['XH', 'SH', 'X', 'S', 'A', 'B', 'C', 'D'] as grade (grade)}
 						<li class="rounded-lg bg-[#1E1E1E] py-2.5">
-							<LetterRank rank={grade} sx="text-xl font-extrabold" />
+							<LetterRank bright rank={grade} sx="text-xl font-extrabold" />
 							<div class="text-xs font-semibold text-gray-200">
 								{formatNumber(scanner.stats.grades[grade] ?? 0)}
 							</div>
@@ -397,12 +398,12 @@
 			<section class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-4 tablet-sm:p-5">
 				<h3 class="mb-3 text-sm font-bold text-white">{m.analytics_accuracy_breakdown()}</h3>
 				{#if totalHits > 0}
-					{@const hits = [
+					{const hits = $derived([
 						{ label: '300', count: hits300, bar: 'bg-blue-500' },
 						{ label: '100', count: hits100, bar: 'bg-green-500' },
 						{ label: '50', count: hits50, bar: 'bg-orange-500' },
 						{ label: m.miss(), count: hitsMiss, bar: 'bg-red-500' }
-					]}
+					])}
 					<div class="flex h-4 w-full overflow-hidden rounded-full" aria-hidden="true">
 						{#each hits as hit (hit.label)}
 							<div style="width: {(hit.count / totalHits) * 100}%" class={hit.bar}></div>
@@ -414,7 +415,7 @@
 						{#each hits as hit (hit.label)}
 							<li
 								class="flex cursor-help items-center justify-between gap-1.5"
-								use:tooltip={{ text: formatNumber(hit.count) }}
+								{@attach fromAction(tooltip, () => ({ text: formatNumber(hit.count) }))}
 							>
 								<span class="flex items-center gap-1.5 text-gray-200">
 									<span class="size-2.5 rounded-full {hit.bar}"></span>{hit.label}
@@ -453,7 +454,7 @@
 				{/if}
 				<ul class="space-y-3">
 					{#each topMods as [modName, stats] (modName)}
-						{@const icons = modsOf(modName)}
+						{const icons = $derived(modsOf(modName))}
 						<li>
 							<div class="flex items-center justify-between gap-2 text-xs">
 								<span class="mods flex flex-wrap items-center gap-0.5">

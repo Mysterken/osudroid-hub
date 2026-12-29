@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatDate, formatDateTime, formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -63,6 +64,7 @@
 	}}
 >
 	<LetterRank
+		bright
 		rank={play.MapRank || 'S'}
 		sx="flex size-11 shrink-0 items-center justify-center self-start rounded-md border border-[#3C3C3C] bg-[#1E1E1E] text-lg font-extrabold tablet-sm:self-center"
 	/>
@@ -70,8 +72,11 @@
 	<div class="min-w-0 desktop-sm:flex-1">
 		<h3 class="line-clamp-2 text-base leading-5 font-bold break-words text-white">{songTitle}</h3>
 		<div class="tablet-sm:flex tablet-sm:items-baseline tablet-sm:gap-2">
-			<p class="truncate text-xs text-gray-300">{songArtist}</p>
-			<p class="truncate text-xs font-semibold text-yellow-300">[{difficulty}]</p>
+			<!-- The difficulty gives way first: the artist keeps its width up to most of the line -->
+			<p class="truncate text-xs text-gray-300 tablet-sm:max-w-[70%] tablet-sm:shrink-0">
+				{songArtist}
+			</p>
+			<p class="truncate text-xs font-semibold text-yellow-300 tablet-sm:min-w-0">[{difficulty}]</p>
 		</div>
 		{#if variant === 'recent'}
 			<p class="hidden truncate text-xs text-gray-300 tablet-sm:block desktop-sm:hidden">
@@ -83,7 +88,7 @@
 	</div>
 
 	{#if variant === 'recent'}
-		<p class="hidden shrink-0 text-sm text-gray-300 desktop-sm:block">{scoreLine}</p>
+		<p class="hidden shrink-0 text-xs text-gray-300 desktop-sm:block">{scoreLine}</p>
 	{/if}
 
 	<div class="flex items-center gap-4 self-stretch desktop-sm:self-auto">
@@ -93,7 +98,7 @@
 		{#if variant === 'firsts'}
 			<p
 				class="hidden w-28 text-right text-xs text-gray-400 tablet-sm:block"
-				use:tooltip={{ text: fullDate }}
+				{@attach fromAction(tooltip, () => ({ text: fullDate }))}
 			>
 				{play.PlayedDate ? formatDate(play.PlayedDate) : m.unknown_date()}
 			</p>
@@ -101,13 +106,15 @@
 		<div class="flex min-w-20 flex-col items-end self-stretch tablet-sm:self-center">
 			{#if variant === 'recent'}
 				<p class="text-base font-extrabold text-white">{accuracy}</p>
-				<p class="text-xs text-gray-400" use:tooltip={{ text: fullDate }}>{shortDateTime}</p>
+				<p class="text-xs text-gray-400" {@attach fromAction(tooltip, () => ({ text: fullDate }))}>
+					{shortDateTime}
+				</p>
 			{:else}
 				<p class="text-base font-extrabold text-pink-400">{pp}</p>
 				<p class="text-xs text-gray-200">{accuracy}</p>
 				<p
 					class="mt-auto pt-2 text-xs text-gray-400 tablet-sm:hidden"
-					use:tooltip={{ text: fullDate }}
+					{@attach fromAction(tooltip, () => ({ text: fullDate }))}
 				>
 					{play.PlayedDate ? formatDate(play.PlayedDate) : m.unknown_date()}
 				</p>

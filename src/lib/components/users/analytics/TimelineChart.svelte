@@ -151,12 +151,16 @@
 		>
 			<SegmentedControl.Control class="flex">
 				<SegmentedControl.Indicator />
-				<SegmentedControl.Item value="plays" class="flex-1">
-					<SegmentedControl.ItemText>{m.timeline_playcount()}</SegmentedControl.ItemText>
+				<SegmentedControl.Item value="plays" class="flex-1 px-3 py-1">
+					<SegmentedControl.ItemText class="text-xs">
+						{m.timeline_playcount()}
+					</SegmentedControl.ItemText>
 					<SegmentedControl.ItemHiddenInput />
 				</SegmentedControl.Item>
-				<SegmentedControl.Item value="pp" class="flex-1">
-					<SegmentedControl.ItemText>{m.leaderboard_performance()}</SegmentedControl.ItemText>
+				<SegmentedControl.Item value="pp" class="flex-1 px-3 py-1">
+					<SegmentedControl.ItemText class="text-xs">
+						{m.leaderboard_performance()}
+					</SegmentedControl.ItemText>
 					<SegmentedControl.ItemHiddenInput />
 				</SegmentedControl.Item>
 			</SegmentedControl.Control>

@@ -22,6 +22,28 @@ export function formatPlacement(placement: string, locale: Locale = getLocale())
 	}
 }
 
+// The short codes of the archived sheets. "P'" is left as written: nothing says what it means.
+const PLACEMENT_CODES: [RegExp, (inputs: object, options: { locale: Locale }) => string][] = [
+	[/^(q|ql|qlf|qualify|qualifiers?)$/, m.placement_qualifiers],
+	[/^qualified$/, m.placement_qualified],
+	[/^unqualified$/, m.placement_unqualified],
+	[/^ro?64$/, m.placement_round_of_64],
+	[/^ro?32$/, m.placement_round_of_32],
+	[/^ro?16$/, m.placement_round_of_16],
+	[/^qf$/, m.placement_quarterfinals],
+	[/^sf$/, m.placement_semifinals],
+	[/^f$/, m.placement_finals],
+	[/^p$/, m.placement_participation],
+	[/^(ff|forfeit)$/, m.placement_forfeited],
+	[/^dq$/, m.placement_disqualified]
+];
+
+/** A placement with its code written out, where a player reads their own results. */
+export function formatPlacementFull(placement: string, locale: Locale = getLocale()): string {
+	const known = PLACEMENT_CODES.find(([pattern]) => pattern.test(placement.trim().toLowerCase()));
+	return known ? known[1]({}, { locale }) : formatPlacement(placement, locale);
+}
+
 /** Gold, silver or bronze by rank: an event may know its 2nd place but not its 1st. */
 export function podiumColor(rank: number): string {
 	if (rank === 1) return 'text-amber-400';

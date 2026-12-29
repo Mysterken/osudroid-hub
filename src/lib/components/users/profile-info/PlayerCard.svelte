@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatCompact, formatDate, formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import { tooltip } from '#lib/actions/tooltip.ts';
@@ -179,13 +180,19 @@
 					<dl class="mt-auto hidden px-4 pt-6 pb-4 text-sm @2xl:block">
 						<div class="flex justify-between gap-3 py-1">
 							<dt class="text-gray-200">{m.registered()}</dt>
-							<dd class="font-bold text-white" use:tooltip={{ text: dates.registeredExact }}>
+							<dd
+								class="font-bold text-white"
+								{@attach fromAction(tooltip, () => ({ text: dates.registeredExact }))}
+							>
 								{dates.registered}
 							</dd>
 						</div>
 						<div class="flex justify-between gap-3 py-1">
 							<dt class="text-gray-200">{m.last_login()}</dt>
-							<dd class="font-bold text-white" use:tooltip={{ text: dates.lastLoginExact }}>
+							<dd
+								class="font-bold text-white"
+								{@attach fromAction(tooltip, () => ({ text: dates.lastLoginExact }))}
+							>
 								{dates.lastLogin}
 							</dd>
 						</div>
@@ -195,25 +202,29 @@
 
 			<div class="min-w-0 p-4 desktop-sm:pt-5">
 				<dl
-					class="flex flex-wrap items-end justify-between gap-x-3 border-b border-white/15 pb-3 @2xl:justify-start @2xl:gap-x-10 desktop-sm:justify-between desktop-sm:gap-x-3"
+					class="grid grid-cols-[repeat(3,auto)] justify-between gap-x-3 border-b border-white/15 pb-3 @2xl:grid-cols-[repeat(2,auto)] @2xl:justify-start @2xl:gap-x-10 desktop-sm:grid-cols-[repeat(3,auto)] desktop-sm:justify-between desktop-sm:gap-x-3"
 				>
-					<div class="@2xl:w-full desktop-sm:w-auto">
+					<div
+						class="row-span-2 grid grid-rows-subgrid items-baseline @2xl:col-span-2 desktop-sm:col-span-1"
+					>
 						<dt class="text-xs text-gray-200">{ranks[0].label}</dt>
 						<dd class="text-4xl leading-tight font-extrabold text-white">
 							{rankText(ranks[0].value)}
 						</dd>
 					</div>
-					<div>
+					<div class="row-span-2 grid grid-rows-subgrid items-baseline">
 						<dt class="text-xs text-gray-200">{ranks[1].label}</dt>
-						<dd class="text-xl leading-loose font-bold text-white">{rankText(ranks[1].value)}</dd>
+						<dd class="text-xl leading-tight font-bold text-white">{rankText(ranks[1].value)}</dd>
 					</div>
-					<div>
+					<div class="row-span-2 grid grid-rows-subgrid items-baseline">
 						<dt class="text-xs text-gray-200">{m.leaderboard_performance()}</dt>
 						<dd
-							class="text-2xl leading-relaxed font-extrabold text-pink-400 {isSimulated
-								? 'opacity-80'
-								: ''}"
-							use:tooltip={{ text: isSimulated ? m.simulated_pp() : String(user.OverallPP) }}
+							class="text-2xl leading-tight font-extrabold {isSimulated
+								? 'text-pink-300 opacity-90'
+								: 'text-pink-400'}"
+							{@attach fromAction(tooltip, () => ({
+								text: isSimulated ? m.simulated_pp() : String(user.OverallPP)
+							}))}
 						>
 							{formatNumber(pp)}pp
 						</dd>
@@ -232,7 +243,7 @@
 						<dt class="text-xs text-gray-200">{m.profile_total_score()}</dt>
 						<dd
 							class="text-sm font-bold text-white"
-							use:tooltip={{ text: formatNumber(user.OverallScore) }}
+							{@attach fromAction(tooltip, () => ({ text: formatNumber(user.OverallScore) }))}
 						>
 							<span class="@2xl:hidden desktop-sm:inline">
 								{desktop.current
@@ -249,14 +260,17 @@
 							<dt class="text-xs text-gray-200">{m.registered()}</dt>
 							<dd
 								class="text-sm font-bold text-white"
-								use:tooltip={{ text: dates.registeredExact }}
+								{@attach fromAction(tooltip, () => ({ text: dates.registeredExact }))}
 							>
 								{dates.registered}
 							</dd>
 						</div>
 						<div class="hidden desktop-sm:block">
 							<dt class="text-xs text-gray-200">{m.last_login()}</dt>
-							<dd class="text-sm font-bold text-white" use:tooltip={{ text: dates.lastLoginExact }}>
+							<dd
+								class="text-sm font-bold text-white"
+								{@attach fromAction(tooltip, () => ({ text: dates.lastLoginExact }))}
+							>
 								{dates.lastLogin}
 							</dd>
 						</div>

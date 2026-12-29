@@ -2,7 +2,7 @@
 	import GradeBadge from '#lib/components/tournaments/GradeBadge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
-		formatPlacement,
+		formatPlacementFull,
 		formatStaffRole,
 		formatTournamentFormat
 	} from '#lib/utils/tournamentLabels.ts';
@@ -124,10 +124,10 @@
 									{:else}
 										{entry.participantCount
 											? m.placement_of_field({
-													placement: formatPlacement(entry.placement ?? ''),
+													placement: formatPlacementFull(entry.placement ?? ''),
 													total: entry.participantCount
 												})
-											: formatPlacement(entry.placement ?? '')}
+											: formatPlacementFull(entry.placement ?? '')}
 									{/if}
 								</span>
 								{#if entry.grade}

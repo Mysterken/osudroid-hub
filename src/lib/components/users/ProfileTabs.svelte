@@ -42,7 +42,7 @@
 	class="flex justify-between gap-1 overflow-x-auto border-b border-[#3C3C3C] tablet-sm:justify-start tablet-sm:gap-5"
 >
 	{#each tabs as tab (tab)}
-		{@const selected = tab === active}
+		{const selected = $derived(tab === active)}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- the current page with another query -->
 		<a
 			id="profile-tab-{tab}"

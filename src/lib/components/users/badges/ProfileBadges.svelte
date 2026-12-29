@@ -48,7 +48,7 @@
 		: `${badge.title} — ${badge.description}`}
 	<div
 		use:tooltip={{ text: tooltipText }}
-		class="group relative h-[40px] w-full rounded-lg overflow-hidden border border-white/15 shadow-sm transition-transform duration-150 hover:scale-[1.03] hover:border-white/40 select-none"
+		class="group relative h-[40px] w-full rounded-lg bg-[#16161c] overflow-hidden border border-white/15 shadow-sm transition-transform duration-150 hover:scale-[1.03] hover:border-white/40 select-none"
 		style={!badge.imageUrl
 			? `background: linear-gradient(120deg, ${badge.accentColor}2e 0%, #202028 55%, #16161c 100%); border-color: ${badge.accentColor}88; box-shadow: inset 0 0 14px ${badge.accentColor}26;`
 			: undefined}
@@ -71,7 +71,7 @@
 				/>
 				<div
 					class="absolute inset-0"
-					style="background: linear-gradient(95deg, rgba(16, 16, 22, 0.76) 0%, rgba(16, 16, 22, 0.42) 60%, rgba(16, 16, 22, 0.2) 100%);"
+					style="background: linear-gradient(95deg, rgba(16, 16, 22, 0.86) 0%, rgba(16, 16, 22, 0.8) 70%, rgba(16, 16, 22, 0.35) 100%);"
 				></div>
 			{/if}
 			<div class="relative z-10 h-full px-3 py-1 flex items-center text-left">
@@ -83,7 +83,7 @@
 					</p>
 					<p
 						class="text-[9px] font-bold uppercase tracking-wider truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] flex items-center gap-1"
-						style="color: {badge.accentColor};"
+						style="color: color-mix(in srgb, {badge.accentColor} 65%, white);"
 					>
 						<span
 							class="inline-block size-1.5 rounded-full shrink-0"

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { getColorFromRank } from '#lib/utils/colors.ts';
+	import { getBrightColorFromRank, getColorFromRank } from '#lib/utils/colors.ts';
 
-	let { sx, rank }: { sx: string; rank: string } = $props();
+	let { sx, rank, bright = false }: { sx: string; rank: string; bright?: boolean } = $props();
 	let letterRank = $derived(rank?.toUpperCase());
 
 	function getRankColor(rank: string): { color: string; displayLetter: string } {
@@ -19,9 +19,10 @@
 		return rankMap[rank] || { color: '#FFFFFF', displayLetter: rank };
 	}
 
-	const { color, displayLetter } = $derived(getRankColor(letterRank));
+	const grade = $derived(getRankColor(letterRank));
+	const color = $derived(bright && letterRank ? getBrightColorFromRank(letterRank) : grade.color);
 </script>
 
 <div class={sx} style="color: {color};">
-	{displayLetter}
+	{grade.displayLetter}
 </div>

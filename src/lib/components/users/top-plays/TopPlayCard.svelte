@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatDateTime, formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import blackCubePattern from '#lib/assets/backgrounds/black_cube_pattern.webp';
@@ -53,7 +54,8 @@
 
 	let backgroundImg = $derived(
 		beatmap?.beatmapset?.covers?.cover
-			? `linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), url(${beatmap.beatmapset.covers.cover})`
+			? // Darker behind the grade, so that its colour reads on any artwork
+				`linear-gradient(to right, rgba(0, 0, 0, 0.5) 3.5rem, transparent 7rem), linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), url(${beatmap.beatmapset.covers.cover})`
 			: `url(${blackCubePattern})`
 	);
 
@@ -93,6 +95,7 @@
 			}}
 		>
 			<LetterRank
+				bright
 				{rank}
 				sx="row-span-2 self-center text-center text-3xl font-extrabold desktop-sm:row-span-1"
 			/>
@@ -121,12 +124,15 @@
 			<div class="text-right">
 				<p
 					class="text-2xl leading-7 font-extrabold text-white desktop-sm:text-3xl desktop-sm:leading-9"
-					use:tooltip={{ text: pp?.toFixed(2) + 'pp' }}
+					{@attach fromAction(tooltip, () => ({ text: pp?.toFixed(2) + 'pp' }))}
 				>
 					{formattedPP}pp
 				</p>
 				<p class="text-xs text-gray-100 desktop-sm:hidden">{calculatedAccuracy}</p>
-				<p class="text-xs text-gray-200" use:tooltip={{ text: weighted.toFixed(2) + 'pp' }}>
+				<p
+					class="text-xs text-gray-200"
+					{@attach fromAction(tooltip, () => ({ text: weighted.toFixed(2) + 'pp' }))}
+				>
 					{m.weighted_pp({ pp: Math.round(weighted) })}
 				</p>
 			</div>

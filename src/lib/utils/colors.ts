@@ -74,3 +74,14 @@ export function getColorFromRank(rank: string): string {
 
 	return colorMap[normalizedRank] || '#FFFFFF';
 }
+
+/** Lighter grade colours, readable as text on the dark surfaces of the profile. */
+export function getBrightColorFromRank(rank: string): string {
+	const bright: Record<string, string> = {
+		A: '#4ADE80',
+		B: '#60A5FA',
+		C: '#C084FC',
+		D: '#F87171'
+	};
+	return bright[rank.toUpperCase().trim()] ?? getColorFromRank(rank);
+}
