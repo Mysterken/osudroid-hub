@@ -13,10 +13,13 @@
 		recentPlays,
 		itemsToShow = $bindable(5),
 		openModal,
+		showPp = true,
 		beatmaps = new SvelteMap<string, BeatmapExtended | null>()
 	}: {
 		recentPlays: ApiPlay[] | ScraperPlay[];
 		itemsToShow: number;
+		/** False where the plays' pp cannot be trusted. */
+		showPp?: boolean;
 		openModal: (beatmap: BeatmapExtended | null | undefined, play?: Play | null) => void;
 		beatmaps?: Map<string, BeatmapExtended | null>;
 	} = $props();
@@ -75,7 +78,7 @@
 			{group.month}
 		</h3>
 		{#each group.plays as play, i (i)}
-			<PlayRow {play} beatmap={beatmaps.get(beatmapKey(play))} onopen={() => open(play)} />
+			<PlayRow {play} {showPp} beatmap={beatmaps.get(beatmapKey(play))} onopen={() => open(play)} />
 		{/each}
 	{/each}
 

@@ -11,27 +11,45 @@ export function shownMods(mods: Mod[]): string[] {
 	];
 }
 
-/**
- * Icon width on a phone, or on a wider card. A phone card crowded with mods shrinks them a little.
- */
+/** Icon width on a phone, or on a wider card. */
 export function modIconWidth(mods: Mod[], wide: boolean): number {
 	if (wide) return 34;
-	return shownMods(mods).length > 3 ? 24 : 28;
+	return shownMods(mods).length > 3 ? 26 : 28;
 }
 
-/** How much of an icon stays in view at the most overlap, and the room a speed box takes. */
-export const MOD_STEP = 9;
-const BOX = 42;
+/** The smallest an icon gets before a phone card wraps its strip. */
+const MIN_ICON = 16;
+/** The width a speed box draws at: `x1.5`, or wider with two decimals, padded more on a wide card. */
+const boxWidth = (label: string, wide: boolean) => (label.length > 4 ? 39 : 32) + (wide ? 4 : 0);
 
-function rowWidth(mods: Mod[], step: number): number {
+/** Icons never touch: the space between two of them. */
+export const modGap = (wide: boolean) => (wide ? 5 : 4);
+/** A phone row too full even at the smallest icons closes up to this. */
+const MIN_GAP = 2;
+
+/** The width of a row of mods, from the width of one icon and of one gap. */
+function rowWidth(mods: Mod[], wide: boolean, icon: number, gap: number): number {
 	const shown = shownMods(mods);
-	const boxes = shown.filter((name) => name.startsWith('x')).length;
-	const icons = shown.length - boxes;
-	return (icons ? modIconWidth(mods, false) + (icons - 1) * step : 0) + boxes * BOX;
+	if (!shown.length) return 0;
+	const boxes = shown.filter((name) => name.startsWith('x'));
+	return (
+		(shown.length - boxes.length) * icon +
+		boxes.reduce((total, name) => total + boxWidth(name, wide), 0) +
+		(shown.length - 1) * gap
+	);
 }
 
-/** The least width in px a phone's row takes once its icons overlap as far as they may. */
-export const modRowMinWidth = (mods: Mod[]) => rowWidth(mods, MOD_STEP);
+/** The width in px of a row of mods at full size. */
+export const modRowWidth = (mods: Mod[], wide: boolean) =>
+	rowWidth(mods, wide, modIconWidth(mods, wide), modGap(wide));
 
-/** The width in px it takes with room to spare. */
-export const modRowFullWidth = (mods: Mod[]) => rowWidth(mods, modIconWidth(mods, false) - 4);
+/** The least width in px a phone card gives a row of mods. */
+export const modRowMinWidth = (mods: Mod[]) => rowWidth(mods, false, MIN_ICON, MIN_GAP);
+
+/** The gap as CSS: on a phone the icons shrink first, the gaps only once icons are smallest. */
+export function modGapStyle(mods: Mod[], wide: boolean): string {
+	const gaps = shownMods(mods).length - 1;
+	if (wide || gaps < 1) return `${modGap(wide)}px`;
+	const solid = rowWidth(mods, false, MIN_ICON, 0);
+	return `clamp(${MIN_GAP}px, calc((100% - ${solid}px) / ${gaps}), ${modGap(wide)}px)`;
+}

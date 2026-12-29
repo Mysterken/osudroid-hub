@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ModIcon from '#lib/components/ui/ModIcon.svelte';
-	import { MOD_STEP, modIconWidth, shownMods } from '#lib/utils/modRow.ts';
+	import { modGapStyle, modIconWidth, shownMods } from '#lib/utils/modRow.ts';
 
 	let {
 		mods,
@@ -12,26 +12,20 @@
 	let width = $derived(modIconWidth(mods, wide));
 </script>
 
-<!-- One line always: the icons overlap when the room runs out, the last one stays whole -->
+<!-- Never touching: when the room runs out the icons get smaller, the speed box stays readable -->
 {#if shown.length > 0}
 	<span
-		class="mods flex min-w-0 items-center {className}"
-		style="--icon: {width}px; --step: {wide ? width - 5 : MOD_STEP}px"
+		class="mods flex min-w-0 items-center justify-end {className}"
+		style="column-gap: {modGapStyle(mods, wide)}"
 	>
 		{#each shown as mod, i (i)}
 			{#if mod.startsWith('x')}
-				<span class="shrink-0 [&>div]:ml-0 {wide ? 'pl-1 [&>div]:px-1' : 'pl-0.5 [&>div]:px-0.5'}">
+				<span class="shrink-0 [&>div]:ml-0 {wide ? '[&>div]:px-1' : '[&>div]:px-0.5'}">
 					<ModIcon {mod} />
 				</span>
 			{:else}
-				<span
-					class="flex min-w-(--step) shrink basis-[calc(var(--icon)-4px)] last-of-type:shrink-0 last-of-type:basis-(--icon) {shown[
-						i + 1
-					]?.startsWith('x') || i === shown.length - 1
-						? 'shrink-0! basis-(--icon)!'
-						: ''}"
-				>
-					<span class="w-(--icon) shrink-0"><ModIcon size={width} {mod} /></span>
+				<span class="flex min-w-0 shrink [&>img]:w-full" style="width: {width}px">
+					<ModIcon size={width} {mod} />
 				</span>
 			{/if}
 		{/each}

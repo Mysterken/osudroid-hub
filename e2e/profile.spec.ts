@@ -11,16 +11,22 @@ const DARK_PIXEL = Buffer.from(
 );
 
 /** A player with one play for each title; `cover` null means they have none. */
-async function mockProfile(page: Page, cover: Buffer | null, titles = ['Test Song'], pp = 100) {
+async function mockProfile(
+	page: Page,
+	cover: Buffer | null,
+	titles = ['Test Song'],
+	pp = 100,
+	{ source = 'api', mapPP = [] as number[], mods = ['HD'] } = {}
+) {
 	const plays = titles.map((title, i) => ({
 		Filename: `Test Artist - ${title} (Mapper) [Insane].osu`,
-		Mods: ['HD'],
+		Mods: mods,
 		MapScore: 1,
 		MapCombo: 1,
 		MapRank: 'S',
 		MapMiss: 0,
 		MapAccuracy: 0.99,
-		MapPP: 100,
+		MapPP: mapPP[i] ?? 100,
 		PlayedDate: '2026-01-15T12:00:00.000Z',
 		Hash: String(i).repeat(32),
 		ScoreId: i + 1
@@ -38,7 +44,7 @@ async function mockProfile(page: Page, cover: Buffer | null, titles = ['Test Son
 	await page.route(`**/api/users/${PLAYER}`, (route) =>
 		route.fulfill({
 			json: {
-				Source: 'api',
+				Source: source,
 				UserId: PLAYER,
 				Username: 'TabTester',
 				Region: 'fr',
@@ -177,6 +183,8 @@ test.describe('player profile', () => {
 		const rows = await read('.recent-play');
 		expect(rows.map((row) => row.cut)).toEqual([false, false, false, false]);
 		expect(rows[0].height).toBe(92);
+		// Two lines of title fit too, with the difficulty on its own line
+		expect(rows[1].height).toBe(92);
 		const sideways = await page.evaluate(
 			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 		);
@@ -272,5 +280,77 @@ test.describe('player profile', () => {
 		await expect(performance).toContainText('—');
 		await expect(performance).toContainText('Estimated performance is not available');
 		await expect(performance).not.toContainText('pp');
+	});
+
+	// How far the middle of the accuracy and pp stands from the middle of its row
+	const figures = (page: Page) =>
+		page.locator('.recent-play').evaluateAll((rows) =>
+			rows.map((row) => {
+				const box = row.getBoundingClientRect();
+				// The narrow and the wide row each have their own; one of them is hidden
+				const pair = [...row.querySelectorAll('.figures')].find((e) => e.getClientRects().length)!;
+				const shown = [...pair.children].map((child) => child.getBoundingClientRect());
+				const top = shown[0].top;
+				const bottom = shown.at(-1)!.bottom;
+				return {
+					text: [...pair.children].map((child) => child.textContent!.trim()),
+					off: Math.abs((top + bottom) / 2 - (box.top + box.bottom) / 2),
+					height: Math.round(box.height)
+				};
+			})
+		);
+
+	for (const { width, mods } of [
+		{ width: 390, mods: ['HD'] },
+		{ width: 390, mods: [] },
+		{ width: 1280, mods: ['HD'] },
+		{ width: 1280, mods: [] }
+	]) {
+		test(`a recent row centres accuracy and pp at ${width}px with ${mods.length} mods`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			const titles = ['Ranked', 'Not ranked', 'A long title which makes the row grow '.repeat(4)];
+			await mockProfile(page, null, titles, 100, { mapPP: [123.6, 0, 0], mods });
+			await page.goto(`/users/${PLAYER}?tab=recent`);
+			await expect(page.locator('.recent-play')).toHaveCount(3);
+
+			const rows = await figures(page);
+			expect(rows.map((row) => row.text)).toEqual([['99.00%', '124pp'], ['99.00%'], ['99.00%']]);
+			for (const row of rows) expect(row.off).toBeLessThanOrEqual(1);
+			// The pp does not change the height of a row
+			expect(rows[1].height).toBe(rows[0].height);
+			await expect(page.locator('.recent-play').nth(1)).not.toContainText(/pp|Unranked|—/);
+		});
+	}
+
+	test('recent rows show no pp when the page was read from the website', async ({ page }) => {
+		await mockProfile(page, null, ['Test Song'], 100, { source: 'scraper' });
+		await page.goto(`/users/${PLAYER}?tab=recent`);
+		await expect(page.locator('.recent-play')).toBeVisible();
+
+		expect((await figures(page))[0].text).toEqual(['99.00%']);
+	});
+
+	test('mod icons never touch, even crowded on a phone', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 800 });
+		await mockProfile(page, null, ['A title which needs a second line on a phone'], 100, {
+			mods: ['HD', 'HR', 'DT', 'FL', 'x1.55']
+		});
+
+		for (const [address, row] of [
+			[`/users/${PLAYER}`, '.top-play'],
+			[`/users/${PLAYER}?tab=recent`, '.recent-play']
+		]) {
+			await page.goto(address);
+			await expect(page.locator(`${row} .mods:visible`)).toBeVisible();
+			const boxes = await page
+				.locator(`${row} .mods:visible > *`)
+				.evaluateAll((all) => all.map((mod) => mod.getBoundingClientRect().toJSON()));
+			expect(boxes).toHaveLength(5);
+			for (let i = 1; i < boxes.length; i++) {
+				expect(boxes[i].left - boxes[i - 1].right).toBeGreaterThanOrEqual(1.9);
+			}
+		}
 	});
 });

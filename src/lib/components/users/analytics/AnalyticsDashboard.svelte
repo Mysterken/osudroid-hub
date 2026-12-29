@@ -457,7 +457,7 @@
 						{const icons = $derived(modsOf(modName))}
 						<li>
 							<div class="flex items-center justify-between gap-2 text-xs">
-								<span class="mods flex flex-wrap items-center gap-0.5">
+								<span class="mods flex flex-wrap items-center gap-1 tablet-sm:gap-[5px]">
 									{#each icons as mod (mod)}
 										{#if ICON_MODS.includes(mod) || mod.startsWith('x')}
 											<span class="contents [&>img]:w-7 tablet-sm:[&>img]:w-[34px]">

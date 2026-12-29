@@ -6,7 +6,7 @@
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
 	import { fitStyle, textEms, wrapEms } from '#lib/utils/textFit.ts';
-	import { modRowMinWidth } from '#lib/utils/modRow.ts';
+	import { modRowMinWidth, modRowWidth } from '#lib/utils/modRow.ts';
 	import ModRow from '#lib/components/users/ModRow.svelte';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
@@ -50,8 +50,6 @@
 		m.miss_count({ count: miss })
 	]);
 	let scoreLine = $derived(scoreParts.join(' / '));
-	// Without the spaces in a strip, where every pixel counts
-	let stripScore = $derived(scoreParts.join('/'));
 	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
 	let formattedPP = $derived(`${pp ? Math.round(pp) : 0}pp`);
 	let weighted = $derived(playUtils.calculateRawPP(pp, index + 1));
@@ -63,14 +61,16 @@
 	let cover = $derived(beatmap?.beatmapset?.covers?.cover);
 	let artwork = $derived(cover ? `url(${cover})` : `url(${blackCubePattern})`);
 
-	// What the rest of a phone's strip takes, so that the score line gets exactly what is left
+	// What stands beside the score line in a phone's strip, mods at their smallest: the line keeps
+	// its size for as long as the icons can give way
 	let stripRest = $derived(
 		Math.ceil(
-			12 + // padding
-				12 + // gaps
-				textEms(rank ?? '', true) * 19 +
-				textEms(calculatedAccuracy) * 11 +
-				textEms(formattedPP, true) * 15 +
+			16 + // padding
+				10 + // after the mods
+				6 + // before the accuracy
+				12 + // before the pp
+				textEms(calculatedAccuracy, true) * 12 +
+				textEms(formattedPP, true) * 16 +
 				modRowMinWidth(mods)
 		)
 	);
@@ -92,7 +92,7 @@
 </script>
 
 <div
-	class="top-play relative grid h-full min-h-[102px] cursor-pointer grid-rows-[1fr_auto] overflow-hidden rounded-lg border border-[#555] bg-[#3d3d3d] text-left [text-shadow:1px_1px_2px_rgba(0,0,0,0.6)] @min-[39rem]/list:min-h-[120px] @min-[39rem]/list:grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] @min-[39rem]/list:grid-rows-1 @min-[39rem]/list:items-center @min-[39rem]/list:gap-x-3 @min-[39rem]/list:pr-4"
+	class="top-play relative grid h-full min-h-[102px] cursor-pointer grid-rows-[1fr_auto] overflow-hidden rounded-lg border border-[#E5E5E5] bg-[#E5E5E5] text-left [text-shadow:1px_1px_2px_rgba(0,0,0,0.6)] @min-[39rem]/list:min-h-[120px] @min-[39rem]/list:grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] @min-[39rem]/list:grid-rows-1 @min-[39rem]/list:items-center @min-[39rem]/list:gap-x-3 @min-[39rem]/list:bg-[#3d3d3d] @min-[39rem]/list:pr-4"
 	role="button"
 	tabindex="0"
 	onclick={open}
@@ -102,17 +102,36 @@
 		open();
 	}}
 >
-	<!-- Behind the upper part of a narrow card, behind the whole of a wide one -->
+	<!-- The upper part of a narrow card, the whole of a wide one -->
 	<div
-		class="absolute inset-x-0 top-0 bottom-[30px] bg-cover bg-center @min-[39rem]/list:bottom-0"
-		style="background-image: linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), {artwork};"
-		aria-hidden="true"
-	></div>
-	<!-- Darker behind the grade, so that its colour reads on any artwork -->
-	<div
-		class="absolute inset-y-0 left-0 hidden w-32 bg-linear-to-r from-black/50 from-50% to-transparent @min-[39rem]/list:block"
-		aria-hidden="true"
-	></div>
+		class="relative col-start-1 row-start-1 flex min-w-0 items-center self-stretch @min-[39rem]/list:contents"
+	>
+		<div
+			class="absolute inset-0 bg-cover bg-center"
+			style="background-image: linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), {artwork};"
+			aria-hidden="true"
+		></div>
+		<!-- Darker behind the grade, so that its colour reads on any artwork -->
+		<div
+			class="absolute inset-y-0 left-0 hidden w-32 bg-linear-to-r from-black/50 from-50% to-transparent @min-[39rem]/list:block"
+			aria-hidden="true"
+		></div>
+
+		<LetterRank
+			bright
+			{rank}
+			sx="relative ml-9 w-7 shrink-0 text-center text-[26px] leading-none font-bold [text-shadow:0_1px_4px_rgba(0,0,0,0.8)] @min-[39rem]/list:ml-0 @min-[39rem]/list:w-auto @min-[39rem]/list:text-4xl @min-[39rem]/list:leading-normal @min-[39rem]/list:font-extrabold @min-[46rem]/list:text-5xl"
+		/>
+
+		<div
+			class="relative min-w-0 flex-1 py-0.5 pr-2 pl-2.5 [container-type:inline-size] @min-[39rem]/list:px-0 @min-[39rem]/list:py-2"
+			style={widths}
+		>
+			<h3 class="title font-bold wrap-anywhere text-white">{songTitle}</h3>
+			<p class="artist wrap-anywhere text-gray-200">{songArtist}</p>
+			<p class="difficulty font-semibold wrap-anywhere text-yellow-300">[{difficulty}]</p>
+		</div>
+	</div>
 
 	<span
 		class="counter absolute top-0 left-0 z-10 flex size-[22px] items-center justify-center rounded-br-md bg-[#E5E5E5] text-xs font-bold text-black [text-shadow:none] @min-[39rem]/list:size-7 @min-[39rem]/list:text-sm"
@@ -120,44 +139,52 @@
 		{index + 1}
 	</span>
 
-	<LetterRank
-		bright
-		{rank}
-		sx="relative hidden text-center text-4xl font-extrabold @min-[39rem]/list:block @min-[46rem]/list:text-5xl"
-	/>
-
+	<!-- Narrow card. A strip too crowded for one line puts the accuracy and pp under the rest -->
 	<div
-		class="relative min-w-0 self-center py-px pr-2 pl-7 [container-type:inline-size] @min-[39rem]/list:px-0 @min-[39rem]/list:py-2"
-		style={widths}
+		class="strip relative flex min-h-[30px] min-w-0 flex-wrap items-center gap-x-1.5 bg-[#E5E5E5] px-2 whitespace-nowrap text-black [text-shadow:none] [container-type:inline-size] phone-lg:px-3 @min-[39rem]/list:hidden"
 	>
-		<h3 class="title font-bold wrap-anywhere text-white">{songTitle}</h3>
-		<p class="artist wrap-anywhere text-gray-200">{songArtist}</p>
-		<p class="difficulty font-semibold wrap-anywhere text-yellow-300">[{difficulty}]</p>
-	</div>
-
-	<!-- Narrow card -->
-	<div
-		class="strip relative flex h-[30px] min-w-0 items-center gap-[3px] border-t border-[#555] bg-[#3d3d3d] px-1.5 whitespace-nowrap [container-type:inline-size] phone-lg:gap-1.5 phone-lg:px-2 @min-[39rem]/list:hidden"
-	>
-		<LetterRank bright {rank} sx="shrink-0 text-[19px] font-bold" />
-		<ModRow {mods} />
-		<p
-			class="shrink-0 text-[length:clamp(10px,(100cqi-var(--rest))/var(--ems),11px)] text-gray-200 tabular-nums"
-			style="{fitStyle([stripScore])}; --rest: {stripRest}px"
+		<!-- Wraps only once the icons at their smallest and the score at its smallest do not fit -->
+		<div
+			class="flex flex-1 items-center"
+			style="{fitStyle([scoreLine])}; flex-basis: calc({modRowMinWidth(
+				mods
+			)}px + 12px + var(--ems) * 10px)"
 		>
-			{stripScore}
+			{#if modRowMinWidth(mods) > 0}
+				<span
+					class="mr-2.5 flex w-0 grow"
+					style="min-width: {modRowMinWidth(mods)}px; max-width: {modRowWidth(mods, false)}px"
+				>
+					<ModRow {mods} class="w-full !justify-start" />
+				</span>
+			{/if}
+			<p
+				class="score shrink-0 text-[length:clamp(10px,(100cqi-var(--rest))/var(--ems),11px)] text-[#505050] tabular-nums"
+				style="--rest: {stripRest}px"
+			>
+				{scoreLine}
+			</p>
+		</div>
+		<p class="ml-auto flex shrink-0 items-baseline gap-3">
+			<span class="accuracy text-[12px] font-semibold">{calculatedAccuracy}</span>
+			<span class="pp text-[16px] font-bold">{formattedPP}</span>
 		</p>
-		<p class="ml-auto shrink-0 text-[11px] text-gray-200 phone-lg:text-xs">{calculatedAccuracy}</p>
-		<p class="shrink-0 text-[15px] font-extrabold text-white phone-lg:text-base">{formattedPP}</p>
 	</div>
 
 	<!-- Wide card -->
 	<div class="relative hidden flex-col items-end gap-1 whitespace-nowrap @min-[39rem]/list:flex">
 		<div class="flex items-center gap-2">
-			<ModRow {mods} wide />
+			<span
+				class="flex justify-end"
+				style="width: min({modRowWidth(mods, true)}px, max(190px, 34cqi))"
+			>
+				<ModRow {mods} wide class="w-full" />
+			</span>
 			<p class="text-base font-bold text-white">{calculatedAccuracy}</p>
 		</div>
-		<p class="text-xs text-gray-200 tabular-nums @min-[46rem]/list:text-[13px]">{scoreLine}</p>
+		<p class="score text-xs text-gray-200 tabular-nums @min-[46rem]/list:text-[13px]">
+			{scoreLine}
+		</p>
 	</div>
 	<p
 		class="relative hidden min-w-20 text-right text-[28px] leading-10 font-extrabold whitespace-nowrap text-white @min-[39rem]/list:block @min-[46rem]/list:min-w-28 @min-[46rem]/list:text-[34px]"

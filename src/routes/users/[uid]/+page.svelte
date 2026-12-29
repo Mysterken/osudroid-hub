@@ -461,6 +461,7 @@
 								<RecentPlays
 									recentPlays={user.Last50Scores}
 									bind:itemsToShow={recentPlaysToShow}
+									showPp={user.Source !== 'scraper'}
 									{beatmaps}
 									{openModal}
 								/>

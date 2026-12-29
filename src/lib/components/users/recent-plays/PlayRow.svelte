@@ -6,7 +6,7 @@
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
 	import { fitStyle, textEms, wrapEms } from '#lib/utils/textFit.ts';
-	import { modRowFullWidth, modRowMinWidth } from '#lib/utils/modRow.ts';
+	import { modRowMinWidth, modRowWidth } from '#lib/utils/modRow.ts';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
 	import ModRow from '#lib/components/users/ModRow.svelte';
 	import type { Play } from '#lib/models/play.ts';
@@ -16,12 +16,15 @@
 		play,
 		beatmap,
 		variant = 'recent',
+		showPp = true,
 		onopen
 	}: {
 		play: Play;
 		beatmap?: BeatmapExtended | null;
-		/** `recent` shows when; `firsts` shows the pp and the day. */
+		/** `recent` shows when; `firsts` shows the day. */
 		variant?: 'recent' | 'firsts';
+		/** False where the play's own pp cannot be trusted. */
+		showPp?: boolean;
 		onopen: () => void;
 	} = $props();
 
@@ -54,12 +57,23 @@
 		m.miss_count({ count: play.MapMiss })
 	]);
 	let scoreLine = $derived(scoreParts.join(' / '));
-	// Without the spaces on a phone, where every pixel counts
-	let compactScore = $derived(scoreParts.join('/'));
-	// What stands beside the score line on a phone: gaps, mods and date
-	let lineRest = $derived(Math.ceil(10 + textEms(when) * 10.5 + modRowFullWidth(play.Mods)));
 	let fullDate = $derived(play.PlayedDate ? formatDateTime(play.PlayedDate) : '');
-	let pp = $derived(play.MapPP && play.MapPP > 0 ? `${Math.round(play.MapPP)}pp` : m.unranked());
+	// Only the play's own figure: nothing is estimated, and no dash stands in for a missing one
+	let pp = $derived(showPp && play.MapPP && play.MapPP > 0 ? `${Math.round(play.MapPP)}pp` : null);
+	let modsWidth = $derived(modRowWidth(play.Mods, false));
+	// About what the column under the mods takes on a phone: mods wider than it reach over the title
+	let sideWidth = $derived(
+		Math.floor(
+			Math.max(textEms(accuracy, true) * 17, textEms(pp ?? '', true) * 14, textEms(when) * 11)
+		)
+	);
+	// The icons give way before a title needs a third line: `content` is the row without its art
+	let titleWidth = $derived(Math.ceil(wrapEms(2, [songTitle, true]) * 15));
+	const room = (content: string) =>
+		`max(${modRowMinWidth(play.Mods)}px, min(${modsWidth}px, ${content} - ${32 + titleWidth}px))`;
+	let modsRoom = $derived(room('100cqi'));
+	// The same seen from the title, whose box is the row less the figures, the gap and the padding
+	let reach = $derived(`max(0px, ${room(`100cqi + ${sideWidth + 24}px`)} - ${sideWidth - 6}px)`);
 
 	let widths = $derived(
 		[
@@ -71,10 +85,27 @@
 	);
 </script>
 
+{#snippet figures()}
+	<div class="figures flex flex-col items-end whitespace-nowrap tabular-nums">
+		<p
+			class="accuracy text-[17px] leading-[18px] font-bold text-black @min-[39rem]/list:text-[22px] @min-[39rem]/list:leading-6"
+		>
+			{accuracy}
+		</p>
+		{#if pp}
+			<p
+				class="pp text-[14px] leading-[15px] font-bold text-[#3A3A3A] @min-[39rem]/list:text-[17px] @min-[39rem]/list:leading-5"
+			>
+				{pp}
+			</p>
+		{/if}
+	</div>
+{/snippet}
+
 <div
 	class="{variant === 'recent'
 		? 'recent-play'
-		: 'first-place'} flex min-h-[92px] cursor-pointer overflow-hidden rounded-lg border border-[#555] bg-[#383838] text-left transition-colors hover:border-pink-400 @min-[39rem]/list:min-h-[88px]"
+		: 'first-place'} flex min-h-[92px] cursor-pointer overflow-hidden rounded-lg bg-[#E5E5E5] text-left transition-colors hover:bg-[#c9c9c9] @min-[39rem]/list:min-h-[88px]"
 	role="button"
 	tabindex="0"
 	onclick={onopen}
@@ -108,81 +139,72 @@
 		/>
 	</div>
 
-	<div
-		class="flex min-w-0 flex-1 flex-col justify-center px-2 @min-[39rem]/list:flex-row @min-[39rem]/list:items-center @min-[39rem]/list:justify-start @min-[39rem]/list:gap-4 @min-[39rem]/list:px-4 @min-[39rem]/list:py-1"
-		style={widths}
-	>
-		<div class="min-w-0 @min-[39rem]/list:flex-1">
-			<div class="flex items-start gap-2">
-				<div class="min-w-0 flex-1 [container-type:inline-size]">
-					<h3 class="title font-bold wrap-anywhere text-white">{songTitle}</h3>
+	<!-- The same space above and below, so that what is centred here is centred in the row -->
+	<div class="flex min-w-0 flex-1 [container-type:inline-size]">
+		<div
+			class="flex min-w-0 flex-1 gap-2 px-2 py-1 phone-lg:px-3 @min-[39rem]/list:items-center @min-[39rem]/list:gap-3 @min-[39rem]/list:pr-4 @min-[39rem]/list:pl-4 @min-[46rem]/list:pr-8"
+			style={widths}
+		>
+			<div class="flex min-w-0 flex-1 flex-col justify-center">
+				<div class="title-room [container-type:inline-size]" style="--reach: {reach}">
+					<h3 class="title font-bold wrap-anywhere text-black">{songTitle}</h3>
 				</div>
-				<p class="shrink-0 text-sm leading-[18px] font-extrabold @min-[39rem]/list:hidden">
-					{#if variant === 'recent'}
-						<span class="text-white">{accuracy}</span>
-					{:else}
-						<span class="text-pink-300">{pp}</span>
-					{/if}
+				<div class="[container-type:inline-size]">
+					<p class="artist wrap-anywhere text-[#3A3A3A]">{songArtist}</p>
+				</div>
+				<div class="[container-type:inline-size]">
+					<p class="difficulty font-semibold wrap-anywhere text-[#505050]">[{difficulty}]</p>
+				</div>
+				<div class="[container-type:inline-size] @min-[39rem]/list:hidden">
+					<p
+						class="score text-[length:clamp(10px,100cqi/var(--ems),11px)] leading-[14px] whitespace-nowrap text-[#505050] tabular-nums"
+						style={fitStyle([scoreLine])}
+					>
+						{scoreLine}
+					</p>
+				</div>
+			</div>
+
+			<!-- Narrow row: equal space above and below the figures keeps them in the middle -->
+			<div
+				class="grid shrink-0 grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] justify-items-end @min-[39rem]/list:hidden"
+			>
+				<div class="relative w-0 self-start justify-self-end">
+					<span class="absolute top-0 right-0 flex justify-end" style="width: {modsRoom}">
+						<ModRow mods={play.Mods} class="w-full" />
+					</span>
+				</div>
+				<div class="row-start-2">
+					{@render figures()}
+				</div>
+				<p
+					class="row-start-3 self-end text-[11px] leading-[14px] whitespace-nowrap text-[#505050]"
+					{@attach fromAction(tooltip, () => ({ text: fullDate }))}
+				>
+					{when}
 				</p>
 			</div>
-			<div class="flex items-start gap-2">
-				<div class="min-w-0 flex-1 [container-type:inline-size]">
-					<p class="artist wrap-anywhere text-gray-200">{songArtist}</p>
-				</div>
-				{#if variant === 'firsts'}
-					<p class="shrink-0 text-xs leading-[15px] text-gray-200 @min-[39rem]/list:hidden">
-						{accuracy}
-					</p>
-				{/if}
-			</div>
-			<div class="[container-type:inline-size]">
-				<p class="difficulty font-semibold wrap-anywhere text-yellow-300">[{difficulty}]</p>
-			</div>
-		</div>
 
-		<!-- Wide row -->
-		<div class="hidden shrink-0 flex-col items-end whitespace-nowrap @min-[39rem]/list:flex">
-			<div class="flex items-center gap-2">
-				<ModRow mods={play.Mods} wide />
-				<p class="text-base font-extrabold text-white">{accuracy}</p>
-				{#if variant === 'firsts'}
-					<p class="min-w-14 text-right text-base font-extrabold text-pink-300">{pp}</p>
-				{/if}
-			</div>
-			<p class="text-xs leading-[18px] text-gray-200 tabular-nums">{scoreLine}</p>
-			<p
-				class="text-xs leading-4 text-gray-300"
-				{@attach fromAction(tooltip, () => ({ text: fullDate }))}
-			>
-				{when}
-			</p>
-		</div>
-
-		<!-- Narrow row. A line too crowded for one lets the date drop below -->
-		<div
-			class="line mt-[3px] flex min-h-5 flex-wrap items-baseline gap-x-1 whitespace-nowrap text-gray-300 [container-type:inline-size] @min-[39rem]/list:hidden"
-		>
-			<!-- The icons close up before anything drops to a second line -->
-			{#if modRowMinWidth(play.Mods) > 0}
+			<!-- Wide row -->
+			<div class="hidden shrink-0 flex-col items-end whitespace-nowrap @min-[39rem]/list:flex">
 				<span
-					class="flex max-w-max min-w-(--mods) grow basis-0 self-center"
-					style="--mods: {modRowMinWidth(play.Mods)}px"
+					class="flex justify-end"
+					style="width: min({modRowWidth(play.Mods, true)}px, max(180px, 36cqi))"
 				>
-					<ModRow mods={play.Mods} />
+					<ModRow mods={play.Mods} wide class="w-full" />
 				</span>
-			{/if}
-			<p
-				class="shrink-0 text-[length:clamp(10px,(100cqi-var(--rest))/var(--ems),11px)] text-gray-200 tabular-nums"
-				style="{fitStyle([compactScore])}; --rest: {lineRest}px"
-			>
-				{compactScore}
-			</p>
-			<p
-				class="ml-auto shrink-0 text-[10px] leading-3"
-				{@attach fromAction(tooltip, () => ({ text: fullDate }))}
-			>
-				{when}
-			</p>
+				<p class="score text-[13px] leading-[18px] text-[#505050] tabular-nums">{scoreLine}</p>
+				<p
+					class="text-[13px] leading-[18px] text-[#505050]"
+					{@attach fromAction(tooltip, () => ({ text: fullDate }))}
+				>
+					{when}
+				</p>
+			</div>
+			<!-- 24px from the column on its left, though the title may come closer to that one -->
+			<div class="ml-3 hidden shrink-0 @min-[39rem]/list:block">
+				{@render figures()}
+			</div>
 		</div>
 	</div>
 </div>
@@ -196,6 +218,12 @@
 		--fit: calc(100cqi / var(--t2));
 		font-size: min(15px, var(--fit) + max(0px, (13px - var(--fit)) * 1000));
 		line-height: 18px;
+	}
+
+	/* Mods wider than the column under them reach over the title's line */
+	.title-room .title {
+		max-width: calc(100% - var(--reach));
+		--fit: calc((100cqi - var(--reach)) / var(--t2));
 	}
 
 	.artist,
@@ -214,14 +242,15 @@
 	}
 
 	@container list (min-width: 39rem) {
-		.title {
-			font-size: 17px;
+		.title-room .title {
+			max-width: none;
+			font-size: 18px;
 			line-height: 22px;
 		}
 
 		.artist,
 		.difficulty {
-			font-size: 13px;
+			font-size: 14px;
 			line-height: 18px;
 		}
 	}
