@@ -110,7 +110,7 @@ test.describe('medals', () => {
 		).toBeVisible();
 	});
 
-	test('the profile shows a medal card linking to the full list', async ({ page }) => {
+	test('the profile has a medals tab linking to the full list', async ({ page }) => {
 		await mockProfile(page);
 		let asked = 0;
 		page.on('request', (request) => {
@@ -118,23 +118,14 @@ test.describe('medals', () => {
 		});
 
 		await page.goto(`${BASE}/users/${PLAYER}`);
+		const count = page.getByText(/\d of 6 earned/);
+		await expect(count).toBeHidden();
 
-		await expect(page.getByText(/\d of 6 earned/).first()).toBeVisible();
+		await page.getByRole('tab', { name: 'Medals' }).click();
+		await expect(count).toBeVisible();
 		expect(asked).toBe(1);
 
-		// The card closes the profile, below every list of plays, on desktop and on a phone
-		for (const size of [
-			{ width: 1440, height: 900 },
-			{ width: 390, height: 844 }
-		]) {
-			await page.setViewportSize(size);
-			const top = async (name: string) => {
-				const heading = page.getByRole('heading', { name }).filter({ visible: true });
-				return (await heading.boundingBox())?.y ?? Number.NaN;
-			};
-			await expect.poll(async () => (await top('Medals')) > (await top('Recent Plays'))).toBe(true);
-		}
-		await page.getByRole('link', { name: 'View all medals' }).first().click();
+		await page.getByRole('link', { name: 'View all medals' }).click();
 		await expect(page).toHaveURL(`${BASE}/medals?uid=${PLAYER}`);
 	});
 
@@ -147,7 +138,7 @@ test.describe('medals', () => {
 			});
 			const page = await context.newPage();
 			await mockProfile(page);
-			await page.goto(`${BASE}/users/${PLAYER}`);
+			await page.goto(`${BASE}/users/${PLAYER}?tab=medals`);
 
 			const earned = page.getByRole('button', { name: 'Example: took part' });
 			const locked = page.getByRole('button', { name: 'Example: riddle (Locked)' });
@@ -164,7 +155,7 @@ test.describe('medals', () => {
 			expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
 			// Tapping or moving elsewhere closes it
-			const heading = page.getByRole('heading', { level: 2, name: 'Medals' });
+			const heading = page.getByText(/\d of 6 earned/);
 			if (hasTouch) await heading.tap();
 			else await heading.hover();
 			await expect(card).toHaveCount(0);
@@ -254,7 +245,7 @@ test.describe('medals', () => {
 		await page.route(`**/api/users/${PLAYER}/analytics`, (route) =>
 			route.fulfill({ status: route.request().method() === 'POST' ? 500 : 404, json: {} })
 		);
-		await page.goto(`${BASE}/users/${PLAYER}`);
+		await page.goto(`${BASE}/users/${PLAYER}?tab=analytics`);
 
 		await page.getByRole('button', { name: 'Quick Scan' }).filter({ visible: true }).click();
 		await expect(

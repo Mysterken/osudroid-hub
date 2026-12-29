@@ -105,17 +105,17 @@ test.describe('tournament history of a ranked player', () => {
 		await page.route('https://new.osudroid.moe/**', (route) => route.abort());
 	}
 
-	const history = (page: Page) =>
-		page.getByRole('button', { name: /Tournament History|Historique/ });
+	const history = (page: Page) => page.getByRole('tab', { name: /^(Tournaments|Tournois)$/ });
+	const summary = (page: Page) => page.getByRole('tabpanel').filter({ visible: true });
 
 	test('shows the place out of the field, without a podium, and links to it', async ({ page }) => {
 		// A current name that the ranking does not know still highlights the right row
 		await mockProfile(page, 900005, 'NewName');
 		await page.goto('/users/900005');
 
-		await expect(history(page)).toContainText('1 appearance');
-		await expect(history(page)).not.toContainText(/title|podium/);
 		await history(page).click();
+		await expect(summary(page)).toContainText('1 played');
+		await expect(summary(page)).not.toContainText(/title|podium/);
 		const entry = page.getByRole('link', { name: /5th of 64/ });
 		await expect(entry).toContainText('Invented Ladder Cup');
 		await expect(entry).toContainText('Foothill');
@@ -127,9 +127,9 @@ test.describe('tournament history of a ranked player', () => {
 		await mockProfile(page, 900001, 'Alder');
 		await page.goto('/users/900001');
 
-		await expect(history(page)).toContainText('1 appearance');
-		await expect(history(page)).toContainText('1 title');
 		await history(page).click();
+		await expect(summary(page)).toContainText('1 played');
+		await expect(summary(page)).toContainText('1 title');
 		await expect(page.getByRole('link', { name: /1st of 64/ })).toHaveCount(1);
 	});
 

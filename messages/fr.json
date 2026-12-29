@@ -165,19 +165,8 @@
 	"user_not_found_hint": "Vérifiez l'uid ou relancez une recherche.",
 	"user_avatar_alt": "Avatar du joueur",
 	"user_banner_alt": "Bannière de {username}",
-	"user_info": "Informations",
 	"registered": "Inscription",
 	"last_login": "Dernière connexion",
-	"ranking": "Classement",
-	"ranking_icon_alt": "Icône de classement",
-	"global_ranking": "Classement mondial",
-	"country_ranking": "Classement national",
-	"score_ranking": "Classement par score",
-	"pp_ranking": "Classement PP",
-	"no_ranking_data": "Aucune donnée de classement",
-	"performance_points": "Points de performance",
-	"hit_accuracy": "Précision",
-	"play_count": "Parties jouées",
 	"simulated_pp": "PP simulés",
 	"top_plays": "Meilleurs scores",
 	"recent_plays": "Scores récents",
@@ -216,17 +205,6 @@
 	"badge_staff_title": "{tournament} : {role}",
 	"badge_staff_multi_title": "Staff de {tournament} ({roles})",
 	"badge_staff_description": "Membre du staff de {tournament} ({year}) : {roles}.",
-	"tournament_history": "Historique des tournois",
-	"appearances_count": [
-		{
-			"declarations": ["input count", "local countPlural = count: plural"],
-			"selectors": ["countPlural"],
-			"match": {
-				"countPlural=one": "{count} participation",
-				"countPlural=*": "{count} participations"
-			}
-		}
-	],
 	"staff_count": "{count} staff",
 	"all_tournaments": "Tous les tournois",
 	"analytics_title": "Analyse détaillée",
@@ -296,11 +274,10 @@
 	"analytics_upload_failed": "Ce scan n'a pas pu être enregistré sur le site. Il est conservé dans ce navigateur ; synchronisez plus tard pour réessayer.",
 	"analytics_deep_done": "Analyse complète terminée",
 	"analytics_ready": "Prêt à analyser",
-	"analytics_filters": "Filtres de l'analyse complète :",
 	"analytics_ranked_only": "Maps classées uniquement",
 	"analytics_ranked_only_hint": "Réduit le nombre de vérifications #1",
 	"analytics_highlights": "Temps forts",
-	"analytics_total_firsts": "Total de scores #1",
+	"analytics_total_firsts": "1res places",
 	"analytics_ranked_unit": [
 		{
 			"declarations": ["input count", "local countPlural = count: plural"],
@@ -324,9 +301,9 @@
 	"analytics_highest_score": "Meilleur score",
 	"analytics_highest_combo": "Meilleur combo",
 	"analytics_total_hits": "Total de hits",
-	"analytics_grade_spread": "Répartition des notes",
-	"analytics_accuracy_breakdown": "Répartition de la précision",
-	"analytics_top_mods": "Combinaisons de mods favorites",
+	"analytics_grade_spread": "Notes",
+	"analytics_accuracy_breakdown": "Précision des frappes",
+	"analytics_top_mods": "Mods favoris",
 	"analytics_top_50": "Top 50",
 	"analytics_top_50_hint": "Cette analyse n’a aucun mod enregistré ; répartition tirée de vos 50 meilleurs scores",
 	"analytics_mods_partial": "Historique incomplet. « Tout réanalyser » (↻) prendra en compte chaque partie.",
@@ -344,16 +321,6 @@
 	"timeline_pp_empty": "La courbe de performance apparaîtra une fois l'historique analysé.",
 	"timeline_plays_empty": "Aucune donnée mensuelle pour le moment.",
 	"firsts_title": "Premières places",
-	"firsts_scores": [
-		{
-			"declarations": ["input count", "local countPlural = count: plural"],
-			"selectors": ["countPlural"],
-			"match": {
-				"countPlural=one": "{count} score",
-				"countPlural=*": "{count} scores"
-			}
-		}
-	],
 	"firsts_sort_label": "Trier les scores",
 	"firsts_sort_latest": "Date (plus récents)",
 	"firsts_sort_earliest": "Date (plus anciens)",
@@ -607,5 +574,38 @@
 	"link_rules": "Règlement",
 	"link_results": "Annonce des résultats",
 	"link_forum": "Message du forum",
-	"tournament_seo_ranking": "{name} ({dates}). {participants} participants, {maps} maps dans le mappool. Classement des {count} premiers."
+	"tournament_seo_ranking": "{name} ({dates}). {participants} participants, {maps} maps dans le mappool. Classement des {count} premiers.",
+	"profile_tabs_label": "Sections du profil",
+	"profile_tab_scores": "Scores",
+	"profile_tab_analytics": "Analyses",
+	"profile_scores_label": "Listes de scores",
+	"profile_view_top": "Meilleurs",
+	"profile_view_recent": "Récents",
+	"profile_view_first": "1res places",
+	"profile_global_rank_label": "Rang mondial",
+	"profile_country_rank_label": "Rang national",
+	"profile_score_rank_label": "Rang au score",
+	"profile_pp_rank_label": "Rang PP",
+	"profile_accuracy": "Précision",
+	"profile_plays": "Parties",
+	"profile_total_score": "Score total",
+	"profile_first_places": "1res places",
+	"profile_dates_line": "Inscription le {registered}, dernière connexion {lastLogin}",
+	"weighted_pp": "pondéré {pp}pp",
+	"analytics_no_mod": "Sans mod",
+	"tournament_group_played": "Joués",
+	"tournament_group_staff": "Staff",
+	"tournament_with_team": "avec {team}",
+	"tournaments_played_count": "{count} joués",
+	"tournaments_as_staff_count": "{count} en staff",
+	"tournaments_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} tournoi",
+				"countPlural=*": "{count} tournois"
+			}
+		}
+	]
 }

@@ -262,9 +262,8 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(avatarImg).toHaveAttribute('src', /\/api2\/frontend\/avatar\/userid\/42/);
 
 		await expect(page.getByText('1ST • ODDT 17').first()).toBeVisible();
-		const historyToggle = page.locator('button:visible', { hasText: 'Tournament History' }).first();
-		await expect(historyToggle).toBeVisible();
-		await historyToggle.click();
+		await page.getByRole('tab', { name: 'Tournaments' }).click();
+		await expect(page).toHaveURL(/tab=tournaments/);
 		const historyEntry = page
 			.locator('a:visible', { hasText: 'osu!droid 17th Discord Tournament' })
 			.first();
@@ -274,6 +273,7 @@ test.describe('osudroid-hub smoke suite', () => {
 			/\/tournaments\/oddt-17#standings=TestDroidPlayer$/
 		);
 
+		await page.getByRole('tab', { name: 'Analytics' }).click();
 		const quickScanButton = page.locator('button:visible', { hasText: 'Quick Scan' }).first();
 		await quickScanButton.click();
 

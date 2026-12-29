@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import type { BadgeCategory, ProfileBadge } from '#lib/models/badge.ts';
-	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { ChevronDownIcon } from '@lucide/svelte';
 
-	let { badges = [] }: { badges: ProfileBadge[] } = $props();
+	let { badges = [], rows = 2 }: { badges: ProfileBadge[]; rows?: number } = $props();
 	let showAll = $state(false);
 	let gridEl = $state<HTMLDivElement | undefined>();
 	let cols = $state(4);
@@ -27,7 +26,7 @@
 		return () => observer.disconnect();
 	});
 
-	const defaultVisible = $derived(cols * 2);
+	const defaultVisible = $derived(cols * rows);
 	const visibleBadges = $derived(showAll ? badges : badges.slice(0, defaultVisible));
 
 	function isExternal(href: string): boolean {
@@ -103,7 +102,7 @@
 {/snippet}
 
 {#if badges.length > 0}
-	<ContentCard sx="py-3! px-4! rounded-t-none!">
+	<div>
 		<div
 			bind:this={gridEl}
 			class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2"
@@ -157,5 +156,5 @@
 				</button>
 			</div>
 		{/if}
-	</ContentCard>
+	</div>
 {/if}

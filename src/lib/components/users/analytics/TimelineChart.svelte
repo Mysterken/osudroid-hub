@@ -3,6 +3,7 @@
 	import { formatNumber } from '#lib/utils/format.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { browser } from '$app/env';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
 	import type { AnalyticsStats } from '#lib/stores/analyticsScanner.svelte.ts';
 
@@ -32,6 +33,7 @@
 	}
 
 	let activeTab = $state<'plays' | 'pp'>('plays');
+	const desktop = new MediaQuery('min-width: 48rem');
 	let chartContainer = $state<HTMLElement | null>(null);
 
 	// 🌟 FIX 1: Apply the strict type instead of 'any'
@@ -68,7 +70,7 @@
 			series: [{ name, data: seriesData }],
 			chart: {
 				type: 'area',
-				height: 300,
+				height: desktop.current ? 240 : 180,
 				background: 'transparent',
 				locales: [chartLocale(getLocale())],
 				defaultLocale: getLocale(),
@@ -138,18 +140,16 @@
 	});
 </script>
 
-<div class="bg-[#1E1E1E] border border-[#3C3C3C] rounded-xl p-6 w-full">
-	<div
-		class="flex flex-col tablet-sm:flex-row justify-between items-start tablet-sm:items-center gap-4 mb-4 w-full"
-	>
-		<h3 class="text-xl font-bold text-white shrink-0">{m.timeline_title()}</h3>
+<section class="w-full rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-4 tablet-sm:p-5">
+	<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+		<h3 class="text-sm font-bold text-white">{m.timeline_title()}</h3>
 
 		<SegmentedControl
 			value={activeTab}
 			onValueChange={(details) => (activeTab = details.value as 'plays' | 'pp')}
-			class="w-full tablet-sm:w-auto"
+			class="w-auto"
 		>
-			<SegmentedControl.Control class="w-full flex">
+			<SegmentedControl.Control class="flex">
 				<SegmentedControl.Indicator />
 				<SegmentedControl.Item value="plays" class="flex-1">
 					<SegmentedControl.ItemText>{m.timeline_playcount()}</SegmentedControl.ItemText>
@@ -164,37 +164,33 @@
 	</div>
 
 	{#if seriesData.length > 0}
-		<div class="w-full bg-[#2A2A2A] rounded-lg border border-[#303030] p-2 min-h-[300px]">
+		<div class="min-h-[195px] w-full tablet-sm:min-h-[255px]">
 			<div bind:this={chartContainer}></div>
 		</div>
 
-		<div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-[#3C3C3C]">
-			<div>
-				<p class="text-xs text-gray-400 mb-1">
+		<dl class="flex flex-wrap justify-between gap-3 border-t border-[#3C3C3C] pt-3 text-xs">
+			<div class="flex gap-1.5">
+				<dt class="text-gray-400">
 					{activeTab === 'plays' ? m.timeline_total_plays() : m.timeline_total_pp()}
-				</p>
-				<p
-					class="text-lg font-bold {activeTab === 'plays'
-						? 'text-indigo-400'
-						: 'text-pink-400'} transition-colors duration-300"
-				>
+				</dt>
+				<dd class="font-bold {activeTab === 'plays' ? 'text-indigo-300' : 'text-pink-400'}">
 					{#if activeTab === 'plays'}
 						{formatNumber(stats.playCount)}
 					{:else}
 						{formatNumber(seriesData[seriesData.length - 1]?.y || 0)} pp
 					{/if}
-				</p>
+				</dd>
 			</div>
-			<div>
-				<p class="text-xs text-gray-400 mb-1">{m.timeline_months()}</p>
-				<p class="text-lg font-bold text-white">{new Set(seriesData.map((d) => d.x)).size}</p>
+			<div class="flex gap-1.5">
+				<dt class="text-gray-400">{m.timeline_months()}</dt>
+				<dd class="font-bold text-white">{new Set(seriesData.map((d) => d.x)).size}</dd>
 			</div>
-		</div>
+		</dl>
 	{:else}
 		<div
-			class="w-full bg-[#2A2A2A] rounded-lg border border-[#303030] p-4 min-h-[300px] flex items-center justify-center text-sm text-gray-400 text-center"
+			class="flex min-h-[195px] w-full items-center justify-center text-center text-sm text-gray-400 tablet-sm:min-h-[255px]"
 		>
 			{activeTab === 'pp' ? m.timeline_pp_empty() : m.timeline_plays_empty()}
 		</div>
 	{/if}
-</div>
+</section>

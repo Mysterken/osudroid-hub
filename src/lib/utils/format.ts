@@ -42,3 +42,11 @@ function format(date: string | number | Date, options: Intl.DateTimeFormatOption
 	if (Number.isNaN(parsed.getTime())) return String(date);
 	return new Intl.DateTimeFormat(getLocale(), options).format(parsed);
 }
+
+/** `17234574134` as "17.23B" in English and "17,23 Md" in French. */
+export function formatCompact(value: number): string {
+	return new Intl.NumberFormat(getLocale(), {
+		notation: 'compact',
+		maximumFractionDigits: 2
+	}).format(value);
+}
