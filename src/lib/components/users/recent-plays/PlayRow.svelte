@@ -99,10 +99,8 @@
 				/>
 			</picture>
 		{/if}
-		<!-- Darker behind the grade, so that its colour reads even on white artwork -->
-		<div
-			class="absolute inset-0 bg-[radial-gradient(circle_closest-side,rgb(0_0_0/0.75)_60%,rgb(0_0_0/0.55))]"
-		></div>
+		<!-- One even layer, dark enough for every grade colour on white artwork -->
+		<div class="absolute inset-0 bg-black/70"></div>
 		<LetterRank
 			bright
 			rank={play.MapRank || 'S'}
@@ -111,7 +109,7 @@
 	</div>
 
 	<div
-		class="flex min-w-0 flex-1 flex-col justify-center px-2 py-0.5 @min-[39rem]/list:flex-row @min-[39rem]/list:items-center @min-[39rem]/list:justify-start @min-[39rem]/list:gap-4 @min-[39rem]/list:px-4 @min-[39rem]/list:py-1"
+		class="flex min-w-0 flex-1 flex-col justify-center px-2 @min-[39rem]/list:flex-row @min-[39rem]/list:items-center @min-[39rem]/list:justify-start @min-[39rem]/list:gap-4 @min-[39rem]/list:px-4 @min-[39rem]/list:py-1"
 		style={widths}
 	>
 		<div class="min-w-0 @min-[39rem]/list:flex-1">
@@ -162,12 +160,12 @@
 
 		<!-- Narrow row. A line too crowded for one lets the date drop below -->
 		<div
-			class="line flex min-h-5 flex-wrap items-center gap-x-1 whitespace-nowrap text-gray-300 [container-type:inline-size] @min-[39rem]/list:hidden"
+			class="line mt-[3px] flex min-h-5 flex-wrap items-baseline gap-x-1 whitespace-nowrap text-gray-300 [container-type:inline-size] @min-[39rem]/list:hidden"
 		>
 			<!-- The icons close up before anything drops to a second line -->
 			{#if modRowMinWidth(play.Mods) > 0}
 				<span
-					class="flex max-w-max min-w-(--mods) grow basis-0"
+					class="flex max-w-max min-w-(--mods) grow basis-0 self-center"
 					style="--mods: {modRowMinWidth(play.Mods)}px"
 				>
 					<ModRow mods={play.Mods} />
