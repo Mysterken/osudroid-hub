@@ -167,6 +167,8 @@
 	"user_banner_alt": "Bannière de {username}",
 	"registered": "Inscription",
 	"last_login": "Dernière connexion",
+	"profile_pp_loading": "Chargement de la performance estimée",
+	"profile_pp_unavailable": "Performance estimée indisponible",
 	"simulated_pp": "PP simulés",
 	"top_plays": "Meilleurs scores",
 	"recent_plays": "Scores récents",

@@ -17,7 +17,8 @@
 			if (!gridEl) return;
 			const width = gridEl.clientWidth;
 			if (width > 0) {
-				cols = Math.max(2, Math.floor((width + 8) / (152 + 8)));
+				// Four in a row on a wide card
+				cols = width >= 560 ? 4 : Math.max(2, Math.floor((width + 8) / (152 + 8)));
 			}
 		};
 		updateCols();
@@ -102,10 +103,10 @@
 {/snippet}
 
 {#if badges.length > 0}
-	<div>
+	<div class="@container">
 		<div
 			bind:this={gridEl}
-			class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2"
+			class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2 @min-[35rem]:grid-cols-4"
 			aria-label={m.profile_badges()}
 		>
 			{#each visibleBadges as badge (badge.id)}

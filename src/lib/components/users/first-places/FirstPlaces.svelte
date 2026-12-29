@@ -6,6 +6,8 @@
 	import type { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { beatmapKey, loadBeatmaps } from '#lib/utils/loadBeatmaps.ts';
+	import { untrack } from 'svelte';
 	import type { ApiPlay } from '#lib/models/play.ts';
 
 	let {
@@ -46,6 +48,12 @@
 	// How many rows are shown; more on request
 	let shown = $state(10);
 
+	// The artwork of the rows on screen; only once this list is opened
+	$effect(() => {
+		const rows = sortedFirstPlaces.slice(0, shown);
+		untrack(() => loadBeatmaps(rows, beatmaps));
+	});
+
 	async function loadBeatmapModal(fp: ApiPlay) {
 		const cacheKey = fp.Hash ?? fp.Filename;
 
@@ -78,7 +86,7 @@
 </script>
 
 <h2 class="sr-only">{m.firsts_title()}</h2>
-<div class="flex flex-col gap-2">
+<div class="@container/list flex flex-col gap-2">
 	{#if scanner.stats.firstPlaces.length > 0}
 		<div class="flex flex-wrap items-center justify-between gap-3 tablet-sm:justify-end">
 			<select
@@ -146,7 +154,12 @@
 			</div>
 		{:else}
 			{#each sortedFirstPlaces.slice(0, shown) as fp (fp.Hash || fp.Filename)}
-				<PlayRow play={fp} variant="firsts" onopen={() => loadBeatmapModal(fp)} />
+				<PlayRow
+					play={fp}
+					beatmap={beatmaps.get(beatmapKey(fp))}
+					variant="firsts"
+					onopen={() => loadBeatmapModal(fp)}
+				/>
 			{/each}
 			{#if sortedFirstPlaces.length > shown}
 				<button

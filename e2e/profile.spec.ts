@@ -11,7 +11,7 @@ const DARK_PIXEL = Buffer.from(
 );
 
 /** A player with one play for each title; `cover` null means they have none. */
-async function mockProfile(page: Page, cover: Buffer | null, titles = ['Test Song']) {
+async function mockProfile(page: Page, cover: Buffer | null, titles = ['Test Song'], pp = 100) {
 	const plays = titles.map((title, i) => ({
 		Filename: `Test Artist - ${title} (Mapper) [Insane].osu`,
 		Mods: ['HD'],
@@ -43,7 +43,7 @@ async function mockProfile(page: Page, cover: Buffer | null, titles = ['Test Son
 				Username: 'TabTester',
 				Region: 'fr',
 				BannerHash: cover ? 'abc' : null,
-				OverallPP: 100,
+				OverallPP: pp,
 				OverallScore: 1,
 				OverallAccuracy: 0.99,
 				OverallPlaycount: 1,
@@ -145,7 +145,8 @@ test.describe('player profile', () => {
 				all.map((card) => {
 					const h3 = card.querySelector('h3')!;
 					return {
-						cut: h3.scrollWidth > h3.clientWidth || h3.scrollHeight > h3.clientHeight,
+						// Tall glyphs reach a pixel past a tight line without anything being cut
+						cut: h3.scrollWidth > h3.clientWidth || h3.scrollHeight > h3.clientHeight + 2,
 						size: parseFloat(getComputedStyle(h3).fontSize),
 						lines: Math.round(h3.clientHeight / parseFloat(getComputedStyle(h3).lineHeight)),
 						height: Math.round(card.getBoundingClientRect().height)
@@ -175,10 +176,101 @@ test.describe('player profile', () => {
 		await expect(page.locator('.recent-play')).toHaveCount(4);
 		const rows = await read('.recent-play');
 		expect(rows.map((row) => row.cut)).toEqual([false, false, false, false]);
-		expect(rows[0].height).toBe(71);
+		expect(rows[0].height).toBe(92);
 		const sideways = await page.evaluate(
 			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 		);
 		expect(sideways).toBe(0);
+	});
+
+	test('the cover is as wide as its card where it used to leave a gap', async ({ page }) => {
+		await page.setViewportSize({ width: 678, height: 900 });
+		await mockProfile(page, DARK_PIXEL);
+		await page.goto(`/users/${PLAYER}`);
+		const cover = page.getByTestId('cover-strip');
+		await expect(cover).toBeVisible();
+
+		const card = await page.locator('.player-card').evaluate((e) => e.clientWidth);
+		expect((await cover.boundingBox())!.width).toBe(card);
+	});
+
+	test('top plays stand in one column on a tablet, five at first', async ({ page }) => {
+		await page.setViewportSize({ width: 820, height: 1180 });
+		await mockProfile(page, null, ['One', 'Two', 'Three', 'Four', 'Five', 'Six']);
+		await page.goto(`/users/${PLAYER}`);
+		const cards = page.locator('.top-play:visible');
+		await expect(cards).toHaveCount(5);
+
+		const boxes = await cards.evaluateAll((all) =>
+			all.map((card) => card.getBoundingClientRect().toJSON())
+		);
+		expect(new Set(boxes.map((box) => box.x)).size).toBe(1);
+		expect(new Set(boxes.map((box) => box.y)).size).toBe(5);
+		expect(boxes.map((box) => box.height)).toEqual([120, 120, 120, 120, 120]);
+	});
+
+	test('tournaments are listed newest first, played and staff apart', async ({ page }) => {
+		const event = (name: string, kind: 'player' | 'staff', startDate: string) => ({
+			slug: name.toLowerCase().replaceAll(' ', '-'),
+			name,
+			shortName: name,
+			year: Number(startDate.slice(0, 4)),
+			startDate,
+			format: 'team',
+			kind
+		});
+		await mockProfile(page, null);
+		await page.route(`**/api/users/${PLAYER}/tournaments**`, (route) =>
+			route.fulfill({
+				json: {
+					tournaments: [
+						event('Old Cup', 'player', '2019-05-01'),
+						event('Old Staff', 'staff', '2018-01-01'),
+						event('New Cup', 'player', '2025-05-01'),
+						event('New Staff', 'staff', '2026-01-01'),
+						event('Middle Cup', 'player', '2022-05-01')
+					]
+				}
+			})
+		);
+		await page.goto(`/users/${PLAYER}?tab=tournaments`);
+
+		const names = page.getByRole('tabpanel').getByText(/^(Old|Middle|New) (Cup|Staff)$/);
+		await expect(names).toHaveText(['New Cup', 'Middle Cup', 'Old Cup', 'New Staff', 'Old Staff']);
+	});
+
+	test('the estimated pp waits behind a placeholder, then appears', async ({ page }) => {
+		await mockProfile(page, null, ['Test Song'], 0);
+		let answer = () => {};
+		const asked = new Promise<void>((resolve) => (answer = resolve));
+		await page.route(`**/api/users/${PLAYER}/simulated-pp`, async (route) => {
+			await asked;
+			await route.fulfill({ json: { simulatedPP: 1234 } });
+		});
+		await page.goto(`/users/${PLAYER}`);
+
+		const performance = page.getByTestId('performance');
+		await expect(performance).toContainText('Loading estimated performance');
+		// The estimate from the top plays alone is never shown
+		await expect(performance).not.toContainText('100pp');
+		const before = await performance.boundingBox();
+
+		answer();
+		await expect(performance).toHaveText('1,234pp');
+		const after = await performance.boundingBox();
+		expect([after!.y, after!.height]).toEqual([before!.y, before!.height]);
+	});
+
+	test('a failed pp estimate shows a dash, not a low figure', async ({ page }) => {
+		await mockProfile(page, null, ['Test Song'], 0);
+		await page.route(`**/api/users/${PLAYER}/simulated-pp`, (route) =>
+			route.fulfill({ status: 500, json: {} })
+		);
+		await page.goto(`/users/${PLAYER}`);
+
+		const performance = page.getByTestId('performance');
+		await expect(performance).toContainText('—');
+		await expect(performance).toContainText('Estimated performance is not available');
+		await expect(performance).not.toContainText('pp');
 	});
 });

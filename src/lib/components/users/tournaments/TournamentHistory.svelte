@@ -7,6 +7,7 @@
 		formatTournamentFormat
 	} from '#lib/utils/tournamentLabels.ts';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
+	import { byNewestEvent } from '#lib/utils/eventDate.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { ChevronRightIcon, ShieldIcon } from '@lucide/svelte';
 
@@ -18,8 +19,8 @@
 		username?: string;
 	} = $props();
 
-	const played = $derived(entries.filter((e) => e.kind === 'player'));
-	const staffed = $derived(entries.filter((e) => e.kind === 'staff'));
+	const played = $derived(entries.filter((e) => e.kind === 'player').sort(byNewestEvent));
+	const staffed = $derived(entries.filter((e) => e.kind === 'staff').sort(byNewestEvent));
 	const tournamentCount = $derived(new Set(entries.map((e) => e.slug)).size);
 
 	const titleCount = $derived(played.filter((e) => e.placementRank === 1).length);

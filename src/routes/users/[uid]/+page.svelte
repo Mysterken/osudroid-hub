@@ -52,7 +52,8 @@
 		data?.user ?? (fetched && fetched.uid === userId ? fetched.user : null)
 	);
 
-	let simulatedPP = $state(0);
+	// For a player without official pp: the estimate, or how far it is from being known
+	let simulatedPP = $state<number | 'pending' | 'failed'>('pending');
 
 	let beatmaps = new SvelteMap<string, BeatmapExtended | null>();
 
@@ -211,23 +212,27 @@
 		}
 	});
 
+	// The top 50 alone would give too low a figure, so nothing is shown until the server answers
 	$effect(() => {
 		const targetUid = user?.UserId;
 		const top50 = user?.Top50Plays;
-		const baseSimulated = top50 ? playUtils.getSimulatedPerformancePoints(top50) : 0;
-		simulatedPP = baseSimulated;
+		simulatedPP = 'pending';
 
 		if (!targetUid || (user?.OverallPP ?? 0) > 0) return;
 
 		let cancelled = false;
-		fetch(`/api/users/${targetUid}/simulated-pp`)
+		fetch(`/api/users/${targetUid}/simulated-pp`, { signal: AbortSignal.timeout(20_000) })
 			.then((r) => (r.ok ? r.json() : null))
 			.then((res) => {
-				if (!cancelled && typeof res?.simulatedPP === 'number' && res.simulatedPP > baseSimulated) {
-					simulatedPP = res.simulatedPP;
-				}
+				if (cancelled) return;
+				simulatedPP =
+					typeof res?.simulatedPP === 'number'
+						? Math.max(res.simulatedPP, playUtils.getSimulatedPerformancePoints(top50 ?? []))
+						: 'failed';
 			})
-			.catch(() => {});
+			.catch(() => {
+				if (!cancelled) simulatedPP = 'failed';
+			});
 
 		return () => {
 			cancelled = true;
@@ -456,6 +461,7 @@
 								<RecentPlays
 									recentPlays={user.Last50Scores}
 									bind:itemsToShow={recentPlaysToShow}
+									{beatmaps}
 									{openModal}
 								/>
 							</div>

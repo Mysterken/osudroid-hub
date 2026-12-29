@@ -460,7 +460,9 @@
 								<span class="mods flex flex-wrap items-center gap-0.5">
 									{#each icons as mod (mod)}
 										{#if ICON_MODS.includes(mod) || mod.startsWith('x')}
-											<ModIcon {mod} size={28} />
+											<span class="contents [&>img]:w-7 tablet-sm:[&>img]:w-[34px]">
+												<ModIcon {mod} size={34} />
+											</span>
 										{:else}
 											<span class="font-bold text-gray-200">{mod}</span>
 										{/if}

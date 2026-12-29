@@ -167,6 +167,8 @@
 	"user_banner_alt": "{username} banner",
 	"registered": "Registered",
 	"last_login": "Last login",
+	"profile_pp_loading": "Loading estimated performance",
+	"profile_pp_unavailable": "Estimated performance is not available",
 	"simulated_pp": "simulated PP",
 	"top_plays": "Top Plays",
 	"recent_plays": "Recent Plays",

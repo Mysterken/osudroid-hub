@@ -6,18 +6,20 @@
 	import ShowMoreButton from '#lib/components/ui/ShowMoreButton.svelte';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { beatmapKey, loadBeatmaps } from '#lib/utils/loadBeatmaps.ts';
+	import { untrack } from 'svelte';
 
 	let {
 		recentPlays,
 		itemsToShow = $bindable(5),
-		openModal
+		openModal,
+		beatmaps = new SvelteMap<string, BeatmapExtended | null>()
 	}: {
 		recentPlays: ApiPlay[] | ScraperPlay[];
 		itemsToShow: number;
 		openModal: (beatmap: BeatmapExtended | null | undefined, play?: Play | null) => void;
+		beatmaps?: Map<string, BeatmapExtended | null>;
 	} = $props();
-
-	let beatmaps = new SvelteMap<string, BeatmapExtended | null>();
 
 	const monthFormat = new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' });
 
@@ -36,6 +38,12 @@
 			else groups.push({ month, plays: [play] });
 		}
 		return groups;
+	});
+
+	// The artwork of the rows on screen; only once this list is opened
+	$effect(() => {
+		const shown = recentPlays.slice(0, itemsToShow);
+		untrack(() => loadBeatmaps(shown, beatmaps));
 	});
 
 	async function open(play: Play) {
@@ -59,7 +67,7 @@
 </script>
 
 <h2 class="sr-only">{m.recent_plays()}</h2>
-<div class="flex flex-col gap-2">
+<div class="@container/list flex flex-col gap-2">
 	{#each months as group, g (g)}
 		<h3
 			class="pt-1 text-xs font-semibold text-gray-400 first-letter:uppercase desktop-sm:uppercase"
@@ -67,7 +75,7 @@
 			{group.month}
 		</h3>
 		{#each group.plays as play, i (i)}
-			<PlayRow {play} onopen={() => open(play)} />
+			<PlayRow {play} beatmap={beatmaps.get(beatmapKey(play))} onopen={() => open(play)} />
 		{/each}
 	{/each}
 

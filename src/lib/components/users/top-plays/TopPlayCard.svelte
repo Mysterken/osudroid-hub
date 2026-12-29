@@ -67,24 +67,24 @@
 	let stripRest = $derived(
 		Math.ceil(
 			12 + // padding
-				16 + // gaps
-				textEms(rank ?? '', true) * 16 +
+				12 + // gaps
+				textEms(rank ?? '', true) * 19 +
 				textEms(calculatedAccuracy) * 11 +
 				textEms(formattedPP, true) * 15 +
 				modRowMinWidth(mods)
 		)
 	);
 
-	// How narrow the box may be for the title to take one, two or three lines, and the same for the
-	// line under it: the font sizes follow from these in the style below
-	let widths = $derived.by(() => {
-		const title: [string, boolean] = [songTitle, true];
-		const sub: [string, boolean?][] = [[songArtist], [`[${difficulty}]`, true]];
-		return [
-			...[1, 2, 3].map((lines) => `--t${lines}: ${wrapEms(lines, title)}`),
-			...[1, 2].map((lines) => `--s${lines}: ${wrapEms(lines, ...sub)}`)
-		].join('; ');
-	});
+	// How narrow the box may be for a name to take so many lines: the font sizes follow from these
+	// in the style below
+	let widths = $derived(
+		[
+			`--t1: ${wrapEms(1, [songTitle, true])}`,
+			`--t2: ${wrapEms(2, [songTitle, true])}`,
+			`--a1: ${wrapEms(1, [songArtist])}`,
+			`--d1: ${wrapEms(1, [`[${difficulty}]`, true])}`
+		].join('; ')
+	);
 
 	function open() {
 		openModal(beatmap, play, weighted);
@@ -92,7 +92,7 @@
 </script>
 
 <div
-	class="top-play relative grid h-full min-h-[102px] cursor-pointer tablet-sm:min-h-[120px] grid-rows-[1fr_auto] overflow-hidden rounded-lg border border-white/15 bg-[#262626] text-left [text-shadow:1px_1px_2px_rgba(0,0,0,0.6)] desktop-sm:grid-cols-[5rem_minmax(0,1fr)_auto_8rem] desktop-sm:grid-rows-1 desktop-sm:items-center desktop-sm:gap-x-4 desktop-sm:pr-4"
+	class="top-play relative grid h-full min-h-[102px] cursor-pointer grid-rows-[1fr_auto] overflow-hidden rounded-lg border border-[#555] bg-[#3d3d3d] text-left [text-shadow:1px_1px_2px_rgba(0,0,0,0.6)] @min-[39rem]/list:min-h-[120px] @min-[39rem]/list:grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] @min-[39rem]/list:grid-rows-1 @min-[39rem]/list:items-center @min-[39rem]/list:gap-x-3 @min-[39rem]/list:pr-4"
 	role="button"
 	tabindex="0"
 	onclick={open}
@@ -102,20 +102,20 @@
 		open();
 	}}
 >
-	<!-- Behind the upper part on a phone or tablet, behind the whole card on a desktop -->
+	<!-- Behind the upper part of a narrow card, behind the whole of a wide one -->
 	<div
-		class="absolute inset-x-0 top-0 bottom-[30px] bg-cover bg-center desktop-sm:bottom-0"
+		class="absolute inset-x-0 top-0 bottom-[30px] bg-cover bg-center @min-[39rem]/list:bottom-0"
 		style="background-image: linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), {artwork};"
 		aria-hidden="true"
 	></div>
 	<!-- Darker behind the grade, so that its colour reads on any artwork -->
 	<div
-		class="absolute inset-y-0 left-0 hidden w-32 bg-linear-to-r from-black/50 from-50% to-transparent desktop-sm:block"
+		class="absolute inset-y-0 left-0 hidden w-32 bg-linear-to-r from-black/50 from-50% to-transparent @min-[39rem]/list:block"
 		aria-hidden="true"
 	></div>
 
 	<span
-		class="counter absolute top-0 left-0 z-10 flex size-[22px] items-center justify-center rounded-br-md bg-[#E5E5E5] text-xs font-bold text-black [text-shadow:none] desktop-sm:size-7 desktop-sm:text-sm"
+		class="counter absolute top-0 left-0 z-10 flex size-[22px] items-center justify-center rounded-br-md bg-[#E5E5E5] text-xs font-bold text-black [text-shadow:none] @min-[39rem]/list:size-7 @min-[39rem]/list:text-sm"
 	>
 		{index + 1}
 	</span>
@@ -123,112 +123,86 @@
 	<LetterRank
 		bright
 		{rank}
-		sx="relative hidden text-center text-5xl font-extrabold desktop-sm:block"
+		sx="relative hidden text-center text-4xl font-extrabold @min-[39rem]/list:block @min-[46rem]/list:text-5xl"
 	/>
 
 	<div
-		class="relative min-w-0 self-center py-[7px] pr-2 pl-7 [container-type:inline-size] tablet-sm:py-1 desktop-sm:px-0 desktop-sm:py-2"
+		class="relative min-w-0 self-center py-px pr-2 pl-7 [container-type:inline-size] @min-[39rem]/list:px-0 @min-[39rem]/list:py-2"
 		style={widths}
 	>
 		<h3 class="title font-bold wrap-anywhere text-white">{songTitle}</h3>
-		<p class="sub mt-0.5 wrap-anywhere text-gray-200">
-			{songArtist}
-			<span class="font-semibold text-yellow-300">[{difficulty}]</span>
-		</p>
+		<p class="artist wrap-anywhere text-gray-200">{songArtist}</p>
+		<p class="difficulty font-semibold wrap-anywhere text-yellow-300">[{difficulty}]</p>
 	</div>
 
-	<!-- Phone and tablet -->
+	<!-- Narrow card -->
 	<div
-		class="relative flex h-[30px] min-w-0 items-center gap-1 px-1.5 whitespace-nowrap phone-lg:gap-1.5 phone-lg:px-2 [container-type:inline-size] desktop-sm:hidden"
+		class="strip relative flex h-[30px] min-w-0 items-center gap-[3px] border-t border-[#555] bg-[#3d3d3d] px-1.5 whitespace-nowrap [container-type:inline-size] phone-lg:gap-1.5 phone-lg:px-2 @min-[39rem]/list:hidden"
 	>
-		<LetterRank bright {rank} sx="shrink-0 text-base font-bold" />
+		<LetterRank bright {rank} sx="shrink-0 text-[19px] font-bold" />
 		<ModRow {mods} />
 		<p
-			class="shrink-0 text-[length:clamp(10px,(100cqi-var(--rest))/var(--ems),11px)] text-gray-300 tabular-nums"
+			class="shrink-0 text-[length:clamp(10px,(100cqi-var(--rest))/var(--ems),11px)] text-gray-200 tabular-nums"
 			style="{fitStyle([stripScore])}; --rest: {stripRest}px"
 		>
 			{stripScore}
 		</p>
-		<p class="ml-auto shrink-0 text-[11px] text-gray-300 phone-lg:text-xs">{calculatedAccuracy}</p>
+		<p class="ml-auto shrink-0 text-[11px] text-gray-200 phone-lg:text-xs">{calculatedAccuracy}</p>
 		<p class="shrink-0 text-[15px] font-extrabold text-white phone-lg:text-base">{formattedPP}</p>
 	</div>
 
-	<!-- Desktop -->
-	<div class="relative hidden flex-col items-end gap-1 whitespace-nowrap desktop-sm:flex">
+	<!-- Wide card -->
+	<div class="relative hidden flex-col items-end gap-1 whitespace-nowrap @min-[39rem]/list:flex">
 		<div class="flex items-center gap-2">
-			<ModRow {mods} />
+			<ModRow {mods} wide />
 			<p class="text-base font-bold text-white">{calculatedAccuracy}</p>
 		</div>
-		<p class="text-[13px] text-gray-200 tabular-nums">{scoreLine}</p>
+		<p class="text-xs text-gray-200 tabular-nums @min-[46rem]/list:text-[13px]">{scoreLine}</p>
 	</div>
-	<div class="relative hidden text-right whitespace-nowrap desktop-sm:block">
-		<p
-			class="text-[34px] leading-10 font-extrabold text-white"
-			{@attach fromAction(tooltip, () => ({ text: `${pp?.toFixed(2) ?? 0}pp` }))}
-		>
-			{formattedPP}
-		</p>
-		<p
-			class="text-xs text-gray-200"
-			{@attach fromAction(tooltip, () => ({ text: `${weighted.toFixed(2)}pp` }))}
-		>
-			{m.weighted_pp({ pp: Math.round(weighted) })}
-		</p>
-	</div>
+	<p
+		class="relative hidden min-w-20 text-right text-[28px] leading-10 font-extrabold whitespace-nowrap text-white @min-[39rem]/list:block @min-[46rem]/list:min-w-28 @min-[46rem]/list:text-[34px]"
+		{@attach fromAction(tooltip, () => ({ text: `${pp?.toFixed(2) ?? 0}pp` }))}
+	>
+		{formattedPP}
+	</p>
 </div>
 
 <style>
 	/*
-	 * Names wrap at their normal size. They only get smaller when that keeps the card at its height:
-	 * a size which would still not fit is skipped, by adding more than the largest size to it.
-	 * `--fit-*` is the size at which a name takes so many lines.
+	 * A narrow card. Names wrap at their normal size; they only get smaller when that keeps the card
+	 * at its height, and a size which would still not fit is skipped.
 	 */
 	.title {
 		--fit: calc(100cqi / var(--t2));
 		font-size: min(15px, var(--fit) + max(0px, (13px - var(--fit)) * 1000));
-		line-height: 19px;
+		line-height: 18px;
 	}
 
-	/* One line under a title of two, two lines under a title of one */
-	.sub {
-		--one: calc(100cqi / var(--s1));
-		--two: calc(100cqi / var(--s2));
+	/* Under a title of one line these may take two; under two lines of title they try for one */
+	.artist,
+	.difficulty {
+		--one: calc(100cqi / var(--a1));
 		font-size: min(
 			12px,
-			var(--two) + max(0px, (11px - var(--two)) * 1000),
 			var(--one) + max(0px, (11px - var(--one)) * 1000) +
 				max(0px, (100cqi - var(--t1) * 15px) * 1000)
 		);
-		line-height: 16px;
+		line-height: 15px;
 	}
 
-	/* A taller card: three lines of title and one below, or two and two */
-	@media (min-width: 48rem) {
-		.title {
-			--fit: calc(100cqi / var(--t3));
-			font-size: min(16px, var(--fit) + max(0px, (14px - var(--fit)) * 1000));
-			line-height: 20px;
-		}
-
-		.sub {
-			font-size: min(
-				13px,
-				var(--two) + max(0px, (11px - var(--two)) * 1000),
-				var(--one) + max(0px, (11px - var(--one)) * 1000) +
-					max(0px, (100cqi - var(--t2) * 16px) * 1000)
-			);
-			line-height: 17px;
-		}
+	.difficulty {
+		--one: calc(100cqi / var(--d1));
 	}
 
 	/* A wide card has room for any name at full size */
-	@media (min-width: 80rem) {
+	@container list (min-width: 39rem) {
 		.title {
-			font-size: 19px;
-			line-height: 24px;
+			font-size: 18px;
+			line-height: 22px;
 		}
 
-		.sub {
+		.artist,
+		.difficulty {
 			font-size: 14px;
 			line-height: 18px;
 		}
