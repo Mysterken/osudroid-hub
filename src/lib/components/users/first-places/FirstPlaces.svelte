@@ -78,7 +78,7 @@
 </script>
 
 <h2 class="sr-only">{m.firsts_title()}</h2>
-<div class="flex flex-col gap-2.5">
+<div class="flex flex-col gap-2">
 	{#if scanner.stats.firstPlaces.length > 0}
 		<div class="flex flex-wrap items-center justify-between gap-3 tablet-sm:justify-end">
 			<select

@@ -231,7 +231,7 @@
 		<ul class="space-y-2">
 			{#each items as [name, count] (name)}
 				<li class="flex items-center justify-between gap-2 text-sm">
-					<span class="truncate text-gray-200" title={name}>{name}</span>
+					<span class="min-w-0 wrap-anywhere text-gray-200">{name}</span>
 					<span class="shrink-0 font-semibold text-gray-300">{formatNumber(count)}</span>
 				</li>
 			{/each}
@@ -298,7 +298,7 @@
 					{m.analytics_stop()}
 				</button>
 			{:else}
-				<div class="flex gap-2.5">
+				<div class="flex flex-wrap gap-2.5">
 					<button
 						type="button"
 						onclick={() => scanner.start(false, 'quick', top50Plays)}

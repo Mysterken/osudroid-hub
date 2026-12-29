@@ -63,6 +63,7 @@
 
 	let selectedBeatmap: BeatmapExtended | null | undefined = $state();
 	let selectedPlay: Play | null = $state(null);
+	let selectedWeighted: number | undefined = $state();
 	let dialog: HTMLDialogElement | undefined = $state();
 
 	let scanner: PlayerAnalyticsScanner | null = $state(null);
@@ -144,9 +145,14 @@
 		if (start >= 25) isFetchingMore = false;
 	}
 
-	function openModal(beatmap: BeatmapExtended | null | undefined, play?: Play | null) {
+	function openModal(
+		beatmap: BeatmapExtended | null | undefined,
+		play?: Play | null,
+		weighted?: number
+	) {
 		selectedBeatmap = beatmap;
 		selectedPlay = play ?? null;
+		selectedWeighted = weighted;
 		dialog?.showModal();
 	}
 
@@ -391,7 +397,12 @@
 	{#if isLoading}
 		<UserIsLoading />
 	{:else if user}
-		<BeatmapModal bind:dialog beatmap={selectedBeatmap} play={selectedPlay} />
+		<BeatmapModal
+			bind:dialog
+			beatmap={selectedBeatmap}
+			play={selectedPlay}
+			weighted={selectedWeighted}
+		/>
 		{#key user.UserId}
 			<div
 				class="flex flex-col gap-4 px-3 py-3 tablet-sm:p-0 desktop-sm:grid desktop-sm:grid-cols-[360px_minmax(0,1fr)] desktop-sm:items-start desktop-sm:gap-6"

@@ -48,7 +48,7 @@
 		: `${badge.title} — ${badge.description}`}
 	<div
 		use:tooltip={{ text: tooltipText }}
-		class="group relative h-[40px] w-full rounded-lg bg-[#16161c] overflow-hidden border border-white/15 shadow-sm transition-transform duration-150 hover:scale-[1.03] hover:border-white/40 select-none"
+		class="group relative h-full min-h-[40px] w-full rounded-lg bg-[#16161c] overflow-hidden border border-white/15 shadow-sm transition-transform duration-150 hover:scale-[1.03] hover:border-white/40 select-none"
 		style={!badge.imageUrl
 			? `background: linear-gradient(120deg, ${badge.accentColor}2e 0%, #202028 55%, #16161c 100%); border-color: ${badge.accentColor}88; box-shadow: inset 0 0 14px ${badge.accentColor}26;`
 			: undefined}
@@ -57,7 +57,7 @@
 			<img
 				src={badge.imageUrl}
 				alt={badge.title}
-				class="w-full h-full object-cover"
+				class="w-full h-[38px] object-cover"
 				loading="lazy"
 			/>
 		{:else}
@@ -77,19 +77,19 @@
 			<div class="relative z-10 h-full px-3 py-1 flex items-center text-left">
 				<div class="min-w-0 flex-1 leading-tight">
 					<p
-						class="text-[11px] font-extrabold tracking-tight text-white truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+						class="text-[11px] font-extrabold tracking-tight text-white wrap-anywhere drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
 					>
 						{badge.shortLabel}
 					</p>
 					<p
-						class="text-[9px] font-bold uppercase tracking-wider truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] flex items-center gap-1"
+						class="text-[9px] font-bold uppercase tracking-wider drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] flex items-center gap-1"
 						style="color: color-mix(in srgb, {badge.accentColor} 65%, white);"
 					>
 						<span
 							class="inline-block size-1.5 rounded-full shrink-0"
 							style="background-color: {badge.accentColor};"
 						></span>
-						<span class="truncate">
+						<span class="min-w-0 wrap-anywhere">
 							{badge.awardedAt
 								? `${CATEGORY_LABELS[badge.category]()} · ${badge.awardedAt.slice(0, 4)}`
 								: CATEGORY_LABELS[badge.category]()}

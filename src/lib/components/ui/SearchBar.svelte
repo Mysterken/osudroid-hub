@@ -3,6 +3,7 @@
 	import { LoaderCircle, MedalIcon, Search, StarIcon, TrophyIcon } from '@lucide/svelte';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { goto } from '$app/navigation';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { toaster } from '#lib/utils/toaster.ts';
 
 	let searchQuery = $state('');
@@ -10,6 +11,19 @@
 	let hidden = $state(false);
 	let lastScrollY = $state(0);
 	let isSearching = $state(false);
+
+	// The full hints do not fit in a narrow field, so a short word takes their place
+	const phone = new MediaQuery('width < 48rem');
+	const narrow = new MediaQuery('width < 64rem');
+	const placeholder = $derived(
+		searchMode === 'user'
+			? phone.current
+				? m.search()
+				: m.search_user_placeholder()
+			: narrow.current
+				? m.search()
+				: m.search_beatmap_placeholder()
+	);
 
 	const SET_MAP_REGEX = /beatmapsets\/(\d+)(?:#(?:osu|taiko|catch|mania)\/(\d+))?/;
 	const MAP_REGEX = /\/(?:b|beatmaps)\/(\d+)/;
@@ -165,7 +179,7 @@
 	<div class="max-w-300 mx-auto w-full flex items-center gap-1.5 tablet-sm:gap-4">
 		<a
 			href={localHref('/')}
-			class="flex items-center justify-center size-10 tablet-sm:size-12 shrink-0 p-1.5"
+			class="flex items-center justify-center size-8 phone-lg:size-10 tablet-sm:size-12 shrink-0 p-0.5 phone-lg:p-1.5"
 			aria-label={m.home()}
 		>
 			<img src="/favicon.png" alt={m.logo_alt()} class="w-full h-full object-contain" />
@@ -188,12 +202,10 @@
 			</div>
 
 			<input
-				class="flex-1 bg-transparent border-0 text-white outline-none placeholder-gray-400 text-sm h-full w-full min-w-0 pl-3 tablet-sm:pl-0"
+				class="flex-1 bg-transparent border-0 text-white outline-none placeholder-gray-400 text-xs tablet-sm:text-sm h-full w-full min-w-0 pl-1.5 pr-0 tablet-sm:pl-0"
 				type="search"
 				aria-label={m.search_input_label()}
-				placeholder={searchMode === 'user'
-					? m.search_user_placeholder()
-					: m.search_beatmap_placeholder()}
+				{placeholder}
 				bind:value={searchQuery}
 				onkeydown={handleSearch}
 				disabled={isSearching}
@@ -203,7 +215,7 @@
 				<select
 					bind:value={searchMode}
 					aria-label={m.search_mode_label()}
-					class="appearance-none bg-transparent text-gray-200 font-semibold text-xs tablet-sm:text-sm outline-none border-none pl-3 pr-6 py-2 cursor-pointer focus:text-white h-full w-24 tablet-sm:w-32"
+					class="appearance-none bg-transparent text-gray-200 font-semibold text-xs tablet-sm:text-sm outline-none border-none pl-2 pr-5 py-2 cursor-pointer focus:text-white h-full w-21 tablet-sm:pl-3 tablet-sm:w-32"
 				>
 					<option value="user" class="bg-[#2A2A2A]">{m.player()}</option>
 					<option value="beatmap" class="bg-[#2A2A2A]">{m.beatmap()}</option>

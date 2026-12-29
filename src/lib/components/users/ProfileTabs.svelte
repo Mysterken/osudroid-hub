@@ -54,7 +54,7 @@
 			data-sveltekit-reset="false"
 			data-sveltekit-preload-data="off"
 			onkeydown={keydown}
-			class="border-b-2 px-2 py-3 text-sm font-bold whitespace-nowrap {selected
+			class="border-b-2 px-1 py-3 text-[13px] font-bold phone-lg:px-2 phone-lg:text-sm whitespace-nowrap {selected
 				? 'border-pink-600 text-white'
 				: 'border-transparent text-gray-400 hover:text-white'}"
 		>

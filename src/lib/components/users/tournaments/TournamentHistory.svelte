@@ -134,12 +134,12 @@
 									<GradeBadge grade={entry.grade} tier={entry.gradeTier ?? 0} />
 								{/if}
 								{#if entry.teamName}
-									<span class="truncate text-xs text-gray-300">
+									<span class="min-w-0 text-xs wrap-anywhere text-gray-300">
 										{m.tournament_with_team({ team: entry.teamName })}
 									</span>
 								{/if}
 							</div>
-							<p class="text-sm font-bold break-words text-white group-hover:text-pink-300">
+							<p class="text-sm font-bold wrap-anywhere text-white group-hover:text-pink-300">
 								{entry.name}
 							</p>
 							<p class="mt-0.5 text-xs text-gray-200">

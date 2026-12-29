@@ -59,7 +59,7 @@
 </script>
 
 <h2 class="sr-only">{m.recent_plays()}</h2>
-<div class="flex flex-col gap-2.5">
+<div class="flex flex-col gap-2">
 	{#each months as group, g (g)}
 		<h3
 			class="pt-1 text-xs font-semibold text-gray-400 first-letter:uppercase desktop-sm:uppercase"

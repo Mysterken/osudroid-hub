@@ -14,7 +14,11 @@
 		topPlays: Play[] | MergedPlay[];
 		beatmaps: Map<string, BeatmapExtended | null>;
 		itemsToShow: number;
-		openModal: (beatmap: BeatmapExtended | null | undefined, play?: Play | null) => void;
+		openModal: (
+			beatmap: BeatmapExtended | null | undefined,
+			play?: Play | null,
+			weighted?: number
+		) => void;
 	} = $props();
 
 	// Two columns on a tablet: the first step shows six there, so no hole is left. The sixth card
@@ -23,9 +27,9 @@
 </script>
 
 <h2 class="sr-only">{m.top_plays()}</h2>
-<div class="flex flex-col gap-2.5">
+<div class="flex flex-col gap-2">
 	<div
-		class="grid grid-cols-1 items-start gap-2.5 tablet-sm:grid-cols-2 desktop-sm:grid-cols-1 desktop-sm:gap-4"
+		class="grid grid-cols-1 gap-2 tablet-sm:grid-cols-2 tablet-sm:gap-2.5 desktop-sm:grid-cols-1 desktop-sm:gap-2"
 	>
 		{#each topPlays.slice(0, isFirstStep ? 6 : itemsToShow) as topPlay, index (index)}
 			<div

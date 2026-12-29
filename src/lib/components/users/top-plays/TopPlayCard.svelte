@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { fromAction } from 'svelte/attachments';
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatDateTime, formatNumber, formatPercent } from '#lib/utils/format.ts';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import blackCubePattern from '#lib/assets/backgrounds/black_cube_pattern.webp';
-	import { ChevronDownIcon } from '@lucide/svelte';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
-	import ModIcon from '#lib/components/ui/ModIcon.svelte';
+	import { fitStyle, textEms } from '#lib/utils/textFit.ts';
+	import { modRowMinWidth } from '#lib/utils/modRow.ts';
+	import ModRow from '#lib/components/users/ModRow.svelte';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import type { Play } from '#lib/models/play.ts';
@@ -36,138 +37,133 @@
 		pp: number | null;
 		beatmap?: BeatmapExtended | null;
 		play?: Play | null;
-		openModal: (beatmap: BeatmapExtended | null | undefined, play?: Play | null) => void;
+		openModal: (
+			beatmap: BeatmapExtended | null | undefined,
+			play?: Play | null,
+			weighted?: number
+		) => void;
 	} = $props();
-
-	let isOpen = $state(false);
 
 	let scoreLine = $derived(
 		`${formatNumber(score)} / ${formatNumber(combo)}x / ${m.miss_count({ count: miss })}`
 	);
 	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
-	let formattedPP = $derived(pp ? Math.round(pp) : 0);
+	let formattedPP = $derived(`${pp ? Math.round(pp) : 0}pp`);
 	let weighted = $derived(playUtils.calculateRawPP(pp, index + 1));
 
-	let { songArtist, songTitle, mapper, difficulty } = $derived(
+	let { songArtist, songTitle, difficulty } = $derived(
 		playUtils.convertTitleToBeatmapMetadata(filename)
 	);
 
-	let backgroundImg = $derived(
-		beatmap?.beatmapset?.covers?.cover
-			? // Darker behind the grade, so that its colour reads on any artwork
-				`linear-gradient(to right, rgba(0, 0, 0, 0.5) 3.5rem, transparent 7rem), linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), url(${beatmap.beatmapset.covers.cover})`
-			: `url(${blackCubePattern})`
+	let cover = $derived(beatmap?.beatmapset?.covers?.cover);
+	let artwork = $derived(cover ? `url(${cover})` : `url(${blackCubePattern})`);
+
+	// What the rest of a phone's strip takes, so that the score line gets exactly what is left
+	let stripRest = $derived(
+		Math.ceil(
+			12 + // padding
+				16 + // gaps
+				textEms(rank ?? '', true) * 16 +
+				textEms(calculatedAccuracy) * 11 +
+				textEms(formattedPP, true) * 15 +
+				modRowMinWidth(mods)
+		)
 	);
 
-	// Small icons once there are too many for a phone row
-	let iconSize = $derived(mods.length > 3 ? 22 : 28);
+	function open() {
+		openModal(beatmap, play, weighted);
+	}
 </script>
 
-{#snippet modIcons(size: number)}
-	<div class="mods flex shrink-0 items-center gap-0.5 [&:not(:has(*))]:hidden">
-		{#each mods as mod, i (i)}
-			<ModIcon {size} length={mods.length} {mod} />
-		{/each}
-	</div>
-{/snippet}
-
 <div
-	class="top-play relative overflow-hidden rounded-lg border border-white/15 bg-cover bg-center text-left"
-	style="background-image: {backgroundImg}; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6);"
+	class="top-play relative grid h-full cursor-pointer grid-rows-[1fr_auto] overflow-hidden rounded-lg border border-white/15 bg-[#262626] text-left [text-shadow:1px_1px_2px_rgba(0,0,0,0.6)] desktop-sm:min-h-18 desktop-sm:grid-cols-[4rem_minmax(0,1fr)_auto_7rem] desktop-sm:grid-rows-1 desktop-sm:items-center desktop-sm:gap-x-4 desktop-sm:pr-4"
+	role="button"
+	tabindex="0"
+	onclick={open}
+	onkeydown={(e) => {
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		e.preventDefault();
+		open();
+	}}
 >
+	<!-- Behind the upper part on a phone or tablet, behind the whole card on a desktop -->
+	<div
+		class="absolute inset-x-0 top-0 bottom-[30px] bg-cover bg-center desktop-sm:bottom-0"
+		style="background-image: linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), {artwork};"
+		aria-hidden="true"
+	></div>
+	<!-- Darker behind the grade, so that its colour reads on any artwork -->
+	<div
+		class="absolute inset-y-0 left-0 hidden w-28 bg-linear-to-r from-black/50 from-50% to-transparent desktop-sm:block"
+		aria-hidden="true"
+	></div>
+
 	<span
-		class="counter absolute top-0 left-0 z-10 flex size-7 items-center justify-center rounded-br-md bg-[#E5E5E5] text-sm font-bold text-black"
-		style="text-shadow: none;"
+		class="counter absolute top-0 left-0 z-10 flex size-[22px] items-center justify-center rounded-br-md bg-[#E5E5E5] text-xs font-bold text-black [text-shadow:none]"
 	>
 		{index + 1}
 	</span>
 
-	<div class="relative">
-		<div
-			class="grid h-33 cursor-pointer grid-cols-[3.25rem_minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto] gap-x-2 py-2 pr-2.5 desktop-sm:h-28 desktop-sm:grid-cols-[4.5rem_minmax(0,1fr)_auto_8rem] desktop-sm:grid-rows-1 desktop-sm:items-center desktop-sm:pr-5 hover:bg-white/5"
-			role="button"
-			tabindex="0"
-			onclick={() => openModal(beatmap, play)}
-			onkeydown={(e) => {
-				if (e.key !== 'Enter' && e.key !== ' ') return;
-				e.preventDefault();
-				openModal(beatmap, play);
-			}}
+	<LetterRank
+		bright
+		{rank}
+		sx="relative hidden text-center text-3xl font-extrabold desktop-sm:block"
+	/>
+
+	<div
+		class="relative min-w-0 self-center py-[7px] pr-2 pl-7 [container-type:inline-size] desktop-sm:px-0"
+	>
+		<h3
+			class="text-[length:clamp(13px,100cqi/var(--ems),15px)] leading-[19px] font-bold wrap-anywhere text-white desktop-sm:text-[length:clamp(14px,100cqi/var(--ems),17px)] desktop-sm:leading-[22px]"
+			style={fitStyle([songTitle, true])}
 		>
-			<LetterRank
-				bright
-				{rank}
-				sx="row-span-2 self-center text-center text-3xl font-extrabold desktop-sm:row-span-1"
-			/>
-
-			<div class="min-w-0 self-center">
-				<h3
-					class="line-clamp-2 text-base leading-5 font-bold break-words text-white desktop-sm:line-clamp-1 desktop-sm:text-xl desktop-sm:leading-7"
-					title={songTitle}
-				>
-					{songTitle}
-				</h3>
-				<div class="desktop-sm:flex desktop-sm:items-baseline desktop-sm:gap-3">
-					<p class="truncate text-xs text-gray-100 desktop-sm:text-sm">{songArtist}</p>
-					<p class="truncate text-xs font-semibold text-yellow-300 desktop-sm:text-sm">
-						[{difficulty}]
-					</p>
-				</div>
-				<p class="hidden truncate text-sm text-gray-100 desktop-sm:block">{scoreLine}</p>
-			</div>
-
-			<div class="hidden flex-col items-end gap-1 desktop-sm:flex">
-				<p class="font-bold text-white">{calculatedAccuracy}</p>
-				{@render modIcons(32)}
-			</div>
-
-			<div class="text-right">
-				<p
-					class="text-2xl leading-7 font-extrabold text-white desktop-sm:text-3xl desktop-sm:leading-9"
-					{@attach fromAction(tooltip, () => ({ text: pp?.toFixed(2) + 'pp' }))}
-				>
-					{formattedPP}pp
-				</p>
-				<p class="text-xs text-gray-100 desktop-sm:hidden">{calculatedAccuracy}</p>
-				<p
-					class="text-xs text-gray-200"
-					{@attach fromAction(tooltip, () => ({ text: weighted.toFixed(2) + 'pp' }))}
-				>
-					{m.weighted_pp({ pp: Math.round(weighted) })}
-				</p>
-			</div>
-
-			<div class="col-span-2 flex min-w-0 items-center gap-2 pr-8 tablet-sm:pr-0 desktop-sm:hidden">
-				{#if mods.length > 0}{@render modIcons(iconSize)}{/if}
-				<p class="truncate text-[11px] text-gray-100 phone-sm:text-xs">{scoreLine}</p>
-			</div>
-		</div>
-
-		<!-- Beside the card's own button, not inside it -->
-		<button
-			type="button"
-			class="absolute right-1 bottom-2 flex size-8 items-center justify-center rounded-md text-gray-200 tablet-sm:hidden"
-			aria-label={m.toggle_details()}
-			aria-expanded={isOpen}
-			onclick={() => (isOpen = !isOpen)}
+			{songTitle}
+		</h3>
+		<p
+			class="mt-0.5 text-[length:clamp(11px,100cqi/var(--ems),12px)] leading-4 wrap-anywhere text-gray-200"
+			style={fitStyle([`${songArtist} `], [`[${difficulty}]`, true])}
 		>
-			<ChevronDownIcon size={20} class="transition-transform {isOpen ? 'rotate-180' : ''}" />
-		</button>
+			{songArtist}
+			<span class="font-semibold text-yellow-300">[{difficulty}]</span>
+		</p>
 	</div>
 
-	{#if isOpen}
-		<div
-			class="border-t border-white/15 bg-black/50 px-3 py-2 text-xs text-gray-100 tablet-sm:hidden"
+	<!-- Phone and tablet -->
+	<div
+		class="relative flex h-[30px] min-w-0 items-center gap-1 px-1.5 whitespace-nowrap phone-lg:gap-1.5 phone-lg:px-2 [container-type:inline-size] desktop-sm:hidden"
+	>
+		<LetterRank bright {rank} sx="shrink-0 text-base font-bold" />
+		<ModRow {mods} />
+		<p
+			class="shrink-0 text-[length:clamp(8px,(100cqi-var(--rest))/var(--ems),11px)] text-gray-300 tabular-nums"
+			style="{fitStyle([scoreLine])}; --rest: {stripRest}px"
 		>
-			<p class="text-sm font-bold break-words text-white">{songTitle}</p>
-			<p class="break-words">{songArtist} [{difficulty}]{mapper ? ` · ${mapper}` : ''}</p>
-			<p>{scoreLine}</p>
-			<p>
-				{pp?.toFixed(2) ?? 0}pp · {m.weighted_pp({ pp: weighted.toFixed(2) })}
-				{#if play?.PlayedDate}
-					· {formatDateTime(play.PlayedDate)}
-				{/if}
-			</p>
+			{scoreLine}
+		</p>
+		<p class="ml-auto shrink-0 text-[11px] text-gray-300 phone-lg:text-xs">{calculatedAccuracy}</p>
+		<p class="shrink-0 text-[15px] font-extrabold text-white phone-lg:text-base">{formattedPP}</p>
+	</div>
+
+	<!-- Desktop -->
+	<div class="relative hidden flex-col items-end gap-1 whitespace-nowrap desktop-sm:flex">
+		<div class="flex items-center gap-2">
+			<ModRow {mods} />
+			<p class="text-sm font-bold text-white">{calculatedAccuracy}</p>
 		</div>
-	{/if}
+		<p class="text-xs text-gray-200 tabular-nums">{scoreLine}</p>
+	</div>
+	<div class="relative hidden text-right whitespace-nowrap desktop-sm:block">
+		<p
+			class="text-2xl leading-7 font-extrabold text-white"
+			{@attach fromAction(tooltip, () => ({ text: `${pp?.toFixed(2) ?? 0}pp` }))}
+		>
+			{formattedPP}
+		</p>
+		<p
+			class="text-[11px] text-gray-200"
+			{@attach fromAction(tooltip, () => ({ text: `${weighted.toFixed(2)}pp` }))}
+		>
+			{m.weighted_pp({ pp: Math.round(weighted) })}
+		</p>
+	</div>
 </div>

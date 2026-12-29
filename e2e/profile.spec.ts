@@ -10,10 +10,10 @@ const DARK_PIXEL = Buffer.from(
 	'base64'
 );
 
-/** A player with one play; `cover` null means they have none. */
-async function mockProfile(page: Page, cover: Buffer | null) {
-	const play = {
-		Filename: 'Test Artist - Test Song (Mapper) [Insane].osu',
+/** A player with one play for each title; `cover` null means they have none. */
+async function mockProfile(page: Page, cover: Buffer | null, titles = ['Test Song']) {
+	const plays = titles.map((title, i) => ({
+		Filename: `Test Artist - ${title} (Mapper) [Insane].osu`,
 		Mods: ['HD'],
 		MapScore: 1,
 		MapCombo: 1,
@@ -22,9 +22,9 @@ async function mockProfile(page: Page, cover: Buffer | null) {
 		MapAccuracy: 0.99,
 		MapPP: 100,
 		PlayedDate: '2026-01-15T12:00:00.000Z',
-		Hash: 'b'.repeat(32),
-		ScoreId: 1
-	};
+		Hash: String(i).repeat(32),
+		ScoreId: i + 1
+	}));
 	await page.route('https://new.osudroid.moe/**', (route) =>
 		cover && route.request().url().includes('/banner/')
 			? route.fulfill({
@@ -47,8 +47,8 @@ async function mockProfile(page: Page, cover: Buffer | null) {
 				OverallScore: 1,
 				OverallAccuracy: 0.99,
 				OverallPlaycount: 1,
-				Top50Plays: [play],
-				Last50Scores: [play]
+				Top50Plays: plays,
+				Last50Scores: plays
 			}
 		})
 	);
@@ -130,4 +130,42 @@ test.describe('player profile', () => {
 			await expect(page.getByTestId('cover-shade')).toHaveCSS('opacity', shade);
 		});
 	}
+
+	test('a long name shrinks, then wraps, and is never cut', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 800 });
+		const long = [
+			'残酷な天使のテーゼ 魂のルフラン 心よ原始に戻れ 甘き死よ来たれ',
+			'Supercalifragilisticexpialidocious'.repeat(3)
+		];
+
+		// The second title of each list is just too long for its box at full size
+		for (const [view, row, snug] of [
+			['', '.top-play', 'A title which only just needs more room'],
+			['?tab=recent', '.recent-play', 'A name which needs a bit of room']
+		]) {
+			await mockProfile(page, null, ['Short', snug, ...long]);
+			await page.goto(`/users/${PLAYER}${view}`);
+			await expect(page.locator(row)).toHaveCount(4);
+			const titles = await page.locator(`${row} h3`).evaluateAll((all) =>
+				all.map((h3) => ({
+					cut: h3.scrollWidth > h3.clientWidth || h3.scrollHeight > h3.clientHeight,
+					size: parseFloat(getComputedStyle(h3).fontSize),
+					lines: Math.round(h3.clientHeight / parseFloat(getComputedStyle(h3).lineHeight))
+				}))
+			);
+			expect(titles.map((title) => title.cut)).toEqual([false, false, false, false]);
+			expect(titles[0]).toMatchObject({ size: 15, lines: 1 });
+			expect(titles[1].size).toBeLessThan(15);
+			expect(titles[1].size).toBeGreaterThan(13);
+			expect(titles[1].lines).toBe(1);
+			for (const long of titles.slice(2)) {
+				expect(long.size).toBe(13);
+				expect(long.lines).toBeGreaterThan(1);
+			}
+			const sideways = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+			);
+			expect(sideways).toBe(0);
+		}
+	});
 });

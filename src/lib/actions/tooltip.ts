@@ -20,7 +20,10 @@ export function tooltip(
 	tooltip.style.padding = '5px 10px';
 	tooltip.style.borderRadius = '4px';
 	tooltip.style.fontSize = '12px';
-	tooltip.style.whiteSpace = 'nowrap';
+	// As wide as its text, up to the width of the screen
+	tooltip.style.width = 'max-content';
+	tooltip.style.maxWidth = 'min(20rem, calc(100vw - 16px))';
+	tooltip.style.overflowWrap = 'anywhere';
 	tooltip.style.pointerEvents = 'none';
 	tooltip.style.transform = 'translateY(4px)';
 	tooltip.style.transition = 'opacity 0.15s ease, transform 0.15s ease';
@@ -55,12 +58,20 @@ export function tooltip(
 		}
 	}
 
+	/** A tooltip centred on something near the edge must not widen the page. */
+	function keepOnScreen() {
+		const max = window.scrollX + document.documentElement.clientWidth - tooltip.offsetWidth - 8;
+		const left = Math.max(window.scrollX + 8, Math.min(parseFloat(tooltip.style.left), max));
+		tooltip.style.left = `${left}px`;
+	}
+
 	function show() {
 		if (!tooltip.textContent) return;
 		if (!document.body.contains(tooltip)) {
 			document.body.appendChild(tooltip);
 		}
 		setPosition();
+		keepOnScreen();
 		tooltip.style.opacity = '1';
 		tooltip.style.pointerEvents = 'auto';
 		tooltip.style.transform = 'translateY(0)';
