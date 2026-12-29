@@ -37,3 +37,54 @@ export function fitStyle(...pieces: [text: string, bold?: boolean][]): string {
 	const ems = pieces.reduce((sum, [text, bold]) => sum + textEms(text, bold), 0);
 	return `--ems: ${Math.max(1, ems * 1.02).toFixed(2)}`;
 }
+
+/** The pieces a browser keeps together: words, the parts of a hyphenated one, single CJK signs. */
+function words(text: string, bold: boolean): { width: number; space: number }[] {
+	const out: { width: number; space: number }[] = [];
+	for (const [i, run] of text.trim().split(/\s+/).entries()) {
+		const parts = run.match(
+			new RegExp(`${WIDE.source}|(?:(?!${WIDE.source})[^-])*-|(?:(?!${WIDE.source})[^-])+`, 'gu')
+		);
+		for (const [j, part] of (parts ?? []).entries()) {
+			out.push({ width: textEms(part, bold), space: i > 0 && j === 0 ? textEms(' ', bold) : 0 });
+		}
+	}
+	return out;
+}
+
+/**
+ * The narrowest box, in em, in which the pieces wrap into no more than `lines` lines. CSS divides
+ * the box by it to get the largest font size which keeps a name that short.
+ */
+export function wrapEms(lines: number, ...pieces: [text: string, bold?: boolean][]): number {
+	const all = pieces.flatMap(([text, bold], i) =>
+		words(text, !!bold).map((word, j) =>
+			i > 0 && j === 0 ? { ...word, space: textEms(' ', !!bold) } : word
+		)
+	);
+	const linesAt = (box: number) => {
+		let count = 1;
+		let used = 0;
+		for (const { width, space } of all) {
+			if (used > 0 && used + space + width <= box) {
+				used += space + width;
+				continue;
+			}
+			if (used > 0) count++;
+			used = width;
+		}
+		return count;
+	};
+	// Never narrower than the longest word: a smaller size is no reason to break one
+	let narrow = Math.max(0.5, ...all.map((word) => word.width));
+	let wide = Math.max(
+		narrow,
+		all.reduce((sum, word) => sum + word.space + word.width, 0)
+	);
+	while (wide - narrow > 0.05) {
+		const middle = (narrow + wide) / 2;
+		if (linesAt(middle) <= lines) wide = middle;
+		else narrow = middle;
+	}
+	return Math.max(1, Math.round(wide * 1.02 * 100) / 100);
+}

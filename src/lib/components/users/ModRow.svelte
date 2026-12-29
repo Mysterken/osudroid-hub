@@ -17,7 +17,7 @@
 					<ModIcon {mod} />
 				</span>
 			{:else}
-				<span class="flex min-w-2.5 shrink basis-6 last:shrink-0 last:basis-[22px]">
+				<span class="flex min-w-[7px] shrink basis-6 last:shrink-0 last:basis-[22px]">
 					<span class="w-[22px] shrink-0"><ModIcon size={22} {mod} /></span>
 				</span>
 			{/if}

@@ -16,5 +16,5 @@ export function modRowMinWidth(mods: Mod[]): number {
 	const shown = shownMods(mods);
 	const boxes = shown.filter((name) => name.startsWith('x')).length;
 	const icons = shown.length - boxes;
-	return (icons ? 22 + (icons - 1) * 10 : 0) + boxes * 40;
+	return (icons ? 22 + (icons - 1) * 7 : 0) + boxes * 40;
 }

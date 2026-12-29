@@ -56,7 +56,7 @@
 <div
 	class="{variant === 'recent'
 		? 'recent-play'
-		: 'first-place'} flex cursor-pointer items-center gap-2 rounded-lg border border-[#3C3C3C] bg-[#2A2A2A] px-2 py-[5px] text-left transition-colors hover:border-pink-400/60 tablet-sm:gap-3 tablet-sm:px-3.5 tablet-sm:py-[7px]"
+		: 'first-place'} flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#3C3C3C] bg-[#2A2A2A] px-1.5 py-[5px] text-left transition-colors hover:border-pink-400/60 tablet-sm:gap-3 tablet-sm:px-3.5 tablet-sm:py-[7px]"
 	role="button"
 	tabindex="0"
 	onclick={onopen}
@@ -69,7 +69,7 @@
 	<LetterRank
 		bright
 		rank={play.MapRank || 'S'}
-		sx="w-5 shrink-0 tablet-sm:w-6 text-center text-xl font-extrabold"
+		sx="w-7 shrink-0 text-center text-xl font-extrabold"
 	/>
 
 	<div class="min-w-0 flex-1">

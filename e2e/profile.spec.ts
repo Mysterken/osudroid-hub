@@ -131,41 +131,54 @@ test.describe('player profile', () => {
 		});
 	}
 
-	test('a long name shrinks, then wraps, and is never cut', async ({ page }) => {
+	test('long names wrap inside the card, and only a longer one makes it grow', async ({ page }) => {
 		await page.setViewportSize({ width: 360, height: 800 });
-		const long = [
-			'残酷な天使のテーゼ 魂のルフラン 心よ原始に戻れ 甘き死よ来たれ',
+		await mockProfile(page, null, [
+			'Short',
+			'A title which needs a second line on a phone',
+			'残酷な天使のテーゼ 魂のルフラン 心よ原始に戻れ 甘き死よ来たれ '.repeat(3),
 			'Supercalifragilisticexpialidocious'.repeat(3)
-		];
+		]);
 
-		// The second title of each list is just too long for its box at full size
-		for (const [view, row, snug] of [
-			['', '.top-play', 'A title which only just needs more room'],
-			['?tab=recent', '.recent-play', 'A name which needs a bit of room']
-		]) {
-			await mockProfile(page, null, ['Short', snug, ...long]);
-			await page.goto(`/users/${PLAYER}${view}`);
-			await expect(page.locator(row)).toHaveCount(4);
-			const titles = await page.locator(`${row} h3`).evaluateAll((all) =>
-				all.map((h3) => ({
-					cut: h3.scrollWidth > h3.clientWidth || h3.scrollHeight > h3.clientHeight,
-					size: parseFloat(getComputedStyle(h3).fontSize),
-					lines: Math.round(h3.clientHeight / parseFloat(getComputedStyle(h3).lineHeight))
-				}))
+		const read = (row: string) =>
+			page.locator(row).evaluateAll((all) =>
+				all.map((card) => {
+					const h3 = card.querySelector('h3')!;
+					return {
+						cut: h3.scrollWidth > h3.clientWidth || h3.scrollHeight > h3.clientHeight,
+						size: parseFloat(getComputedStyle(h3).fontSize),
+						lines: Math.round(h3.clientHeight / parseFloat(getComputedStyle(h3).lineHeight)),
+						height: Math.round(card.getBoundingClientRect().height)
+					};
+				})
 			);
-			expect(titles.map((title) => title.cut)).toEqual([false, false, false, false]);
-			expect(titles[0]).toMatchObject({ size: 15, lines: 1 });
-			expect(titles[1].size).toBeLessThan(15);
-			expect(titles[1].size).toBeGreaterThan(13);
-			expect(titles[1].lines).toBe(1);
-			for (const long of titles.slice(2)) {
-				expect(long.size).toBe(13);
-				expect(long.lines).toBeGreaterThan(1);
-			}
-			const sideways = await page.evaluate(
-				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-			);
-			expect(sideways).toBe(0);
+
+		await page.goto(`/users/${PLAYER}`);
+		await expect(page.locator('.top-play')).toHaveCount(4);
+		const cards = await read('.top-play');
+		expect(cards.map((card) => card.cut)).toEqual([false, false, false, false]);
+		expect(cards[0]).toMatchObject({ size: 15, lines: 1, height: 102 });
+		// Two lines at the normal size fit in the default height
+		expect(cards[1]).toMatchObject({ size: 15, lines: 2, height: 102 });
+		// Too long even when smaller: full size, and the card grows
+		for (const long of cards.slice(2)) {
+			expect(long.size).toBe(15);
+			expect(long.height).toBeGreaterThan(102);
 		}
+
+		// A wider card keeps its own default height
+		await page.setViewportSize({ width: 1280, height: 800 });
+		expect((await read('.top-play'))[0].height).toBe(120);
+
+		await page.setViewportSize({ width: 360, height: 800 });
+		await page.goto(`/users/${PLAYER}?tab=recent`);
+		await expect(page.locator('.recent-play')).toHaveCount(4);
+		const rows = await read('.recent-play');
+		expect(rows.map((row) => row.cut)).toEqual([false, false, false, false]);
+		expect(rows[0].height).toBe(71);
+		const sideways = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(sideways).toBe(0);
 	});
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitStyle, textEms } from './textFit.ts';
+import { fitStyle, textEms, wrapEms } from './textFit.ts';
 
 describe('textEms', () => {
 	it('counts CJK as one em a character, wider than Latin', () => {
@@ -27,5 +27,31 @@ describe('fitStyle', () => {
 
 	it('never divides by zero', () => {
 		expect(fitStyle([''])).toBe('--ems: 1.00');
+	});
+});
+
+describe('wrapEms', () => {
+	const whole = (text: string) => textEms(text) * 1.02;
+
+	it('is the whole text on one line', () => {
+		expect(wrapEms(1, ['one two three'])).toBeCloseTo(whole('one two three'), 0);
+	});
+
+	it('breaks between words, so two lines need more than half of one', () => {
+		const two = wrapEms(2, ['aaaaaaaa bb cc']);
+		expect(two).toBeCloseTo(whole('aaaaaaaa'), 0);
+		expect(two).toBeGreaterThan(wrapEms(1, ['aaaaaaaa bb cc']) / 2);
+	});
+
+	it('breaks CJK between any two signs, but never inside a word', () => {
+		expect(wrapEms(3, ['残酷な天使のテーゼ'])).toBeCloseTo(3 * 1.02, 0);
+		expect(wrapEms(2, ['a'.repeat(40)])).toBeCloseTo(whole('a'.repeat(40)), 0);
+	});
+
+	it('joins the pieces with a space', () => {
+		expect(wrapEms(1, ['abc'], ['def', true])).toBeCloseTo(
+			(textEms('abc') + textEms(' def', true)) * 1.02,
+			0
+		);
 	});
 });
