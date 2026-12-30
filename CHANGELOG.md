@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Profile page:** rebuilt around a player card with the profile cover, avatar, country, ranks, performance, accuracy, plays, total score, first places (once a scan has found them), join and last login dates and tournament badges. On a wide screen it stays beside the page while you scroll, when it fits.
+- **Profile tabs:** Scores, Analytics, Medals and Tournaments. The tab is part of the address, so it can be shared and the back button returns to the previous one. Medals shows when the site has medals, Tournaments when the player has a tournament history.
+- **Scores:** switches between Top plays, Recent plays and First places.
+- **Top plays:** new cards on the beatmap artwork with score, grade, mods, accuracy and pp, five at first with more on request.
+- **Recent plays and first places:** new rows with artwork and grade. Recent plays are grouped by month and show a play's pp when osu!droid gives it; it is never estimated.
+
 ### Fixed
 
 - **Match details:** a match time that already names UTC no longer shows it twice.
