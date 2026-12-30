@@ -287,7 +287,7 @@ test.describe('player profile', () => {
 		page.locator('.recent-play').evaluateAll((rows) =>
 			rows.map((row) => {
 				const box = row.getBoundingClientRect();
-				// The narrow and the wide row each have their own; one of them is hidden
+				// The band of a narrow row and the column of a wide one; one of them is hidden
 				const pair = [...row.querySelectorAll('.figures')].find((e) => e.getClientRects().length)!;
 				const shown = [...pair.children].map((child) => child.getBoundingClientRect());
 				const top = shown[0].top;
@@ -300,16 +300,11 @@ test.describe('player profile', () => {
 			})
 		);
 
-	for (const { width, mods } of [
-		{ width: 390, mods: ['HD'] },
-		{ width: 390, mods: [] },
-		{ width: 1280, mods: ['HD'] },
-		{ width: 1280, mods: [] }
-	]) {
-		test(`a recent row centres accuracy and pp at ${width}px with ${mods.length} mods`, async ({
+	for (const mods of [['HD'], []]) {
+		test(`a wide recent row centres accuracy and pp, with ${mods.length} mods`, async ({
 			page
 		}) => {
-			await page.setViewportSize({ width, height: 900 });
+			await page.setViewportSize({ width: 1280, height: 900 });
 			const titles = ['Ranked', 'Not ranked', 'A long title which makes the row grow '.repeat(4)];
 			await mockProfile(page, null, titles, 100, { mapPP: [123.6, 0, 0], mods });
 			await page.goto(`/users/${PLAYER}?tab=recent`);
@@ -317,14 +312,54 @@ test.describe('player profile', () => {
 
 			const rows = await figures(page);
 			expect(rows.map((row) => row.text)).toEqual([['99.00%', '124pp'], ['99.00%'], ['99.00%']]);
-			// Under a title of several lines a phone's figures move down; otherwise they are centred
-			for (const row of width < 648 ? rows.slice(0, 2) : rows)
-				expect(row.off).toBeLessThanOrEqual(1);
+			for (const row of rows) expect(row.off).toBeLessThanOrEqual(1);
 			// The pp does not change the height of a row
 			expect(rows[1].height).toBe(rows[0].height);
 			await expect(page.locator('.recent-play').nth(1)).not.toContainText(/pp|Unranked|—/);
 		});
 	}
+
+	test('a phone row has accuracy and pp on its band, and the accuracy alone without pp', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 390, height: 900 });
+		await mockProfile(page, null, ['Ranked', 'Not ranked'], 100, { mapPP: [123.6, 0] });
+		await page.goto(`/users/${PLAYER}?tab=recent`);
+		const rows = page.locator('.recent-play');
+		await expect(rows).toHaveCount(2);
+
+		await expect(rows.nth(0).locator('.band .figures > *')).toHaveText(['99.00%', '124pp']);
+		await expect(rows.nth(1).locator('.band .figures > *')).toHaveText(['99.00%']);
+		for (const row of await rows.all()) {
+			const band = (await row.locator('.band').boundingBox())!;
+			const last = (await row.locator('.band .figures > :last-child').boundingBox())!;
+			// Right-aligned, 8px from the edge, whether or not the pp is there
+			expect(Math.round(band.x + band.width - (last.x + last.width))).toBe(8);
+			expect((await row.boundingBox())!.height).toBe(92);
+			expect(band.height).toBe(25);
+		}
+	});
+
+	test('a phone row has its score beside artist and difficulty, clear of them and of the band', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 360, height: 800 });
+		await mockProfile(page, null, ['A title which needs a second line on a phone']);
+		await page.goto(`/users/${PLAYER}?tab=recent`);
+		const row = page.locator('.recent-play');
+		const score = row.locator('.score:visible');
+		await expect(score).toHaveText(/1\s*1x \/ 0 miss/);
+
+		const box = (await score.boundingBox())!;
+		const band = (await row.locator('.band').boundingBox())!;
+		expect(band.y - (box.y + box.height)).toBeGreaterThanOrEqual(2);
+		for (const name of ['h3', '.date', '.artist', '.difficulty']) {
+			const other = (await row.locator(name).boundingBox())!;
+			const apart = other.x + other.width <= box.x || other.y + other.height <= box.y;
+			expect(apart, name).toBe(true);
+		}
+		expect((await row.boundingBox())!.height).toBe(92);
+	});
 
 	test('recent rows show no pp when the page was read from the website', async ({ page }) => {
 		await mockProfile(page, null, ['Test Song'], 100, { source: 'scraper' });
@@ -381,7 +416,7 @@ test.describe('player profile', () => {
 
 	for (const { address, row, line, icon, height } of [
 		{ address: '', row: '.top-play', line: '.strip', icon: 27, height: 30 },
-		{ address: '?tab=recent', row: '.recent-play', line: '.band', icon: 26, height: 22 }
+		{ address: '?tab=recent', row: '.recent-play', line: '.band', icon: 26, height: 25 }
 	]) {
 		test(`the ${line.slice(1)} holds four mods and a speed box on one line at 360px`, async ({
 			page
@@ -398,6 +433,8 @@ test.describe('player profile', () => {
 				.evaluateAll((all) => all.map((img) => Math.round(img.getBoundingClientRect().width)));
 			expect(icons).toEqual([icon, icon, icon, icon]);
 			expect(await strip.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+			await expect(strip.locator('.accuracy')).toHaveText('99.00%');
+			await expect(strip.locator('.pp')).toHaveText('100pp');
 		});
 	}
 
