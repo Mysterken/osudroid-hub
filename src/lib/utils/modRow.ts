@@ -11,11 +11,8 @@ export function shownMods(mods: Mod[]): string[] {
 	];
 }
 
-/** Icon width on a phone, or on a wider card. */
-export function modIconWidth(mods: Mod[], wide: boolean): number {
-	if (wide) return 34;
-	return shownMods(mods).length > 3 ? 26 : 28;
-}
+/** Icon width on a phone card, or on a wider one. */
+export const modIconWidth = (wide: boolean) => (wide ? 34 : 27);
 
 /** The smallest an icon gets before a phone card wraps its strip. */
 const MIN_ICON = 16;
@@ -39,9 +36,9 @@ function rowWidth(mods: Mod[], wide: boolean, icon: number, gap: number): number
 	);
 }
 
-/** The width in px of a row of mods at full size. */
-export const modRowWidth = (mods: Mod[], wide: boolean) =>
-	rowWidth(mods, wide, modIconWidth(mods, wide), modGap(wide));
+/** The width in px of a row of mods at full size, `icon` wide each. */
+export const modRowWidth = (mods: Mod[], wide: boolean, icon = modIconWidth(wide)) =>
+	rowWidth(mods, wide, icon, modGap(wide));
 
 /** The least width in px a phone card gives a row of mods. */
 export const modRowMinWidth = (mods: Mod[]) => rowWidth(mods, false, MIN_ICON, MIN_GAP);

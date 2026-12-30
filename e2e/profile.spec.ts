@@ -165,11 +165,11 @@ test.describe('player profile', () => {
 		const cards = await read('.top-play');
 		expect(cards.map((card) => card.cut)).toEqual([false, false, false, false]);
 		expect(cards[0]).toMatchObject({ size: 15, lines: 1, height: 102 });
-		// Two lines at the normal size fit in the default height
-		expect(cards[1]).toMatchObject({ size: 15, lines: 2, height: 102 });
-		// Too long even when smaller: full size, and the card grows
+		// Two lines, a little smaller, fit in the default height
+		expect(cards[1]).toMatchObject({ size: 13.5, lines: 2, height: 102 });
+		// Too long for two lines: the card grows
 		for (const long of cards.slice(2)) {
-			expect(long.size).toBe(15);
+			expect(long.size).toBe(13.5);
 			expect(long.height).toBeGreaterThan(102);
 		}
 
@@ -317,7 +317,9 @@ test.describe('player profile', () => {
 
 			const rows = await figures(page);
 			expect(rows.map((row) => row.text)).toEqual([['99.00%', '124pp'], ['99.00%'], ['99.00%']]);
-			for (const row of rows) expect(row.off).toBeLessThanOrEqual(1);
+			// Under a title of several lines a phone's figures move down; otherwise they are centred
+			for (const row of width < 648 ? rows.slice(0, 2) : rows)
+				expect(row.off).toBeLessThanOrEqual(1);
 			// The pp does not change the height of a row
 			expect(rows[1].height).toBe(rows[0].height);
 			await expect(page.locator('.recent-play').nth(1)).not.toContainText(/pp|Unranked|—/);
@@ -353,4 +355,66 @@ test.describe('player profile', () => {
 			}
 		}
 	});
+
+	const CROWDED = ['HD', 'HR', 'DT', 'FL', 'x1.55'];
+
+	test('a phone card has its score on the artwork, clear of the names', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 800 });
+		await mockProfile(page, null, ['A title which needs a second line on a phone']);
+		await page.goto(`/users/${PLAYER}`);
+		const card = page.locator('.top-play');
+		const score = card.locator('.score:visible');
+		await expect(score).toHaveText(/1\s*1x \/ 0 miss/);
+
+		const box = (await score.boundingBox())!;
+		const strip = (await card.locator('.strip').boundingBox())!;
+		expect(box.y + box.height).toBeLessThanOrEqual(strip.y);
+		for (const name of ['h3', '.artist', '.difficulty']) {
+			const other = (await card.locator(name).boundingBox())!;
+			const apart =
+				other.x + other.width <= box.x ||
+				other.y + other.height <= box.y ||
+				box.y + box.height <= other.y;
+			expect(apart, name).toBe(true);
+		}
+	});
+
+	for (const { address, row, line, icon, height } of [
+		{ address: '', row: '.top-play', line: '.strip', icon: 27, height: 30 },
+		{ address: '?tab=recent', row: '.recent-play', line: '.band', icon: 26, height: 22 }
+	]) {
+		test(`the ${line.slice(1)} holds four mods and a speed box on one line at 360px`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width: 360, height: 800 });
+			await mockProfile(page, null, ['Test Song'], 100, { mods: CROWDED });
+			await page.goto(`/users/${PLAYER}${address}`);
+			const strip = page.locator(`${row} ${line}`);
+			await expect(strip).toBeVisible();
+
+			expect((await strip.boundingBox())!.height).toBe(height);
+			const icons = await strip
+				.locator('img')
+				.evaluateAll((all) => all.map((img) => Math.round(img.getBoundingClientRect().width)));
+			expect(icons).toEqual([icon, icon, icon, icon]);
+			expect(await strip.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+		});
+	}
+
+	for (const { prefix, day, full } of [
+		{ prefix: '', day: 'Jan 15', full: /Jan 15, 2026/ },
+		{ prefix: '/fr', day: '15 janv.', full: /15 janv\. 2026/ }
+	]) {
+		test(`a phone row dates a play "${day}", with the full date for screen readers`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width: 390, height: 800 });
+			await mockProfile(page, null);
+			await page.goto(`${prefix}/users/${PLAYER}?tab=recent`);
+			const date = page.locator('.recent-play .date');
+
+			await expect(date.locator('[aria-hidden]')).toHaveText(day);
+			await expect(date.locator('.sr-only')).toHaveText(full);
+		});
+	}
 });

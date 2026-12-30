@@ -5,7 +5,7 @@
 	import blackCubePattern from '#lib/assets/backgrounds/black_cube_pattern.webp';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
-	import { fitStyle, textEms, wrapEms } from '#lib/utils/textFit.ts';
+	import { wrapEms } from '#lib/utils/textFit.ts';
 	import { modRowMinWidth, modRowWidth } from '#lib/utils/modRow.ts';
 	import ModRow from '#lib/components/users/ModRow.svelte';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
@@ -44,12 +44,7 @@
 		) => void;
 	} = $props();
 
-	let scoreParts = $derived([
-		formatNumber(score),
-		`${formatNumber(combo)}x`,
-		m.miss_count({ count: miss })
-	]);
-	let scoreLine = $derived(scoreParts.join(' / '));
+	let comboLine = $derived(`${formatNumber(combo)}x / ${m.miss_count({ count: miss })}`);
 	let calculatedAccuracy = $derived(formatPercent(accuracy * 100));
 	let formattedPP = $derived(`${pp ? Math.round(pp) : 0}pp`);
 	let weighted = $derived(playUtils.calculateRawPP(pp, index + 1));
@@ -61,26 +56,11 @@
 	let cover = $derived(beatmap?.beatmapset?.covers?.cover);
 	let artwork = $derived(cover ? `url(${cover})` : `url(${blackCubePattern})`);
 
-	// What stands beside the score line in a phone's strip, mods at their smallest: the line keeps
-	// its size for as long as the icons can give way
-	let stripRest = $derived(
-		Math.ceil(
-			16 + // padding
-				10 + // after the mods
-				6 + // before the accuracy
-				12 + // before the pp
-				textEms(calculatedAccuracy, true) * 12 +
-				textEms(formattedPP, true) * 16 +
-				modRowMinWidth(mods)
-		)
-	);
-
 	// How narrow the box may be for a name to take so many lines: the font sizes follow from these
 	// in the style below
 	let widths = $derived(
 		[
 			`--t1: ${wrapEms(1, [songTitle, true])}`,
-			`--t2: ${wrapEms(2, [songTitle, true])}`,
 			`--a1: ${wrapEms(1, [songArtist])}`,
 			`--d1: ${wrapEms(1, [`[${difficulty}]`, true])}`
 		].join('; ')
@@ -117,19 +97,30 @@
 			aria-hidden="true"
 		></div>
 
+		<!-- On a narrow card the grade stands under the number, in a column of its own -->
 		<LetterRank
 			bright
 			{rank}
-			sx="relative ml-9 w-7 shrink-0 text-center text-[26px] leading-none font-bold [text-shadow:0_1px_4px_rgba(0,0,0,0.8)] @min-[39rem]/list:ml-0 @min-[39rem]/list:w-auto @min-[39rem]/list:text-4xl @min-[39rem]/list:leading-normal @min-[39rem]/list:font-extrabold @min-[46rem]/list:text-5xl"
+			sx="absolute top-[26px] left-0 w-10 text-center text-2xl leading-6 font-bold [text-shadow:0_1px_4px_rgba(0,0,0,0.8)] @min-[39rem]/list:relative @min-[39rem]/list:top-auto @min-[39rem]/list:left-auto @min-[39rem]/list:w-auto @min-[39rem]/list:text-4xl @min-[39rem]/list:leading-normal @min-[39rem]/list:font-extrabold @min-[46rem]/list:text-5xl"
 		/>
 
 		<div
-			class="relative min-w-0 flex-1 py-0.5 pr-2 pl-2.5 [container-type:inline-size] @min-[39rem]/list:px-0 @min-[39rem]/list:py-2"
+			class="relative min-w-0 flex-1 py-0.5 pr-2.5 pl-11 [container-type:inline-size] @min-[39rem]/list:px-0 @min-[39rem]/list:py-2"
 			style={widths}
 		>
 			<h3 class="title font-bold wrap-anywhere text-white">{songTitle}</h3>
-			<p class="artist wrap-anywhere text-gray-200">{songArtist}</p>
-			<p class="difficulty font-semibold wrap-anywhere text-yellow-300">[{difficulty}]</p>
+			<div class="flex items-center gap-2.5 @min-[39rem]/list:block">
+				<div class="min-w-0 flex-1 [container-type:inline-size]">
+					<p class="artist wrap-anywhere text-gray-200">{songArtist}</p>
+					<p class="difficulty font-semibold wrap-anywhere text-yellow-300">[{difficulty}]</p>
+				</div>
+				<p
+					class="score shrink-0 text-right text-[11px] leading-[14px] font-medium whitespace-nowrap text-white tabular-nums @min-[39rem]/list:hidden"
+				>
+					<span class="block">{formatNumber(score)}</span>
+					<span class="block">{comboLine}</span>
+				</p>
+			</div>
 		</div>
 	</div>
 
@@ -139,35 +130,21 @@
 		{index + 1}
 	</span>
 
-	<!-- Narrow card. A strip too crowded for one line puts the accuracy and pp under the rest -->
+	<!-- Narrow card: always one line, the icons giving way only past four mods and a speed box -->
 	<div
-		class="strip relative flex min-h-[30px] min-w-0 flex-wrap items-center gap-x-1.5 bg-[#E5E5E5] px-2 whitespace-nowrap text-black [text-shadow:none] [container-type:inline-size] phone-lg:px-3 @min-[39rem]/list:hidden"
+		class="strip relative flex h-[30px] min-w-0 items-center justify-between gap-2 bg-[#E5E5E5] px-2 whitespace-nowrap text-black [text-shadow:none] phone-lg:px-3 @min-[39rem]/list:hidden"
 	>
-		<!-- Wraps only once the icons at their smallest and the score at its smallest do not fit -->
-		<div
-			class="flex flex-1 items-center"
-			style="{fitStyle([scoreLine])}; flex-basis: calc({modRowMinWidth(
-				mods
-			)}px + 12px + var(--ems) * 10px)"
-		>
-			{#if modRowMinWidth(mods) > 0}
-				<span
-					class="mr-2.5 flex w-0 grow"
-					style="min-width: {modRowMinWidth(mods)}px; max-width: {modRowWidth(mods, false)}px"
-				>
-					<ModRow {mods} class="w-full !justify-start" />
-				</span>
-			{/if}
-			<p
-				class="score shrink-0 text-[length:clamp(10px,(100cqi-var(--rest))/var(--ems),11px)] text-[#505050] tabular-nums"
-				style="--rest: {stripRest}px"
+		<span class="flex min-w-0 flex-1">
+			<span
+				class="flex w-0 grow"
+				style="min-width: {modRowMinWidth(mods)}px; max-width: {modRowWidth(mods, false)}px"
 			>
-				{scoreLine}
-			</p>
-		</div>
-		<p class="ml-auto flex shrink-0 items-baseline gap-3">
-			<span class="accuracy text-[12px] font-semibold">{calculatedAccuracy}</span>
-			<span class="pp text-[16px] font-bold">{formattedPP}</span>
+				<ModRow {mods} class="w-full !justify-start" />
+			</span>
+		</span>
+		<p class="flex shrink-0 items-baseline gap-3 leading-5 tabular-nums">
+			<span class="accuracy text-[13px] font-semibold">{calculatedAccuracy}</span>
+			<span class="pp text-[18px] font-bold">{formattedPP}</span>
 		</p>
 	</div>
 
@@ -183,7 +160,7 @@
 			<p class="text-base font-bold text-white">{calculatedAccuracy}</p>
 		</div>
 		<p class="score text-xs text-gray-200 tabular-nums @min-[46rem]/list:text-[13px]">
-			{scoreLine}
+			{formatNumber(score)} / {comboLine}
 		</p>
 	</div>
 	<p
@@ -195,25 +172,18 @@
 </div>
 
 <style>
-	/*
-	 * A narrow card. Names wrap at their normal size; they only get smaller when that keeps the card
-	 * at its height, and a size which would still not fit is skipped.
-	 */
+	/* A narrow card. A title of one line at full size, any longer one a little smaller */
 	.title {
-		--fit: calc(100cqi / var(--t2));
-		font-size: min(15px, var(--fit) + max(0px, (13px - var(--fit)) * 1000));
-		line-height: 18px;
+		--long: calc(100cqi - var(--t1) * 15px);
+		font-size: clamp(13.5px, var(--long) * 1000 + 13.5px, 15px);
+		line-height: clamp(16px, var(--long) * 1000 + 16px, 18px);
 	}
 
-	/* Under a title of one line these may take two; under two lines of title they try for one */
+	/* Shrunk a little where that keeps a name on one line */
 	.artist,
 	.difficulty {
 		--one: calc(100cqi / var(--a1));
-		font-size: min(
-			12px,
-			var(--one) + max(0px, (11px - var(--one)) * 1000) +
-				max(0px, (100cqi - var(--t1) * 15px) * 1000)
-		);
+		font-size: min(12px, var(--one) + max(0px, (11px - var(--one)) * 1000));
 		line-height: 15px;
 	}
 

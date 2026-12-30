@@ -5,11 +5,18 @@
 	let {
 		mods,
 		wide = false,
+		size,
 		class: className = ''
-	}: { mods: (string | { acronym: string })[]; wide?: boolean; class?: string } = $props();
+	}: {
+		mods: (string | { acronym: string })[];
+		wide?: boolean;
+		/** Icon width, where a phone's differs from the usual one. */
+		size?: number;
+		class?: string;
+	} = $props();
 
 	let shown = $derived(shownMods(mods));
-	let width = $derived(modIconWidth(mods, wide));
+	let width = $derived(size ?? modIconWidth(wide));
 </script>
 
 <!-- Never touching: when the room runs out the icons get smaller, the speed box stays readable -->
