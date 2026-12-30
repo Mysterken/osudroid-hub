@@ -147,7 +147,7 @@
 			<div
 				class="flex min-w-0 flex-1 flex-col [container-type:inline-size] @min-[39rem]/list:justify-center"
 			>
-				<div class="flex items-baseline gap-2">
+				<div class="title-line relative flex items-baseline gap-2">
 					<h3 class="title min-w-0 flex-1 font-bold wrap-anywhere text-black">{songTitle}</h3>
 					<p
 						class="date relative shrink-0 text-[11px] whitespace-nowrap text-[#505050] @min-[39rem]/list:hidden"
@@ -165,8 +165,18 @@
 						<p class="artist wrap-anywhere text-[#3A3A3A]">{songArtist}</p>
 						<p class="difficulty font-semibold wrap-anywhere text-[#505050]">[{difficulty}]</p>
 					</div>
-					<div class="shrink-0 @min-[39rem]/list:hidden">
-						{@render figures()}
+					<!--
+						Centred, by two equal spaces. Where a longer title leaves too little room, the pair moves
+						up into the space above its digits and ends 4px above the foot, so that the tails of
+						"pp" stay clear of the band. The 8px taken off the figures and given back to the space
+						below cancel out: a row's height is that of the figures alone.
+					-->
+					<div class="flex shrink-0 flex-col self-stretch @min-[39rem]/list:hidden">
+						<span class="flex-[1_1_0]"></span>
+						<div class="relative top-1 -mt-2">
+							{@render figures()}
+						</div>
+						<span class="min-h-2 flex-[1_1_0]"></span>
 					</div>
 				</div>
 			</div>
@@ -229,6 +239,14 @@
 		line-height: clamp(16px, var(--long) * 1000 + 16px, 18px);
 	}
 
+	/*
+	 * A title a third longer than its line, so one whose second line reaches over the figures, stands
+	 * 1px higher, its date with it, clear of their digits. A title on one line is never moved.
+	 */
+	.title-line {
+		top: clamp(-1px, (100cqi - var(--date) - 8px - var(--t1) * 10px) * 1000, 0px);
+	}
+
 	/* Shrunk a little where that keeps a name on one line */
 	.artist,
 	.difficulty {
@@ -242,6 +260,10 @@
 	}
 
 	@container list (min-width: 39rem) {
+		.title-line {
+			top: 0;
+		}
+
 		.title {
 			font-size: 18px;
 			line-height: 22px;
