@@ -166,7 +166,7 @@ test('a localized path is kept when switching tabs and closing a match', async (
 	await page.goto(`/fr${CUP}`);
 	await page
 		.getByRole('navigation', { name: 'Sections du tournoi' })
-		.getByRole('link', { name: 'Matchs' })
+		.getByRole('link', { name: /^Matc/ })
 		.click();
 	await expectPath(page, `/fr${CUP}?tab=matches`);
 	await openMatch(page, 'GF-1');

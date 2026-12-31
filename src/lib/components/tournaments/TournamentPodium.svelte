@@ -54,7 +54,9 @@
 			<PlayerAvatars players={entry.players} large />
 			<div class="flex w-full min-w-0 flex-col gap-1">
 				{#if entry.teamName}
-					<p class="text-sm leading-tight font-bold wrap-anywhere text-white desktop-sm:text-base">
+					<p
+						class="text-[13px] leading-tight max-tablet-sm:tracking-tight tablet-sm:text-sm font-bold wrap-anywhere text-white desktop-sm:text-base"
+					>
 						{entry.teamName}
 					</p>
 				{/if}
@@ -71,7 +73,7 @@
 				<ul class="flex flex-col gap-1">
 					{#each entry.players as player, j (j)}
 						<li
-							class="flex items-center justify-center gap-1 text-xs tablet-sm:gap-1.5 tablet-sm:text-[13px] leading-tight tablet-sm:justify-start {entry
+							class="flex items-center justify-center gap-1 text-xs max-tablet-sm:tracking-tight tablet-sm:gap-1.5 tablet-sm:text-[13px] leading-tight tablet-sm:justify-start {entry
 								.players.length === 1
 								? 'max-tablet-sm:flex-col'
 								: ''}"

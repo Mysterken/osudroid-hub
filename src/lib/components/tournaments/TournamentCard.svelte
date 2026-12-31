@@ -51,6 +51,7 @@
 				bannerUrl={tournament.bannerUrl}
 				accentColor={tournament.accentColor}
 				small={!wide}
+				eager={wide}
 			/>
 			<span class="relative min-w-0">
 				<span

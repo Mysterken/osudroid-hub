@@ -105,7 +105,9 @@
 
 		{#if links.length || rules.length}
 			<div
-				class="flex bg-[#E5E5E5] text-[13px] font-semibold text-black tablet-sm:min-h-11 tablet-sm:px-3 tablet-sm:text-[15px] {links.length
+				class="flex bg-[#E5E5E5] {links.length > 3
+					? 'text-xs phone-lg:text-[13px]'
+					: 'text-[13px]'} font-semibold text-black tablet-sm:min-h-11 tablet-sm:px-3 tablet-sm:text-[15px] {links.length
 					? 'min-h-9'
 					: 'max-tablet-sm:hidden'}"
 			>
@@ -113,7 +115,7 @@
 					{#each links as { label, url, Icon } (label)}
 						<ExternalLink
 							href={url}
-							class="flex min-h-9 grow items-center justify-center gap-1.5 px-2 whitespace-nowrap hover:bg-[#D2D2D2] tablet-sm:grow-0 tablet-sm:gap-2 tablet-sm:px-3"
+							class="flex min-h-9 grow items-center justify-center gap-1 px-1 phone-sm:gap-1.5 phone-sm:px-1.5 whitespace-nowrap hover:bg-[#D2D2D2] tablet-sm:grow-0 tablet-sm:gap-2 tablet-sm:px-3"
 						>
 							<Icon size={17} aria-hidden="true" />
 							{label}
@@ -161,7 +163,7 @@
 			</button>
 			{#if isRulesOpen}
 				<dl
-					class="grid gap-4 border-[#3C3C3C] p-3 text-[13px] max-tablet-sm:border-t tablet-sm:grid-cols-2 tablet-sm:gap-6 tablet-sm:p-6 tablet-sm:text-sm"
+					class="grid grid-cols-[minmax(0,1fr)] gap-4 wrap-anywhere border-[#3C3C3C] p-3 text-[13px] max-tablet-sm:border-t tablet-sm:grid-cols-2 tablet-sm:gap-6 tablet-sm:p-6 tablet-sm:text-sm"
 				>
 					{#each rules as { title, text } (title)}
 						<div>
