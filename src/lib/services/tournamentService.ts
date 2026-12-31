@@ -26,7 +26,11 @@ import {
 	getStandingRank,
 	ordinal
 } from '#lib/utils/tournamentRanking.ts';
-import { pickHomeTournaments, type HomeTournaments } from '#lib/utils/homeTournaments.ts';
+import {
+	currentRound,
+	pickHomeTournaments,
+	type HomeTournaments
+} from '#lib/utils/homeTournaments.ts';
 import logger from '#lib/utils/logger.ts';
 
 const SCAN_THROTTLE_MS = 5_000;
@@ -346,6 +350,7 @@ function toSummary(t: Tournament): TournamentSummary {
 		hasQualifiers: (t.qualifiers?.length ?? 0) > 0,
 		hasBracket: (t.matches?.length ?? 0) > 0,
 		podium: buildPodium(t.standings),
+		round: t.status === 'ongoing' ? currentRound(t) : undefined,
 		searchIndex: buildSearchIndex(t)
 	};
 }

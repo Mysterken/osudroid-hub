@@ -265,6 +265,8 @@ export interface TournamentSummary {
 	hasQualifiers: boolean;
 	hasBracket: boolean;
 	podium: TournamentStanding[];
+	/** The round being played, while the event runs. */
+	round?: string;
 	searchIndex?: TournamentSearchIndex;
 }
 

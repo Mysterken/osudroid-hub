@@ -317,13 +317,12 @@
 	"firsts_required_hint": "First place ranks are verified against the global leaderboards. This requires a full history scan.",
 	"firsts_run": "Run Deep Scan",
 	"archive_title": "Tournaments Archive",
-	"archive_subtitle": "Unified standings, brackets, mappools, and historical results from osu!droid tournaments",
 	"archive_seo_count": "Unified archive of {count} osu!droid Discord Tournaments: standings, interactive brackets, mappools, qualifiers, and All-Time Hall of Fame.",
 	"archive_seo": "Unified archive of osu!droid Discord Tournaments: standings, mappools, brackets, winners, and player histories.",
 	"archive_categories": "Tournament Categories",
-	"archive_official": "Official (ODDT) ({count})",
+	"archive_official": "Official ({count})",
 	"archive_unofficial": "Unofficial ({count})",
-	"archive_search_placeholder": "Search tournament, player, team, map, staff...",
+	"archive_search_placeholder": "Tournament or player",
 	"archive_year": "Year",
 	"archive_all_years": "All Years",
 	"archive_all_formats": "All Formats",
@@ -356,7 +355,6 @@
 	"archive_hit_staff": "Staff:",
 	"archive_hit_map": "Map:",
 	"archive_sheet": "Sheet",
-	"archive_view_details": "View Details",
 	"bracket": "Bracket",
 	"qualifiers": "Qualifiers",
 	"hof_title": "All-Time Hall of Fame",
@@ -375,8 +373,6 @@
 			}
 		}
 	],
-	"hof_show_top": "Show top 3",
-	"hof_show_all": "Show all {count}",
 	"tournament_banner_alt": "{name} tiebreaker background",
 	"tournament_status_upcoming": "upcoming",
 	"tournament_status_ongoing": "ongoing",
@@ -642,5 +638,7 @@
 			}
 		}
 	],
-	"length": "Length"
+	"length": "Length",
+	"archive_filters": "Filters",
+	"archive_search_label": "Search tournament, player, team, map, staff"
 }

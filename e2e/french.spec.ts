@@ -6,7 +6,7 @@ test.use({ baseURL: 'http://127.0.0.1:4174' });
 const PAGES = [
 	{ path: '', text: 'Meilleurs joueurs', title: 'osu!droid Hub' },
 	{ path: '/leaderboard', text: 'Performance', title: 'Classement - osu!droid Hub' },
-	{ path: '/tournaments', text: 'Archives des tournois', title: 'Archives des tournois' },
+	{ path: '/tournaments', text: 'Non officiels', title: 'Archives des tournois' },
 	{ path: '/tournaments/oddt-17', text: 'Classement final', title: 'ODDT 17' },
 	{ path: '/changelog', text: 'Suivez les mises à jour', title: 'Journal des modifications' },
 	{ path: '/users/not-found', text: 'Joueur introuvable', title: 'Joueur introuvable' },

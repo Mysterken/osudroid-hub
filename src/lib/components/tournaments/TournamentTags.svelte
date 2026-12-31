@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatTournamentFormat, formatTournamentStatus } from '#lib/utils/tournamentLabels.ts';
 
-	let { format, status, shortName }: { format: string; status: string; shortName?: string } =
+	let { format, status, shortName }: { format: string; status?: string; shortName?: string } =
 		$props();
 
 	const STATUS: Record<string, string> = {
@@ -17,7 +17,9 @@
 	<span class="{TAG} border-[#555] text-gray-200 first-letter:uppercase">
 		{formatTournamentFormat(format)}
 	</span>
-	<span class="{TAG} inline-block first-letter:uppercase {STATUS[status] ?? STATUS.completed}">
-		{formatTournamentStatus(status)}
-	</span>
+	{#if status}
+		<span class="{TAG} inline-block first-letter:uppercase {STATUS[status] ?? STATUS.completed}">
+			{formatTournamentStatus(status)}
+		</span>
+	{/if}
 </span>

@@ -317,13 +317,12 @@
 	"firsts_required_hint": "Les premières places sont vérifiées dans les classements mondiaux, ce qui nécessite une analyse complète de l'historique.",
 	"firsts_run": "Lancer l'analyse complète",
 	"archive_title": "Archives des tournois",
-	"archive_subtitle": "Classements, brackets, mappools et résultats de tous les tournois osu!droid",
 	"archive_seo_count": "Les archives de {count} osu!droid Discord Tournaments : classements, brackets interactifs, mappools, qualifiers et Hall of Fame.",
 	"archive_seo": "Les archives des osu!droid Discord Tournaments : classements, mappools, brackets, vainqueurs et parcours des joueurs.",
 	"archive_categories": "Catégories de tournois",
-	"archive_official": "Officiels (ODDT) ({count})",
+	"archive_official": "Officiels ({count})",
 	"archive_unofficial": "Non officiels ({count})",
-	"archive_search_placeholder": "Tournoi, joueur, équipe, map, staff...",
+	"archive_search_placeholder": "Tournoi ou joueur",
 	"archive_year": "Année",
 	"archive_all_years": "Toutes les années",
 	"archive_all_formats": "Tous les formats",
@@ -356,7 +355,6 @@
 	"archive_hit_staff": "Staff :",
 	"archive_hit_map": "Map :",
 	"archive_sheet": "Sheet",
-	"archive_view_details": "Détails",
 	"bracket": "Bracket",
 	"qualifiers": "Qualifiers",
 	"hof_title": "Hall of Fame",
@@ -375,8 +373,6 @@
 			}
 		}
 	],
-	"hof_show_top": "Voir le top 3",
-	"hof_show_all": "Voir les {count}",
 	"tournament_banner_alt": "Image du tiebreaker de {name}",
 	"tournament_status_upcoming": "à venir",
 	"tournament_status_ongoing": "en cours",
@@ -642,5 +638,7 @@
 			}
 		}
 	],
-	"length": "Durée"
+	"length": "Durée",
+	"archive_filters": "Filtres",
+	"archive_search_label": "Rechercher un tournoi, un joueur, une équipe, une map, un membre du staff"
 }

@@ -1,29 +1,22 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
-	import {
-		formatPlacement,
-		formatTournamentFormat,
-		podiumColor
-	} from '#lib/utils/tournamentLabels.ts';
-	import Seo from '#lib/components/layouts/Seo.svelte';
-	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
-	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import TournamentBanner from '#lib/components/tournaments/TournamentBanner.svelte';
-	import HallOfFame from '#lib/components/tournaments/HallOfFame.svelte';
-	import type { PageData } from './$types';
-	import type { HallOfFameEntry, TournamentSummary } from '#lib/models/tournament.ts';
 	import { page } from '$app/state';
-	import { localHref } from '#lib/utils/localHref.ts';
+	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
+	import Seo from '#lib/components/layouts/Seo.svelte';
+	import HallOfFame from '#lib/components/tournaments/HallOfFame.svelte';
+	import TournamentCard from '#lib/components/tournaments/TournamentCard.svelte';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import SelectBox from '#lib/components/ui/SelectBox.svelte';
+	import type { HallOfFameEntry, TournamentSummary } from '#lib/models/tournament.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { byNewestEvent } from '#lib/utils/eventDate.ts';
+	import { formatTournamentFormat } from '#lib/utils/tournamentLabels.ts';
 	import { buildTournamentArchiveSeo } from '#lib/utils/tournamentSeo.ts';
-	import { resolveTeamCountryDisplay } from '#lib/utils/tournamentFlags.ts';
+	import { LoaderCircleIcon, SearchIcon, SlidersHorizontalIcon } from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import {
-		ExternalLinkIcon,
-		LoaderCircleIcon,
-		MedalIcon,
-		SearchIcon,
-		TrophyIcon
-	} from '@lucide/svelte';
+	import type { PageData } from './$types';
+
+	/** How many cards a phone starts with. */
+	const FIRST_CARDS = 5;
 
 	let { data }: { data: PageData } = $props();
 
@@ -56,7 +49,20 @@
 		selectedFormat = 'all';
 	}
 
-	let sortBy = $state<'newest' | 'oldest' | 'participants' | 'matches' | 'maps'>('newest');
+	const SORTS = ['newest', 'oldest', 'participants', 'matches', 'maps'] as const;
+	const SORT_LABELS: Record<(typeof SORTS)[number], () => string> = {
+		newest: m.archive_sort_newest,
+		oldest: m.archive_sort_oldest,
+		participants: m.archive_sort_participants,
+		matches: m.archive_sort_matches,
+		maps: m.archive_sort_maps
+	};
+	let sortBy = $state<(typeof SORTS)[number]>('newest');
+	let areFiltersOpen = $state(false);
+	let isAllShown = $state(false);
+	const filterCount = $derived(
+		[selectedYear !== 'all', selectedFormat !== 'all', sortBy !== 'newest'].filter(Boolean).length
+	);
 
 	const officialCount = $derived(
 		tournaments.filter((t) => (t.category ?? 'official') === 'official').length
@@ -89,23 +95,22 @@
 		});
 
 		filtered.sort((a, b) => {
-			const edA = a.edition ?? a.year;
-			const edB = b.edition ?? b.year;
-			if (sortBy === 'oldest') return edA - edB;
-			if (sortBy === 'participants') {
-				return b.participantCount - a.participantCount || edB - edA;
-			}
-			if (sortBy === 'matches') {
-				return b.matchCount - a.matchCount || edB - edA;
-			}
-			if (sortBy === 'maps') {
-				return b.mappoolCount - a.mappoolCount || edB - edA;
-			}
-			return edB - edA;
+			const newest = byNewestEvent(a, b);
+			if (sortBy === 'oldest') return -newest;
+			if (sortBy === 'participants') return b.participantCount - a.participantCount || newest;
+			if (sortBy === 'matches') return b.matchCount - a.matchCount || newest;
+			if (sortBy === 'maps') return b.mappoolCount - a.mappoolCount || newest;
+			return newest;
 		});
 
 		return filtered;
 	});
+
+	const isByDate = $derived(sortBy === 'newest' || sortBy === 'oldest');
+	/** A search or a filter shows all it finds; a whole list starts short on a phone. */
+	const isShortened = $derived(
+		!isAllShown && !searchText.trim() && !filterCount && filteredTournaments.length > FIRST_CARDS
+	);
 
 	$effect(() => {
 		if (data.tournaments.length > 0) return;
@@ -222,6 +227,13 @@
 		return hits;
 	}
 
+	const cardHits = (t: TournamentSummary) =>
+		getSearchHits(t, searchText).map(({ kind, label, suffix }) => ({
+			label: HIT_LABELS[kind](),
+			name: label,
+			suffix
+		}));
+
 	let seo = $derived(buildTournamentArchiveSeo(tournaments, data.origin ?? page.url.origin));
 </script>
 
@@ -234,153 +246,134 @@
 />
 
 <ContentLayout>
-	<div class="flex flex-col gap-6 py-6">
-		<div class="flex items-center gap-4">
-			<div
-				class="flex items-center justify-center size-16 rounded-2xl bg-[#2A2A2A] border border-[#3C3C3C]"
+	<div class="flex flex-col gap-2 tablet-sm:gap-4">
+		<div class="flex flex-wrap items-center gap-2 tablet-sm:gap-3">
+			<h1 class="mr-auto text-[22px] font-bold text-white max-tablet-sm:w-full tablet-sm:text-2xl">
+				{m.tournaments()}
+			</h1>
+			<Segmented
+				label={m.archive_categories()}
+				value={activeCategory}
+				options={[
+					{ value: 'official', label: m.archive_official({ count: officialCount }) },
+					{ value: 'unofficial', label: m.archive_unofficial({ count: unofficialCount }) }
+				]}
+				onchange={showCategory}
+				class="max-tablet-sm:w-full"
+			/>
+			<span class="relative min-w-0 grow basis-32 tablet-sm:max-w-65">
+				<SearchIcon
+					size={16}
+					class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+				/>
+				<input
+					id="tournament-search"
+					type="search"
+					bind:value={searchText}
+					aria-label={m.archive_search_label()}
+					title={m.archive_search_label()}
+					placeholder={m.archive_search_placeholder()}
+					class="h-9 w-full truncate rounded-[10px] border border-[#3C3C3C] bg-[#2A2A2A] pr-3 pl-9 text-[13px] text-white placeholder-gray-400 hover:border-[#5A5A5A] tablet-sm:text-sm"
+				/>
+			</span>
+			<button
+				type="button"
+				aria-expanded={areFiltersOpen}
+				aria-controls="tournament-filters"
+				onclick={() => (areFiltersOpen = !areFiltersOpen)}
+				class="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border border-[#3C3C3C] px-3 text-[13px] font-semibold tablet-sm:text-sm {areFiltersOpen
+					? 'bg-[#E5E5E5] text-black'
+					: 'bg-[#2A2A2A] text-gray-100 hover:border-[#5A5A5A]'}"
 			>
-				<TrophyIcon size={32} class="text-pink-400" />
-			</div>
-			<div>
-				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">{m.archive_title()}</h1>
-				<p class="text-gray-400 mt-1">
-					{m.archive_subtitle()}
-				</p>
-			</div>
+				<SlidersHorizontalIcon size={16} aria-hidden="true" />
+				{m.archive_filters()}
+				{#if filterCount}
+					<span
+						class="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-pink-600 px-1 text-[11px] font-bold text-white"
+					>
+						{filterCount}
+					</span>
+				{/if}
+			</button>
 		</div>
 
 		<div
-			class="flex flex-wrap items-center gap-2 border-b border-[#383838] pb-3"
-			role="group"
-			aria-label={m.archive_categories()}
+			id="tournament-filters"
+			hidden={!areFiltersOpen}
+			class="grid-cols-2 gap-2 rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-3 not-[[hidden]]:grid tablet-sm:grid-cols-3 tablet-sm:gap-4 tablet-sm:p-4"
 		>
-			<button
-				type="button"
-				aria-pressed={activeCategory === 'official'}
-				onclick={() => showCategory('official')}
-				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
-				'official'
-					? 'bg-pink-600 text-white'
-					: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535]'}"
+			<label class="flex min-w-0 flex-col gap-1 text-xs font-semibold text-gray-400">
+				{m.archive_year()}
+				<SelectBox
+					id="tournament-year"
+					label={m.archive_year()}
+					value={selectedYear}
+					options={[
+						{ value: 'all', label: m.archive_all_years() },
+						...years.map((year) => ({ value: String(year), label: String(year) }))
+					]}
+					onchange={(year) => (selectedYear = year)}
+				/>
+			</label>
+			<label class="flex min-w-0 flex-col gap-1 text-xs font-semibold text-gray-400">
+				{m.format()}
+				<SelectBox
+					id="tournament-format"
+					label={m.format()}
+					value={selectedFormat}
+					options={[
+						{ value: 'all', label: m.archive_all_formats() },
+						...formats.map((format) => ({
+							value: format,
+							label: formatTournamentFormat(format).toUpperCase()
+						}))
+					]}
+					onchange={(format) => (selectedFormat = format)}
+				/>
+			</label>
+			<label
+				class="flex min-w-0 flex-col gap-1 text-xs font-semibold text-gray-400 max-tablet-sm:col-span-2"
 			>
-				{m.archive_official({ count: officialCount })}
-			</button>
-			<button
-				type="button"
-				aria-pressed={activeCategory === 'unofficial'}
-				onclick={() => showCategory('unofficial')}
-				class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer {activeCategory ===
-				'unofficial'
-					? 'bg-pink-600 text-white'
-					: 'bg-[#2A2A2A] text-gray-300 hover:bg-[#353535]'}"
-			>
-				{m.archive_unofficial({ count: unofficialCount })}
-			</button>
+				{m.archive_sort_by()}
+				<SelectBox
+					id="tournament-sort"
+					label={m.archive_sort_by()}
+					value={sortBy}
+					options={SORTS.map((value) => ({ value, label: SORT_LABELS[value]() }))}
+					onchange={(value) => (sortBy = value as typeof sortBy)}
+				/>
+			</label>
 		</div>
 
 		{#if !isLoading && activeCategory === 'official' && hallOfFame.length > 0}
 			<HallOfFame entries={hallOfFame} />
 		{/if}
 
-		<div
-			class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-4 tablet-sm:p-5 grid grid-cols-1 tablet-sm:grid-cols-2 desktop-sm:grid-cols-4 gap-4"
-		>
-			<div>
-				<label
-					for="tournament-search"
-					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
-				>
-					{m.search()}
-				</label>
-				<div class="relative">
-					<SearchIcon size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-					<input
-						id="tournament-search"
-						type="search"
-						bind:value={searchText}
-						placeholder={m.archive_search_placeholder()}
-						class="w-full pl-9 pr-3 py-2 bg-[#3D3D3D] border border-gray-600 rounded-xl text-sm text-white placeholder-gray-400"
-					/>
-				</div>
-			</div>
-
-			<div>
-				<label
-					for="tournament-year"
-					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
-				>
-					{m.archive_year()}
-				</label>
-				<select
-					id="tournament-year"
-					bind:value={selectedYear}
-					class="select w-full bg-[#3D3D3D] border-gray-600 rounded-xl text-sm"
-				>
-					<option value="all">{m.archive_all_years()}</option>
-					{#each years as y (y)}
-						<option value={String(y)}>{y}</option>
-					{/each}
-				</select>
-			</div>
-
-			<div>
-				<label
-					for="tournament-format"
-					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
-				>
-					{m.format()}
-				</label>
-				<select
-					id="tournament-format"
-					bind:value={selectedFormat}
-					class="select w-full bg-[#3D3D3D] border-gray-600 rounded-xl text-sm"
-				>
-					<option value="all">{m.archive_all_formats()}</option>
-					{#each formats as fmt (fmt)}
-						<option value={fmt}>{formatTournamentFormat(fmt).toUpperCase()}</option>
-					{/each}
-				</select>
-			</div>
-
-			<div>
-				<label
-					for="tournament-sort"
-					class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5"
-				>
-					{m.archive_sort_by()}
-				</label>
-				<select
-					id="tournament-sort"
-					bind:value={sortBy}
-					class="select w-full bg-[#3D3D3D] border-gray-600 rounded-xl text-sm"
-				>
-					<option value="newest">{m.archive_sort_newest()}</option>
-					<option value="oldest">{m.archive_sort_oldest()}</option>
-					<option value="participants">{m.archive_sort_participants()}</option>
-					<option value="matches">{m.archive_sort_matches()}</option>
-					<option value="maps">{m.archive_sort_maps()}</option>
-				</select>
-			</div>
-		</div>
-
 		{#if isLoading}
-			<div class="bg-[#2A2A2A] rounded-2xl py-20 flex items-center justify-center gap-3">
-				<LoaderCircleIcon size={24} class="animate-spin text-pink-500" />
-				<span class="text-gray-400">{m.archive_loading()}</span>
+			<div
+				class="flex items-center justify-center gap-3 rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] py-16 text-sm text-gray-400"
+			>
+				<LoaderCircleIcon size={20} class="animate-spin text-pink-400" />
+				{m.archive_loading()}
 			</div>
 		{:else if loadError}
-			<div class="bg-[#2A2A2A] rounded-2xl py-16 text-center text-red-400">{loadError}</div>
+			<div
+				class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] px-4 py-16 text-center text-sm text-red-400"
+			>
+				{loadError}
+			</div>
 		{:else if filteredTournaments.length === 0}
-			<div class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl py-16 px-6 text-center">
-				<TrophyIcon size={40} class="mx-auto text-gray-500 mb-3" />
+			<div
+				class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] px-4 py-16 text-center text-sm text-gray-400"
+			>
 				{#if activeCategory === 'unofficial' && unofficialCount === 0}
-					<p class="text-white font-semibold">{m.archive_no_unofficial()}</p>
+					<p class="font-semibold text-white">{m.archive_no_unofficial()}</p>
 				{:else}
-					<p class="text-white font-semibold">{m.archive_empty()}</p>
-					<p class="text-sm text-gray-400 mt-1">
+					<p class="font-semibold text-white">{m.archive_empty()}</p>
+					<p class="mt-1">
 						{#if tournaments.length === 0}
 							{m.archive_import_hint()}
-							<code class="px-1.5 py-0.5 rounded bg-[#1A1A1A] text-pink-400">
+							<code class="rounded bg-[#1A1A1A] px-1.5 py-0.5 text-pink-400">
 								pnpm run import:tournaments
 							</code>.
 						{:else}
@@ -390,125 +383,39 @@
 				{/if}
 			</div>
 		{:else}
-			<div class="grid grid-cols-1 tablet-lg:grid-cols-2 gap-5">
-				{#each filteredTournaments as tournament (tournament.slug)}
+			<div
+				class="grid gap-2 tablet-sm:mt-2 tablet-sm:grid-cols-2 tablet-sm:gap-4 desktop-sm:grid-cols-3 desktop-sm:gap-5"
+			>
+				{#each filteredTournaments as tournament, i (tournament.slug)}
+					{const isWide = $derived(i === 0 && tournament.status === 'ongoing')}
+					{const isLater = $derived(isShortened && i >= FIRST_CARDS)}
+					{#if isByDate && tournament.year !== filteredTournaments[i - 1]?.year}
+						<h2
+							class="pt-1.5 text-[13px] font-semibold text-gray-400 tablet-sm:hidden {isLater
+								? 'max-tablet-sm:hidden'
+								: ''}"
+						>
+							{tournament.year}
+						</h2>
+					{/if}
 					<div
-						class="bg-[#2A2A2A] border border-[#3C3C3C] hover:border-pink-500/50 rounded-2xl flex flex-col justify-between overflow-hidden transition-colors"
+						class="flex min-w-0 *:grow {isWide ? 'tablet-sm:col-span-full' : ''} {isLater
+							? 'max-tablet-sm:hidden'
+							: ''}"
 					>
-						<a href={localHref(`/tournaments/${tournament.slug}`)} class="block">
-							<TournamentBanner
-								compact
-								shortName={tournament.shortName}
-								name={tournament.name}
-								format={tournament.format}
-								status={tournament.status}
-								startDate={tournament.startDate}
-								endDate={tournament.endDate}
-								bannerUrl={tournament.bannerUrl}
-								accentColor={tournament.accentColor}
-								participantCount={tournament.participantCount}
-								mappoolCount={tournament.mappoolCount}
-								matchCount={tournament.matchCount}
-							/>
-						</a>
-
-						<div class="p-5 flex-1 flex flex-col justify-between gap-4">
-							{#if tournament.podium.length > 0}
-								<div class="flex flex-col gap-1.5">
-									{#each tournament.podium as entry, idx (`${tournament.slug}-podium-${idx}`)}
-										{@const color = podiumColor(entry.placementRank ?? idx + 1)}
-										{@const countryInfo = resolveTeamCountryDisplay(
-											entry.players,
-											entry.countryCode,
-											entry.country,
-											tournament.format
-										)}
-										<div class="flex items-center justify-between text-sm">
-											<span class="flex items-center gap-2 min-w-0">
-												<MedalIcon size={14} class="{color} shrink-0" />
-												<span class="font-bold {color} w-8 shrink-0">
-													{formatPlacement(entry.placement)}
-												</span>
-												{#each countryInfo.codes as code (code)}
-													<span class="fi fi-{code.toLowerCase()} rounded-xs shrink-0"></span>
-												{/each}
-												<span class="text-white font-medium truncate">
-													{entry.teamName
-														? `${entry.teamName} (${entry.players.map((p) => p.username).join(', ')})`
-														: entry.players.map((p) => p.username).join(', ')}
-												</span>
-											</span>
-										</div>
-									{/each}
-								</div>
-							{:else}
-								<p class="text-xs text-gray-400">
-									{tournament.status === 'upcoming' && tournament.participantCount
-										? m.archive_registered({ count: tournament.participantCount })
-										: tournament.links.sheet
-											? m.archive_no_podium()
-											: m.archive_no_podium_unknown()}
-								</p>
-							{/if}
-
-							{#if searchText.trim()}
-								{@const hits = getSearchHits(tournament, searchText)}
-								{#if hits.length > 0}
-									<div class="flex flex-wrap items-center gap-1.5">
-										{#each hits as hit (`${tournament.slug}-${hit.kind}-${hit.label}`)}
-											<a
-												href={`${localHref(`/tournaments/${tournament.slug}`)}${hit.suffix}`}
-												class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/30 text-[11px] text-pink-200 max-w-full transition-colors"
-											>
-												<span class="font-bold text-pink-400 shrink-0">
-													{HIT_LABELS[hit.kind]()}
-												</span>
-												<span class="truncate">{hit.label}</span>
-											</a>
-										{/each}
-									</div>
-								{/if}
-							{/if}
-
-							<div class="flex items-center justify-between gap-3 pt-3 border-t border-[#383838]">
-								<div class="flex flex-wrap items-center gap-2 text-[11px] text-gray-400">
-									{#if tournament.hasBracket}
-										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-sky-300">{m.bracket()}</span>
-									{/if}
-									{#if tournament.hasQualifiers}
-										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-purple-300">
-											{m.qualifiers()}
-										</span>
-									{/if}
-									{#if tournament.staffCount > 0}
-										<span class="px-2 py-0.5 rounded bg-[#1F1F1F] text-gray-300">
-											{m.staff_count({ count: tournament.staffCount })}
-										</span>
-									{/if}
-								</div>
-
-								<div class="flex items-center gap-2">
-									{#if tournament.links.sheet}
-										<ExternalLink
-											href={tournament.links.sheet}
-											class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1F1F1F] hover:bg-[#333333] text-gray-300 border border-[#3C3C3C] flex items-center gap-1 transition-colors"
-										>
-											{m.archive_sheet()}
-											<ExternalLinkIcon size={11} />
-										</ExternalLink>
-									{/if}
-									<a
-										href={localHref(`/tournaments/${tournament.slug}`)}
-										class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white transition-colors"
-									>
-										{m.archive_view_details()}
-									</a>
-								</div>
-							</div>
-						</div>
+						<TournamentCard {tournament} wide={isWide} hits={cardHits(tournament)} />
 					</div>
 				{/each}
 			</div>
+			{#if isShortened}
+				<button
+					type="button"
+					onclick={() => (isAllShown = true)}
+					class="h-10 cursor-pointer rounded-[10px] border border-[#3C3C3C] bg-[#2A2A2A] text-sm font-semibold text-white hover:border-[#5A5A5A] tablet-sm:hidden"
+				>
+					{m.show_more()}
+				</button>
+			{/if}
 		{/if}
 	</div>
 </ContentLayout>

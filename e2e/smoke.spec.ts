@@ -462,12 +462,21 @@ test.describe('tournament smoke suite', () => {
 		await mockExternalMedia(page);
 
 		await page.goto('/tournaments');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
-		).toBeVisible();
-		await expect(page.getByText('All-Time Hall of Fame')).toBeVisible();
-		await expect(page.locator('#tournament-sort')).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Tournaments' })).toBeVisible();
+		await page.getByRole('button', { name: 'All-Time Hall of Fame' }).click();
 		await page.getByRole('button', { name: 'Podiums' }).click();
+		await expect(
+			page
+				.getByRole('listitem')
+				.filter({ hasText: /podium/ })
+				.first()
+		).toBeVisible();
+		await page.getByRole('button', { name: 'Filters' }).click();
+		await page.locator('#tournament-sort').selectOption('oldest');
+		await expect(page.locator('article').first()).not.toContainText('Ongoing');
+		await page.locator('#tournament-year').selectOption('2025');
+		await expect(page.locator('article')).toHaveCount(1);
+		await page.locator('#tournament-year').selectOption('all');
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 
 		await page.locator('#tournament-search').fill('Seasons');
@@ -475,7 +484,7 @@ test.describe('tournament smoke suite', () => {
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 		await page.locator('#tournament-search').fill('');
 
-		await page.locator('a[href="/tournaments/oddt-17"]', { hasText: 'View Details' }).click();
+		await page.locator('article a[href="/tournaments/oddt-17"]').click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await expect(page.locator('table tbody')).toContainText('Asore');
@@ -530,12 +539,10 @@ test.describe('tournament smoke suite', () => {
 		};
 
 		await page.goto('/tournaments');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
-		).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Tournaments' })).toBeVisible();
 		await assertNoPageOverflow();
 
-		await page.locator('a[href="/tournaments/oddt-18"]', { hasText: 'View Details' }).click();
+		await page.locator('article a[href="/tournaments/oddt-18"]').click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-18$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await assertNoPageOverflow();

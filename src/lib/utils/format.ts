@@ -32,6 +32,16 @@ export function formatDate(date: string | number | Date): string {
 	return format(date, { dateStyle: 'medium', ...(isDay ? { timeZone: 'UTC' } : {}) });
 }
 
+/** "May 15 – Jun 28, 2026", or the first day alone while the end is not known. */
+export function formatDateRange(start: string, end?: string): string {
+	const [from, to] = [new Date(start), new Date(end ?? start)];
+	if (!end || isNaN(from.getTime()) || isNaN(to.getTime())) return formatDate(start);
+	return new Intl.DateTimeFormat(getLocale(), {
+		dateStyle: 'medium',
+		timeZone: 'UTC'
+	}).formatRange(from, to);
+}
+
 export function formatDateTime(date: string | number | Date): string {
 	return format(date, { dateStyle: 'medium', timeStyle: 'short' });
 }
