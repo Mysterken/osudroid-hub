@@ -487,13 +487,15 @@ test.describe('tournament smoke suite', () => {
 		await page.locator('article a[href="/tournaments/oddt-17"]').click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
-		await expect(page.locator('table tbody')).toContainText('Asore');
-		await page.getByRole('button', { name: 'Player', exact: true }).click();
+		await expect(page.getByRole('main').getByRole('list').first()).toContainText('Asore');
 
-		await page.getByRole('button', { name: /Format, Scoring & Rules/ }).click();
+		await page
+			.getByRole('button', { name: 'Format, scoring and rules' })
+			.filter({ visible: true })
+			.click();
 		await expect(page.getByText('Modified ScoreV2')).toBeVisible();
 
-		await page.getByRole('link', { name: /Bracket & Matches \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Matches', exact: true }).click();
 		await expect(page.locator('button:visible', { hasText: '2 maps' }).first()).toBeVisible();
 		await page.locator('button:visible', { hasText: 'GF-1' }).first().click();
 		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
@@ -507,18 +509,16 @@ test.describe('tournament smoke suite', () => {
 		await expect(page.getByRole('link', { name: /Watch Stream VOD/ })).toBeVisible();
 		await page.getByRole('button', { name: 'Close match details' }).click();
 
-		await page.getByRole('link', { name: /Mappools \(1\)/ }).click();
-		await expect(page.getByRole('link', { name: /Download Mappool Pack/ })).toBeVisible();
-		await expect(
-			page.getByRole('link', { name: 'Camellia - Kizuitara Shunkashuutou [Seasons]' })
-		).toBeVisible();
+		await page.getByRole('link', { name: 'Maps', exact: true }).click();
+		await expect(page.getByRole('link', { name: 'Download pack' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Kizuitara Shunkashuutou' })).toBeVisible();
 
-		await page.getByRole('link', { name: /Qualifiers \(1\)/ }).click();
-		await expect(page.getByText('10,134,022')).toBeVisible();
+		await page.getByRole('link', { name: 'Qualifiers', exact: true }).click();
+		await expect(page.getByText('10,134,022').filter({ visible: true })).toBeVisible();
 		await page.getByRole('link', { name: /Team \(1\)/ }).click();
-		await expect(page.getByText('Team Alpha')).toBeVisible();
+		await expect(page.getByText('Team Alpha').filter({ visible: true })).toBeVisible();
 
-		await page.getByRole('link', { name: /Staff \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Staff', exact: true }).click();
 		await expect(page.getByRole('link', { name: 'SiXiG' })).toBeVisible();
 
 		await page.goto('/tournaments/oddt-17#staff=SiXiG');
@@ -547,7 +547,7 @@ test.describe('tournament smoke suite', () => {
 		await expect(page.getByText('1st Place Champion')).toBeVisible();
 		await assertNoPageOverflow();
 
-		await page.getByRole('link', { name: /Bracket & Matches \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Matches', exact: true }).click();
 		await assertNoPageOverflow();
 		await page.locator('button', { hasText: 'GF-1' }).first().click();
 		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
@@ -555,10 +555,10 @@ test.describe('tournament smoke suite', () => {
 		await expect(page.getByRole('dialog')).toContainText('AugustoDroid');
 		await page.getByRole('button', { name: 'Close match details' }).click();
 
-		await page.getByRole('link', { name: /Mappools \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Maps', exact: true }).click();
 		await assertNoPageOverflow();
 
-		await page.getByRole('link', { name: /Qualifiers \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Qualifiers', exact: true }).click();
 		await expect(page.getByRole('link', { name: /Team \(1\)/ })).toBeVisible();
 		await assertNoPageOverflow();
 	});

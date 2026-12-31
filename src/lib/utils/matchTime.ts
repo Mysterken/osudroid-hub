@@ -46,3 +46,17 @@ export function formatSchedule(start: number, now: number, locale: string = getL
 				}).format(start);
 	return `${day.charAt(0).toLocaleUpperCase(locale)}${day.slice(1)} ${time}`;
 }
+
+/** The day of a match, such as "Dec 27", or its date as the sheet wrote it when that is unclear. */
+export function formatMatchDay(
+	match: Pick<TournamentMatch, 'date' | 'timestamp'>,
+	locale: string = getLocale()
+): string | undefined {
+	const start = matchStart(match);
+	if (start === undefined) return match.date;
+	return new Intl.DateTimeFormat(locale, {
+		month: 'short',
+		day: 'numeric',
+		timeZone: 'UTC'
+	}).format(start);
+}

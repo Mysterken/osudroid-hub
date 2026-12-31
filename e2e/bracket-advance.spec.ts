@@ -18,7 +18,7 @@ for (const [screen, viewport] of [
 		await expect(card.locator('.fi-fr')).toBeAttached();
 		await expect(card.locator('.fi-id')).toBeAttached();
 		// A match still being played moves nobody
-		await expect(page.getByRole('button', { name: /RO16-1/ })).toContainText('TBD');
+		await expect(page.getByRole('button', { name: /RO16-1/ })).toContainText('To be decided');
 
 		await card.click();
 		const popup = page.getByRole('dialog');
@@ -34,8 +34,8 @@ for (const [screen, viewport] of [
 }
 
 test('the match list shows the advanced players', async ({ page }) => {
-	await page.goto(`${CUP}&view=list`);
-	const row = page.getByRole('row', { name: /RO16-2/ });
+	await page.goto(`${CUP}&view=list&round=all`);
+	const row = page.getByRole('button', { name: /RO16-2/ });
 	await expect(row).toContainText('AnnOne');
 	await expect(row).toContainText('DanTwo');
 });
@@ -47,7 +47,7 @@ test('the standings of a running event start with who is still in', async ({ pag
 	expect(html).not.toContain('Final Standings');
 
 	await page.goto(cup);
-	const rows = page.locator('table tbody tr');
+	const rows = page.getByRole('main').locator('section li');
 	await expect(rows).toHaveText([
 		/Still in.*(AnnOne|DanTwo)/s,
 		/Still in.*(AnnOne|DanTwo)/s,
@@ -60,8 +60,11 @@ test('the standings of a running event start with who is still in', async ({ pag
 	await filter.fill('still in');
 	await expect(rows).toHaveCount(2);
 	await filter.fill('');
-	await page.getByRole('button', { name: 'Placement' }).click();
+	await page.getByRole('button', { name: 'Reverse the order' }).click();
 	await expect(rows.first()).toContainText('FredGone');
+
+	await page.locator('#standings-sort').selectOption({ label: 'Player' });
+	await expect(rows).toContainText(['AnnOne', 'BobTwo', 'DanTwo', 'FredGone', 'QuinnOut']);
 
 	await page.goto(`/fr${cup}`);
 	await expect(page.getByRole('heading', { name: 'Classement actuel' })).toBeVisible();

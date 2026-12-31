@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { TournamentMatch } from '#lib/models/tournament.ts';
-import { formatSchedule, isScheduled, matchStart } from '#lib/utils/matchTime.ts';
+import { formatMatchDay, formatSchedule, isScheduled, matchStart } from '#lib/utils/matchTime.ts';
 
 const NOW = Date.UTC(2026, 0, 2, 10);
 const match = (over: Partial<TournamentMatch> = {}) =>
@@ -45,5 +45,17 @@ describe('formatSchedule', () => {
 		expect(formatSchedule(at(3), now, 'en')).toMatch(/^Tomorrow 8:00/);
 		expect(formatSchedule(at(5), now, 'en')).toMatch(/^Mon, Jan 5 8:00/);
 		expect(formatSchedule(at(3), now, 'fr')).toBe('Demain 20:00');
+	});
+});
+
+describe('formatMatchDay', () => {
+	test('names the day in UTC, whatever the time zone', () => {
+		expect(formatMatchDay({ date: '27/12/2026 23:30' }, 'en')).toBe('Dec 27');
+		expect(formatMatchDay({ date: '27/12/2026 23:30' }, 'fr')).toBe('27 déc.');
+	});
+
+	test('leaves a date it cannot read as the sheet wrote it', () => {
+		expect(formatMatchDay({ date: '3/4 SAT 13:00 UTC' }, 'en')).toBe('3/4 SAT 13:00 UTC');
+		expect(formatMatchDay({}, 'en')).toBeUndefined();
 	});
 });

@@ -14,7 +14,7 @@ for (const viewport of [
 		await page.setViewportSize(viewport);
 		await page.goto(CUP);
 
-		await expect(sections(page).getByRole('link', { name: 'Ranking (top 5)' })).toHaveAttribute(
+		await expect(sections(page).getByRole('link', { name: 'Ranking' })).toHaveAttribute(
 			'aria-current',
 			'page'
 		);
@@ -39,10 +39,8 @@ for (const viewport of [
 			await page.locator('table').evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth)
 		).toBeLessThanOrEqual(0);
 
-		await sections(page)
-			.getByRole('link', { name: /Mappools/ })
-			.click();
-		await expect(page.getByText('Invented Artist - Invented Song [Easy]')).toBeVisible();
+		await sections(page).getByRole('link', { name: 'Maps' }).click();
+		await expect(page.getByRole('heading', { name: 'Invented Song' })).toBeVisible();
 	});
 }
 
@@ -77,7 +75,11 @@ test('is listed and searchable as an unofficial event only', async ({ page }) =>
 
 test('labels the ranking in French', async ({ page }) => {
 	await page.goto(`/fr${CUP}`);
-	await expect(page.getByRole('link', { name: 'Classement (top 5)' })).toBeVisible();
+	await expect(
+		page
+			.getByRole('navigation', { name: 'Sections du tournoi' })
+			.getByRole('link', { name: 'Classement' })
+	).toBeVisible();
 	await expect(page.getByText(/Les 5 premiers .* 64 joueurs/)).toBeVisible();
 });
 

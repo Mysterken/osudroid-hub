@@ -1,4 +1,3 @@
-import type { TournamentMappoolRound } from '#lib/models/tournament.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
@@ -42,25 +41,6 @@ const PLACEMENT_CODES: [RegExp, (inputs: object, options: { locale: Locale }) =>
 export function formatPlacementFull(placement: string, locale: Locale = getLocale()): string {
 	const known = PLACEMENT_CODES.find(([pattern]) => pattern.test(placement.trim().toLowerCase()));
 	return known ? known[1]({}, { locale }) : formatPlacement(placement, locale);
-}
-
-/** Gold, silver or bronze by rank: an event may know its 2nd place but not its 1st. */
-export function podiumColor(rank: number): string {
-	if (rank === 1) return 'text-amber-400';
-	if (rank === 2) return 'text-slate-300';
-	return 'text-orange-400';
-}
-
-/** Some archived events kept their packs but no map lists: "(0)" would call the tab empty. */
-export function formatMappoolTab(rounds: TournamentMappoolRound[]): string {
-	const count = rounds.reduce((sum, round) => sum + round.maps.length, 0);
-	if (!count && rounds.some((round) => round.packUrl)) return m.tab_mappools_packs();
-	return m.tab_mappools({ count });
-}
-
-/** A round with no known maps only has its pack, so it is named without a count. */
-export function formatRoundChip({ round, maps }: TournamentMappoolRound): string {
-	return maps.length ? `${round} (${maps.length})` : round;
 }
 
 const STAFF_ROLES: [RegExp, (inputs: object, options: { locale: Locale }) => string][] = [

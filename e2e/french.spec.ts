@@ -7,7 +7,7 @@ const PAGES = [
 	{ path: '', text: 'Meilleurs joueurs', title: 'osu!droid Hub' },
 	{ path: '/leaderboard', text: 'Performance', title: 'Classement - osu!droid Hub' },
 	{ path: '/tournaments', text: 'Non officiels', title: 'Archives des tournois' },
-	{ path: '/tournaments/oddt-17', text: 'Classement final', title: 'ODDT 17' },
+	{ path: '/tournaments/oddt-17', text: '1re place', title: 'ODDT 17' },
 	{ path: '/changelog', text: 'Suivez les mises à jour', title: 'Journal des modifications' },
 	{ path: '/users/not-found', text: 'Joueur introuvable', title: 'Joueur introuvable' },
 	{ path: '/nope', text: 'Page introuvable', title: 'Page introuvable' },
@@ -53,21 +53,18 @@ test('the language can be switched on the current page and stays while browsing'
 	});
 
 	await page.goto('/tournaments/oddt-17?tab=qualifiers');
-	await expect(page.getByText('10,134,022')).toBeVisible();
+	await expect(page.getByText('10,134,022').filter({ visible: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Français' }).click();
 	await expect(page).toHaveURL(/\/fr\/tournaments\/oddt-17\?tab=qualifiers$/);
 	await expect(page.getByRole('heading', { name: 'Résultats des qualifiers' })).toBeVisible();
-	await expect(page.getByText(/^10\s134\s022$/)).toBeVisible();
+	await expect(page.getByText(/^10\s134\s022/).filter({ visible: true })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Retour aux tournois' }).click();
+	await page.getByRole('link', { name: 'Tous les tournois' }).click();
 	await expect(page).toHaveURL(/\/fr\/tournaments$/);
 	await page.locator('#tournament-search').fill('Seasons');
 	await page.getByRole('link', { name: /^Map\s:/ }).click();
 	await expect(page).toHaveURL(/\/fr\/tournaments\/oddt-17\?tab=mappools#mappools=/);
-	await expect(page.getByRole('link', { name: 'Mappools (1)' })).toHaveAttribute(
-		'aria-current',
-		'page'
-	);
+	await expect(page.getByRole('link', { name: 'Maps' })).toHaveAttribute('aria-current', 'page');
 
 	await page.getByRole('link', { name: 'Accueil' }).click();
 	await expect(page).toHaveURL(/\/fr$/);
@@ -97,8 +94,8 @@ test.describe('in a time zone behind UTC', () => {
 
 	test('tournament dates are readable and keep their day', async ({ page }) => {
 		for (const [path, dates, summary] of [
-			['/tournaments/oddt-17', 'Aug 22, 2025 → Oct 12, 2025', 'Aug 22, 2025 to Oct 12, 2025'],
-			['/fr/tournaments/oddt-17', '22 août 2025 → 12 oct. 2025', 'du 22 août 2025 au 12 oct. 2025']
+			['/tournaments/oddt-17', 'Aug 22 – Oct 12, 2025', 'Aug 22, 2025 to Oct 12, 2025'],
+			['/fr/tournaments/oddt-17', '22 août – 12 oct. 2025', 'du 22 août 2025 au 12 oct. 2025']
 		] as const) {
 			await page.goto(path);
 			await page.waitForLoadState('networkidle');
