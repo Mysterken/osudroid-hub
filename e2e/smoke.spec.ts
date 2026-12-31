@@ -420,11 +420,25 @@ test.describe('osudroid-hub smoke suite', () => {
 		expect((await request.get('/og-image.png')).status()).toBe(200);
 	});
 
-	test('changelog page renders MDsveX markdown content', async ({ page }) => {
+	test('changelog page lists the versions, folded on a phone', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/changelog');
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Changelog' }).first()).toBeVisible();
-		await expect(page.locator('article.changelog-prose')).toBeVisible();
+		const release = page.getByRole('region', { name: /^1\.4\.0/ });
+		const change = release.getByRole('listitem').first();
+		await expect(change).toBeHidden();
+		await page
+			.getByRole('navigation', { name: 'Versions' })
+			.getByRole('link', { name: '1.4.0' })
+			.click();
+		await expect(change).toBeVisible();
+		await expect(page).toHaveURL(/#v1\.4\.0$/);
+
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await expect(
+			page.getByRole('region', { name: /^1\.0\.0/ }).getByRole('heading', { name: 'Added' })
+		).toBeVisible();
 	});
 
 	test('user not found page renders helpful fallback', async ({ page }) => {

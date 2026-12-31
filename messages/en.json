@@ -88,7 +88,7 @@
 	"error_generic_title": "Something went wrong",
 	"error_not_found_message": "This page doesn't exist or has moved.",
 	"error_generic_message": "An unexpected error occurred.",
-	"changelog_subtitle": "Track updates and new features",
+	"changelog_subtitle": "What changed in each version",
 	"changelog_description": "Updates and new features of osu!droid Hub.",
 	"leaderboard_description": "View the top osu!droid players ranked by performance points, score, and more.",
 	"leaderboard_ranking_type": "Ranking Type",
@@ -478,7 +478,6 @@
 	"matches_empty": "No matching matches found.",
 	"bracket_preliminary": "Preliminary rounds",
 	"bracket_rounds": "{title} rounds",
-	"match": "Match",
 	"referee": "Referee",
 	"streamer": "Streamer",
 	"commentator": "Commentator",
@@ -650,5 +649,34 @@
 	"matches_open": "To be played",
 	"matches_finished": "Finished",
 	"all_rounds": "All rounds",
-	"mapped_by": "mapped by"
+	"mapped_by": "mapped by",
+	"changelog_versions": "Versions",
+	"changelog_next": "Next release",
+	"changelog_next_short": "Next",
+	"changelog_not_live": "not live yet",
+	"changelog_changes": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} change",
+				"countPlural=*": "{count} changes"
+			}
+		}
+	],
+	"medals_subtitle": "Earned from plays and tournament results",
+	"medals_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} medal",
+				"countPlural=*": "{count} medals"
+			}
+		}
+	],
+	"medals_view": "View",
+	"medals_view_icons": "Icons",
+	"medals_view_list": "List",
+	"medals_secret_note": "How to earn them is shown once you have them"
 }

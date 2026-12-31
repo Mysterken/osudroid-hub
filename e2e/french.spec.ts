@@ -8,7 +8,11 @@ const PAGES = [
 	{ path: '/leaderboard', text: 'Performance', title: 'Classement - osu!droid Hub' },
 	{ path: '/tournaments', text: 'Non officiels', title: 'Archives des tournois' },
 	{ path: '/tournaments/oddt-17', text: '1re place', title: 'ODDT 17' },
-	{ path: '/changelog', text: 'Suivez les mises à jour', title: 'Journal des modifications' },
+	{
+		path: '/changelog',
+		text: 'Ce qui a changé dans chaque version',
+		title: 'Journal des modifications'
+	},
 	{ path: '/users/not-found', text: 'Joueur introuvable', title: 'Joueur introuvable' },
 	{ path: '/nope', text: 'Page introuvable', title: 'Page introuvable' },
 	{ path: '/tournaments/nope', text: 'Tournoi introuvable', title: 'Page introuvable' }
@@ -25,7 +29,7 @@ test('pages are server-rendered in French and link to French pages only', async 
 			.map(([tag]) => tag)
 			.filter((tag) => !tag.includes('hreflang="en"'))
 			.map((tag) => /href="([^"]*)"/.exec(tag)?.[1] ?? '')
-			.filter((href) => !href.startsWith('http'));
+			.filter((href) => !href.startsWith('http') && !href.startsWith('#'));
 		expect(links.length, path).toBeGreaterThan(3);
 		for (const href of links) expect(href, path).toMatch(/^\/fr(\/|$)/);
 	}

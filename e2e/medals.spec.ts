@@ -29,7 +29,7 @@ test.describe('medals', () => {
 	test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/140.0' });
 
 	test('the medals page lists every medal by category and hides secret ones', async ({ page }) => {
-		await page.goto(`${BASE}/medals`);
+		await page.goto(`${BASE}/medals?view=list`);
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Medals' })).toBeVisible();
 		await expect(page.getByRole('heading', { level: 2, name: 'Getting started' })).toBeVisible();
@@ -39,8 +39,34 @@ test.describe('medals', () => {
 		await expect(icon).toHaveJSProperty('naturalWidth', 64);
 	});
 
-	test('a category can be folded away', async ({ page }) => {
+	test('an icon shows its medal in its own category, and the view is part of the address', async ({
+		page
+	}) => {
 		await page.goto(`${BASE}/medals`);
+
+		// One medal is open from the start, to show what the icons do
+		const text = page.getByRole('article');
+		await expect(text).toHaveCount(1);
+		await page.getByRole('button', { name: 'Example: riddle' }).click();
+		await expect(text).toHaveCount(1);
+		await expect(text).toContainText('Count down.');
+		await expect(text).not.toContainText('exactly');
+
+		// Locked secrets without a hint share one icon, which says how many they are
+		await page.getByRole('button', { name: 'Secret medal' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(text).toContainText('Still locked: 1');
+
+		await page.getByRole('button', { name: 'List', exact: true }).click();
+		await expect(page).toHaveURL(`${BASE}/medals?view=list`);
+		await expect(text).not.toHaveCount(1);
+		await page.getByRole('button', { name: 'Icons', exact: true }).click();
+		await expect(page).toHaveURL(`${BASE}/medals`);
+		await expect(text).toHaveCount(1);
+	});
+
+	test('a category can be folded away', async ({ page }) => {
+		await page.goto(`${BASE}/medals?view=list`);
 
 		const secret = page.getByRole('heading', { name: 'Secret medal' });
 		const category = page.locator('details').filter({ has: secret });
@@ -50,7 +76,7 @@ test.describe('medals', () => {
 	});
 
 	test('a locked hinted medal keeps its condition closed until asked', async ({ page }) => {
-		await page.goto(`${BASE}/medals`);
+		await page.goto(`${BASE}/medals?view=list`);
 
 		const card = page.getByRole('article').filter({ hasText: 'Example: warming up' });
 		await expect(card).toContainText('Keep coming back.');
@@ -65,7 +91,7 @@ test.describe('medals', () => {
 		page,
 		request
 	}) => {
-		await page.goto(`${BASE}/medals`);
+		await page.goto(`${BASE}/medals?view=list`);
 		const card = page.getByRole('article').filter({ hasText: 'Example: riddle' });
 		await expect(card).toContainText('Count down.');
 		await expect(card.locator('summary')).toHaveCount(0);
@@ -87,7 +113,7 @@ test.describe('medals', () => {
 	});
 
 	test('an earned secret keeps its condition closed until asked', async ({ page }) => {
-		await page.goto(`${BASE}/medals?uid=${PLAYER}`);
+		await page.goto(`${BASE}/medals?view=list&uid=${PLAYER}`);
 
 		const card = page.getByRole('article').filter({ hasText: 'Example: the invitation' });
 		await expect(card).toContainText('Earned by');
@@ -98,7 +124,7 @@ test.describe('medals', () => {
 	});
 
 	test('a player sees earned and locked medals, with a date for earned ones', async ({ page }) => {
-		await page.goto(`${BASE}/medals?uid=${PLAYER}`);
+		await page.goto(`${BASE}/medals?view=list&uid=${PLAYER}`);
 
 		const earned = page.getByRole('article').filter({ hasText: 'Example: took part' });
 		await expect(earned).toContainText('Earned by');
@@ -255,7 +281,7 @@ test.describe('medals', () => {
 
 	test('French page, navigation link, sitemap and phone width', async ({ page, request }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto(`${BASE}/fr/medals?uid=${PLAYER}`);
+		await page.goto(`${BASE}/fr/medals?view=list&uid=${PLAYER}`);
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Médailles' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Exemple : participation' })).toBeVisible();

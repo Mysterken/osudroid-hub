@@ -7,8 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Home page:** shows the tournament being played, or the latest one with its final standings, along with the top players and the results of earlier tournaments.
+- **Tournament qualifiers:** can be sorted by total, by a whole mod or by one map, on every screen. The three best scores of each map are marked in gold, silver and bronze, and on a phone each player opens to show all their maps.
+- **Medals page:** an icon view that fits on a few screens, next to the list. Choose an icon to read what it is for. The view is part of the address.
+- **Changelog page:** a list of versions to jump to. On a phone, each version opens on request.
+- **Tournament standings:** while an official event is running, its list is titled "Current Standings" and starts with the players or teams still in, then those knocked out, furthest round first, then those out in the qualifiers and the forfeits. Each one shows where they went out, worked out from the matches until the sheet gives a placement. Finished events, medals, the Hall of Fame and profiles are unchanged.
+- **Score ranking tournaments:** an event decided by score, without matches, has its own `ranking` format, with a ranking tab and the size of the whole field even when only its top is known. Every ranked player sees the event and their place in their profile's tournament history, and the ranking shows country flags and, where the event had them, grades.
+- **Tournament brackets:** in ODDT 19, the winner of a finished match now shows in the next match, and the loser in its lower bracket match, without waiting for the sheet to list them. A player the sheet lists is never replaced.
+- **Tournament data:** miss counts can be imported from the referee bot's messages, match room histories and the scores osu!droid still holds, and match rooms keep them for 1v1 matches too. An S or SS rank now counts as a match map played without a miss. Qualifiers lobbies do not count towards maps played without a miss.
+
 ### Changed
 
+- **Top bar:** the same on every page, with the search and labelled links to the leaderboard, tournaments and medals. The page you are on is underlined.
+- **Leaderboard:** the first three players stand above the table, and you can jump straight to any page.
+- **Beatmap page:** the scores are one table under the beatmap's artwork, on phones too.
+- **Tournament list:** new cards with the artwork, the winners and the dates. The filters open on request on a phone, and the Hall of Fame opens from the same page.
+- **Tournament page:** a new header with the links and the rules. The top three stand above the standings, which can be sorted by placement, name, country or seed.
+- **Tournament matches:** the bracket shows the winners and the losers rounds one at a time, and a phone moves through it round by round. The match list is grouped by round, and starts with the round being played while an event is running.
+- **Tournament maps:** one round at a time, by mod, on the map's artwork. The search looks through every round.
+- **Player not found and error pages:** a short message and nothing else.
 - **Profile page:** rebuilt around a player card with the profile cover, avatar, country, ranks, performance, accuracy, plays, total score, first places (once a scan has found them), join and last login dates and tournament badges. On a wide screen it stays beside the page while you scroll, when it fits.
 - **Profile tabs:** Scores, Analytics, Medals and Tournaments. The tab is part of the address, so it can be shared and the back button returns to the previous one. Medals shows when the site has medals, Tournaments when the player has a tournament history.
 - **Scores:** switches between Top plays, Recent plays and First places.
@@ -27,13 +46,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tournament mappools:** on phones, round names are no longer cut off by the pack download button, which now moves to its own line when both do not fit.
 - **Profiles:** the First Place Ranks section, and Recent Plays on phones, no longer show the `RV6` replay version marker among a score's mods.
 - **Medals:** a first place listed by a player's shared scan now counts without anyone opening the map's page. The server reads that leaderboard itself, in the background, when the player's medals are viewed or a scan is shared.
-
-### Added
-
-- **Tournament standings:** while an official event is running, its list is titled "Current Standings" and starts with the players or teams still in, then those knocked out, furthest round first, then those out in the qualifiers and the forfeits. Each one shows where they went out, worked out from the matches until the sheet gives a placement. Finished events, medals, the Hall of Fame and profiles are unchanged.
-- **Score ranking tournaments:** an event decided by score, without matches, has its own `ranking` format, with a ranking tab and the size of the whole field even when only its top is known. Every ranked player sees the event and their place in their profile's tournament history, and the ranking shows country flags and, where the event had them, grades.
-- **Tournament brackets:** in ODDT 19, the winner of a finished match now shows in the next match, and the loser in its lower bracket match, without waiting for the sheet to list them. A player the sheet lists is never replaced.
-- **Tournament data:** miss counts can be imported from the referee bot's messages, match room histories and the scores osu!droid still holds, and match rooms keep them for 1v1 matches too. An S or SS rank now counts as a match map played without a miss. Qualifiers lobbies do not count towards maps played without a miss.
 
 <br>
 
