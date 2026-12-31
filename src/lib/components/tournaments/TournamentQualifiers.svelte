@@ -177,7 +177,7 @@
 		<button
 			type="button"
 			{onclick}
-			class="inline-flex min-h-10 cursor-pointer items-center gap-0.5 px-2 whitespace-nowrap hover:underline desktop-sm:px-1.5 {active
+			class="inline-flex min-h-10 cursor-pointer items-center gap-0.5 px-2 whitespace-nowrap hover:underline desktop-sm:px-1.25 {active
 				? 'text-pink-400'
 				: color}"
 		>
@@ -196,7 +196,7 @@
 {#snippet score(entry: QualifierEntry, key: QualifierKey, classes = '')}
 	{const rank = $derived(board.rankOf(entry, key))}
 	<td
-		class="px-2 text-right whitespace-nowrap desktop-sm:px-1.5 tabular-nums {classes} {scoreColor(
+		class="px-2 text-right whitespace-nowrap desktop-sm:px-1.25 tabular-nums {classes} {scoreColor(
 			rank
 		)} {sortKey === key ? 'bg-white/5' : ''}"
 	>
@@ -472,7 +472,12 @@
 								{#if entry.countryCode}
 									<span class="fi fi-{entry.countryCode.toLowerCase()} shrink-0 rounded-xs"></span>
 								{/if}
-								<PlayerName {...entry} alias={aliasOf(entry)} class="font-semibold text-white" />
+								<PlayerName
+									{...entry}
+									alias={aliasOf(entry)}
+									class="font-semibold text-white"
+									whole
+								/>
 							</span>
 						</td>
 						{#if hasModTotal}{@render score(entry, modTotalKey)}{/if}
