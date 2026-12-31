@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 test.use({ baseURL: 'http://127.0.0.1:4174' });
 
 const PAGES = [
-	{ path: '', text: 'Classement mondial', title: 'osu!droid Hub' },
-	{ path: '/leaderboard', text: 'Type de classement', title: 'Classement - osu!droid Hub' },
+	{ path: '', text: 'Meilleurs joueurs', title: 'osu!droid Hub' },
+	{ path: '/leaderboard', text: 'Performance', title: 'Classement - osu!droid Hub' },
 	{ path: '/tournaments', text: 'Archives des tournois', title: 'Archives des tournois' },
 	{ path: '/tournaments/oddt-17', text: 'Classement final', title: 'ODDT 17' },
 	{ path: '/changelog', text: 'Suivez les mises à jour', title: 'Journal des modifications' },
@@ -73,7 +73,7 @@ test('the language can be switched on the current page and stays while browsing'
 	await expect(page).toHaveURL(/\/fr$/);
 	await page.getByRole('link', { name: 'English' }).click();
 	await expect(page).toHaveURL(/4174\/$/);
-	await expect(page.getByRole('link', { name: 'Global Leaderboard' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Full leaderboard' })).toBeVisible();
 	expect(problems).toEqual([]);
 });
 

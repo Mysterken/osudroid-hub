@@ -1,200 +1,212 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
-	import Seo from '#lib/components/layouts/Seo.svelte';
-	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import LeaderboardFilters from '#lib/components/leaderboard/LeaderboardFilters.svelte';
-	import LeaderboardTable from '#lib/components/leaderboard/LeaderboardTable.svelte';
-	import LeaderboardRow from '#lib/components/leaderboard/LeaderboardRow.svelte';
-	import LeaderboardCard from '#lib/components/leaderboard/LeaderboardCard.svelte';
-	import { TrophyIcon } from '@lucide/svelte';
-	import type { LeaderboardPlayer } from '#lib/services/leaderboardService.ts';
-	import type { FilterDef } from '#lib/components/leaderboard/LeaderboardFilters.svelte';
-	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { localHref } from '#lib/utils/localHref.ts';
+	import { page } from '$app/state';
+	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
+	import Seo from '#lib/components/layouts/Seo.svelte';
+	import LeaderboardTable, {
+		type ColumnDef
+	} from '#lib/components/leaderboard/LeaderboardTable.svelte';
+	import PodiumCard from '#lib/components/leaderboard/PodiumCard.svelte';
+	import Pager from '#lib/components/ui/Pager.svelte';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import SelectBox from '#lib/components/ui/SelectBox.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { LeaderboardPlayer } from '#lib/services/leaderboardService.ts';
 	import { getLeaderboardCountries } from '#lib/utils/countries.ts';
-	import { computeRank } from '#lib/utils/leaderboard.ts';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
+	import { localHref } from '#lib/utils/localHref.ts';
+	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
+	import { GlobeIcon } from '@lucide/svelte';
 
 	const PLAYERS_PER_PAGE = 50;
+	const TOP = 3;
+	const countries = getLeaderboardCountries().map(({ code, name }) => ({
+		value: code,
+		label: name
+	}));
 
-	const countries = getLeaderboardCountries();
-	let rankingType = $state<'pp' | 'score'>(
-		(page.url.searchParams.get('type') as 'pp' | 'score') || 'pp'
-	);
-	let selectedCountry = $state<string>(page.url.searchParams.get('country') || 'all');
-	let currentPage = $state(parseInt(page.url.searchParams.get('page') || '1', 10));
+	// Everything is in the address, so back, forward and shared links just work
+	const params = $derived(page.url.searchParams);
+	const rankingType = $derived(params.get('type') === 'score' ? 'score' : 'pp');
+	const country = $derived(params.get('country') || 'all');
+	const currentPage = $derived(Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1));
 
 	let isLoading = $state(true);
-	let players = $state<LeaderboardPlayer[]>([]);
-	let totalPages = $state(10);
-	let totalCount = $state(0);
+	let hasFailed = $state(false);
+	let players = $state.raw<LeaderboardPlayer[]>([]);
+	let totalPages = $state(1);
 
-	let fetchController: AbortController | null = null;
+	const byScore = $derived(rankingType === 'score');
+	const top = $derived(currentPage === 1 && !hasFailed ? players.slice(0, TOP) : []);
+	const rest = $derived(players.slice(top.length));
+	const firstRank = $derived((currentPage - 1) * PLAYERS_PER_PAGE + top.length + 1);
 
-	const filters = $derived<FilterDef[]>([
+	const columns = $derived<ColumnDef[]>([
+		{ key: 'rank', label: m.rank(), class: 'text-left tablet-sm:pl-5' },
+		{ key: 'player', label: m.player(), class: 'text-left' },
 		{
-			id: 'ranking-type',
-			label: m.leaderboard_ranking_type(),
-			value: rankingType,
-			options: [
-				{ value: 'pp', label: m.leaderboard_pp_ranking() },
-				{ value: 'score', label: m.leaderboard_score_ranking() }
-			],
-			onChange: (v) => handleFilterChange(v as 'pp' | 'score', selectedCountry)
+			key: 'accuracy',
+			label: m.accuracy(),
+			class: 'max-tablet-sm:hidden text-right tablet-sm:px-4'
 		},
 		{
-			id: 'country-filter',
-			label: m.leaderboard_country_filter(),
-			value: selectedCountry,
-			options: countries.map((c) => ({ value: c.code, label: c.name })),
-			onChange: (v) => handleFilterChange(rankingType, v)
+			key: 'plays',
+			label: m.profile_plays(),
+			class: 'max-tablet-sm:hidden text-right tablet-sm:px-4'
+		},
+		{
+			key: 'value',
+			label: byScore ? m.score() : m.leaderboard_performance(),
+			class: 'text-right tablet-sm:pr-5',
+			sorted: true
 		}
 	]);
 
-	const columns = $derived([
-		{ key: 'rank', label: m.rank(), align: 'left' as const, width: 'w-20' },
-		{ key: 'player', label: m.player(), align: 'left' as const },
-		{
-			key: 'primary',
-			label: rankingType === 'score' ? m.score() : m.leaderboard_performance(),
-			align: 'right' as const
-		},
-		{ key: 'accuracy', label: m.accuracy(), align: 'right' as const },
-		{ key: 'playcount', label: m.leaderboard_playcount(), align: 'right' as const }
-	]);
-
-	async function fetchLeaderboard() {
-		// Cancel any pending request
-		if (fetchController) fetchController.abort();
-		fetchController = new AbortController();
-		const signal = fetchController.signal;
-		isLoading = true;
-
-		try {
-			const response = await fetch(
-				`/api/leaderboard?type=${rankingType}&country=${selectedCountry}&page=${currentPage}&limit=${PLAYERS_PER_PAGE}`,
-				{ signal }
-			);
-			if (!response.ok) return;
-			const data = await response.json();
-			if (!signal.aborted) {
-				players = data.players;
-				totalPages = data.totalPages;
-				totalCount = totalPages * PLAYERS_PER_PAGE;
-			}
-		} catch (error) {
-			if (error instanceof Error && error.name === 'AbortError') return;
-			console.error('Failed to fetch leaderboard:', error);
-		} finally {
-			if (!signal.aborted) isLoading = false;
+	function open(change: { type?: string; country?: string; page?: number }) {
+		const url = new URL(page.url.href);
+		const next = { type: rankingType, country, page: 1, ...change };
+		for (const [name, value, fallback] of [
+			['type', next.type, 'pp'],
+			['country', next.country, 'all'],
+			['page', String(next.page), '1']
+		]) {
+			if (value === fallback) url.searchParams.delete(name);
+			else url.searchParams.set(name, value);
 		}
+		goto(`${url.pathname}${url.search}`, { reset: false });
 	}
 
-	function updateUrl() {
-		const params = new URL(page.url.href).searchParams;
-		params.delete('type');
-		params.delete('country');
-		params.delete('page');
-		if (rankingType !== 'pp') params.set('type', rankingType);
-		if (selectedCountry !== 'all') params.set('country', selectedCountry);
-		if (currentPage !== 1) params.set('page', currentPage.toString());
-		const qs = params.toString();
-		goto(qs ? `${localHref('/leaderboard')}?${qs}` : localHref('/leaderboard'), {
-			reset: false,
-			replaceState: false
-		});
-	}
-
-	function handleFilterChange(type: 'pp' | 'score', country: string) {
-		rankingType = type;
-		selectedCountry = country;
-		currentPage = 1;
-		updateUrl();
-		fetchLeaderboard();
-	}
-
-	function handlePageChange(p: number) {
-		currentPage = p;
-		updateUrl();
-		fetchLeaderboard();
+	function openPage(next: number) {
+		open({ page: next });
 		window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
-	// Sync state with URL changes (browser back/forward) and fetch data
 	$effect(() => {
-		const urlType = (page.url.searchParams.get('type') as 'pp' | 'score') || 'pp';
-		const urlCountry = page.url.searchParams.get('country') || 'all';
-		const urlPage = parseInt(page.url.searchParams.get('page') || '1', 10);
+		const controller = new AbortController();
+		const query = `type=${rankingType}&country=${encodeURIComponent(country)}&page=${currentPage}&limit=${PLAYERS_PER_PAGE}`;
+		isLoading = true;
 
-		// Check if URL differs from current state
-		const stateChanged =
-			rankingType !== urlType || selectedCountry !== urlCountry || currentPage !== urlPage;
+		fetch(`/api/leaderboard?${query}`, { signal: controller.signal })
+			.then(async (response) => {
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				const data = await response.json();
+				players = data.players;
+				totalPages = data.totalPages;
+				hasFailed = false;
+				isLoading = false;
+			})
+			.catch((error) => {
+				if (controller.signal.aborted) return;
+				console.error('Failed to fetch leaderboard:', error);
+				players = [];
+				hasFailed = true;
+				isLoading = false;
+			});
 
-		// Update state to match URL
-		if (stateChanged) {
-			rankingType = urlType;
-			selectedCountry = urlCountry;
-			currentPage = urlPage;
-		}
-
-		// Always fetch with current state (whether from URL change or initial load)
-		fetchLeaderboard();
+		return () => controller.abort();
 	});
 </script>
 
 <Seo title="{m.leaderboard()} - osu!droid Hub" description={m.leaderboard_description()} />
 
 <ContentLayout>
-	<div class="flex flex-col gap-6 py-6">
-		<div class="flex items-center gap-4">
-			<div class="flex items-center justify-center size-16 rounded-2xl">
-				<TrophyIcon size={32} class="text-white" />
-			</div>
-			<div>
-				<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white">{m.leaderboard()}</h1>
-				<p class="text-gray-400 mt-1">{m.leaderboard_subtitle()}</p>
-			</div>
+	<div class="flex flex-col gap-3 tablet-sm:gap-6">
+		<div class="flex flex-wrap items-center gap-3">
+			<h1 class="mr-auto text-[22px] font-bold text-white tablet-sm:text-2xl">{m.leaderboard()}</h1>
+			<Segmented
+				label={m.leaderboard_ranking_type()}
+				value={rankingType}
+				options={[
+					{ value: 'pp', label: m.leaderboard_performance() },
+					{ value: 'score', label: m.score() }
+				]}
+				onchange={(type) => open({ type })}
+				class="max-tablet-sm:order-last max-tablet-sm:w-full"
+			/>
+			<SelectBox
+				id="country-filter"
+				label={m.leaderboard_country_filter()}
+				value={country}
+				options={countries}
+				onchange={(code) => open({ country: code })}
+				Icon={GlobeIcon}
+				class="max-w-[55%]"
+			/>
 		</div>
 
-		<LeaderboardFilters {filters} />
+		{#if top.length}
+			<ol
+				class="grid grid-cols-3 gap-2 transition-opacity tablet-sm:gap-4 {isLoading
+					? 'opacity-50'
+					: ''}"
+			>
+				{#each top as player, i (player.userId)}
+					<li class="min-w-0"><PodiumCard {player} rank={i + 1} {byScore} /></li>
+				{/each}
+			</ol>
+		{/if}
 
-		<LeaderboardTable
-			rows={players}
-			{columns}
-			{isLoading}
-			{currentPage}
-			{totalPages}
-			pageSize={PLAYERS_PER_PAGE}
-			{totalCount}
-			emptyMessage={m.leaderboard_empty()}
-			loadingMessage={m.leaderboard_loading()}
-			onPageChange={handlePageChange}
-			getRowKey={(player) => player.userId}
-		>
-			{#snippet row(player, i)}
-				<LeaderboardRow
-					userId={player.userId}
-					username={player.username}
-					country={player.country}
-					rank={computeRank(currentPage, PLAYERS_PER_PAGE, i)}
-					primaryValue={rankingType === 'score' ? (player.score ?? 0) : (player.pp ?? 0)}
-					primaryLabel={rankingType === 'score' ? m.leaderboard_score_unit() : 'pp'}
-					accuracy={player.accuracy}
-					playcount={player.playcount}
-				/>
-			{/snippet}
-			{#snippet card(player, i)}
-				<LeaderboardCard
-					userId={player.userId}
-					username={player.username}
-					country={player.country}
-					rank={computeRank(currentPage, PLAYERS_PER_PAGE, i)}
-					primaryValue={rankingType === 'score' ? (player.score ?? 0) : (player.pp ?? 0)}
-					primaryLabel={rankingType === 'score' ? m.leaderboard_score_unit() : 'pp'}
-					accuracy={player.accuracy}
-					playcount={player.playcount}
-				/>
-			{/snippet}
-		</LeaderboardTable>
+		{#if rest.length || !top.length}
+			<LeaderboardTable
+				label={m.leaderboard()}
+				rows={rest}
+				{columns}
+				{isLoading}
+				error={hasFailed ? m.leaderboard_error() : null}
+				emptyMessage={m.leaderboard_empty()}
+				loadingMessage={m.leaderboard_loading()}
+				getRowKey={(player) => player.userId}
+			>
+				{#snippet row(player, i)}
+					<tr class="border-[#3C3C3C] text-sm transition-colors not-first:border-t hover:bg-[#333]">
+						<td class="w-px py-1.5 pr-1.5 pl-2.5 whitespace-nowrap text-gray-400 tablet-sm:pl-5">
+							#{firstRank + i}
+						</td>
+						<td class="px-1.5 py-1.5">
+							<a
+								href={localHref(`/users/${player.userId}`)}
+								class="flex min-h-9 items-center gap-2.5 text-white hover:text-pink-300"
+							>
+								<img
+									src={getPlayerAvatarUrl(player.userId, 128)}
+									alt=""
+									loading="lazy"
+									class="size-9 shrink-0 rounded-lg bg-[#3C3C3C] object-cover tablet-sm:size-8"
+								/>
+								<span class="min-w-0">
+									<span
+										class="flex items-center gap-1.5 leading-tight font-semibold tablet-sm:gap-2.5"
+									>
+										{#if player.country}
+											<span class="fi fi-{player.country.toLowerCase()} shrink-0 rounded-xs"></span>
+										{/if}
+										<span class="min-w-0 wrap-anywhere">{player.username}</span>
+									</span>
+									<span class="block text-[11px] text-gray-400 tablet-sm:hidden">
+										{m.plays_count({ count: player.playcount, n: formatNumber(player.playcount) })}
+										· {formatPercent(player.accuracy)}
+									</span>
+								</span>
+							</a>
+						</td>
+						<td class="px-4 text-right whitespace-nowrap text-gray-300 max-tablet-sm:hidden">
+							{formatPercent(player.accuracy)}
+						</td>
+						<td class="px-4 text-right whitespace-nowrap text-gray-300 max-tablet-sm:hidden">
+							{formatNumber(player.playcount)}
+						</td>
+						<td
+							class="w-px pr-2.5 pl-1.5 text-right font-bold whitespace-nowrap text-white tablet-sm:pr-5"
+						>
+							{byScore ? formatNumber(player.score ?? 0) : `${formatNumber(player.pp ?? 0)}pp`}
+						</td>
+					</tr>
+				{/snippet}
+			</LeaderboardTable>
+		{/if}
+
+		{#if totalPages > 1 && players.length}
+			<Pager page={currentPage} {totalPages} onchange={openPage} />
+		{/if}
 	</div>
 </ContentLayout>

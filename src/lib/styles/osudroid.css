@@ -204,12 +204,3 @@
 	--color-surface-contrast-900: var(--color-surface-contrast-light);
 	--color-surface-contrast-950: var(--color-surface-contrast-light);
 }
-
-.min-h-page {
-	@apply min-h-[calc(100vh-150px)]
-    phone-sm:min-h-[calc(100vh-170px)]
-    phone-lg:min-h-[calc(100vh-178px)]
-    tablet-sm:min-h-[calc(100vh-206px)]
-    tablet-lg:min-h-[calc(100vh-214px)]
-    desktop-sm:min-h-[calc(100vh-230px)];
-}

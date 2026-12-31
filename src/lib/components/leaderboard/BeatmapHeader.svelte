@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
-	import { TrophyIcon, PlayIcon, SquareIcon, ExternalLinkIcon } from '@lucide/svelte';
-	import { playUtils } from '#lib/utils/playUtils.ts';
-	import { getDifficultyColor } from '#lib/utils/colors.ts';
+	import TournamentArt from '#lib/components/tournaments/TournamentArt.svelte';
 	import type { BeatmapExtended, Beatmapset } from '#lib/models/osuApi/beatmap.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getDifficultyColor } from '#lib/utils/colors.ts';
+	import { playUtils } from '#lib/utils/playUtils.ts';
+	import { ExternalLinkIcon, PlayIcon, SquareIcon } from '@lucide/svelte';
 
 	let {
 		beatmap,
@@ -20,21 +21,25 @@
 	} = $props();
 
 	let hoveredBeatmap = $state<BeatmapExtended | null>(null);
-	let displayBeatmap = $derived(hoveredBeatmap || beatmap);
+	const shown = $derived(hoveredBeatmap ?? beatmap);
 
-	// Audio State encapsulated perfectly inside this component!
+	const stats = $derived([
+		{ label: m.length(), value: playUtils.formatLength(beatmap.total_length) },
+		{ label: 'BPM', value: beatmap.bpm ?? m.not_available() },
+		{ label: 'CS', value: beatmap.cs },
+		{ label: 'AR', value: beatmap.ar },
+		{ label: 'OD', value: beatmap.accuracy },
+		{ label: 'HP', value: beatmap.drain }
+	]);
+
 	let audioEl = $state<HTMLAudioElement>();
 	let isPlaying = $state(false);
 
-	function playPreview(): void {
+	function togglePreview(): void {
 		if (!audioEl) return;
-		if (isPlaying) {
-			audioEl.pause();
-			audioEl.currentTime = 0;
-		} else {
-			audioEl.play();
-		}
-		isPlaying = !isPlaying;
+		if (isPlaying) return stopPreview();
+		audioEl.play();
+		isPlaying = true;
 	}
 
 	export function stopPreview(): void {
@@ -45,174 +50,153 @@
 		isPlaying = false;
 	}
 
-	function getStatusLabel(status: number): string {
-		const statusMap: Record<number, string> = {
-			'-2': m.status_graveyard(),
-			'-1': m.status_wip(),
-			'0': m.status_pending(),
-			'1': m.status_ranked(),
-			'2': m.status_approved(),
-			'3': m.status_qualified(),
-			'4': m.status_loved()
-		};
-		return statusMap[status] || m.unknown();
-	}
-
-	function getStatusColor(status: number): string {
-		const colorMap: Record<number, string> = {
-			'-2': 'text-gray-500',
-			'-1': 'text-gray-400',
-			'0': 'text-yellow-500',
-			'1': 'text-green-500',
-			'2': 'text-blue-500',
-			'3': 'text-cyan-500',
-			'4': 'text-pink-500'
-		};
-		return colorMap[status] || 'text-gray-400';
-	}
+	const STATUS: Record<number, { label: () => string; color: string }> = {
+		'-2': { label: m.status_graveyard, color: 'text-gray-300' },
+		'-1': { label: m.status_wip, color: 'text-gray-300' },
+		'0': { label: m.status_pending, color: 'text-yellow-400' },
+		'1': { label: m.status_ranked, color: 'text-green-400' },
+		'2': { label: m.status_approved, color: 'text-blue-400' },
+		'3': { label: m.status_qualified, color: 'text-cyan-400' },
+		'4': { label: m.status_loved, color: 'text-pink-400' }
+	};
+	const status = $derived(
+		beatmap.ranked === undefined
+			? undefined
+			: (STATUS[beatmap.ranked] ?? { label: m.unknown, color: 'text-gray-300' })
+	);
 </script>
+
+{#snippet dots(className: string)}
+	<div class="flex flex-wrap gap-2 tablet-sm:gap-3 {className}">
+		{#each availableBeatmaps as diff (diff.id)}
+			<button
+				type="button"
+				onmouseenter={() => (hoveredBeatmap = diff)}
+				onmouseleave={() => (hoveredBeatmap = null)}
+				onfocus={() => (hoveredBeatmap = diff)}
+				onblur={() => (hoveredBeatmap = null)}
+				onclick={() => onDifficultyChange(diff.id)}
+				aria-label={diff.version}
+				aria-pressed={diff.id === numericBeatmapId}
+				class="size-7 shrink-0 cursor-pointer rounded-full border border-white/35 outline-2 outline-offset-2 transition-transform hover:scale-110 tablet-sm:size-4.5 {diff.id ===
+				numericBeatmapId
+					? 'outline-white'
+					: 'outline-transparent focus-visible:outline-pink-400'}"
+				style="background-color: {getDifficultyColor(diff.difficulty_rating)};"
+			></button>
+		{/each}
+	</div>
+{/snippet}
 
 {#if beatmapset.preview_url}
 	<audio bind:this={audioEl} src={beatmapset.preview_url} onended={() => (isPlaying = false)}
 	></audio>
 {/if}
 
-<div class="relative rounded-xl overflow-hidden bg-[#1E1E1E] border border-gray-800 flex flex-col">
-	{#if beatmapset.covers?.cover}
-		<div class="absolute inset-0 z-0">
-			<img
-				src={beatmapset.covers.cover}
-				alt={m.beatmap_background_alt()}
-				class="w-full h-full object-cover opacity-60 blur-sm"
-			/>
-			<div
-				class="absolute inset-0 bg-gradient-to-t from-[#1E1E1E] via-[#1E1E1E]/80 to-transparent"
-			></div>
-		</div>
-	{/if}
-
-	{#if availableBeatmaps.length > 0}
+<div class="flex flex-col gap-3">
+	<section class="overflow-hidden rounded-xl border border-[#3C3C3C] bg-[#2A2A2A]">
 		<div
-			class="relative z-10 w-full bg-black/40 border-b border-[#3C3C3C]/50 px-6 py-3 flex flex-col gap-2"
+			class="relative flex min-h-32 flex-col justify-end gap-3 p-3 tablet-sm:min-h-55 tablet-sm:justify-between tablet-sm:px-6 tablet-sm:py-5"
 		>
-			<div class="flex items-center gap-2 h-6">
-				<span class="text-sm font-bold text-white drop-shadow-md">
-					{displayBeatmap?.version ?? ''}
+			<TournamentArt
+				bannerUrl={beatmapset.covers?.['cover@2x'] ?? beatmapset.covers?.cover}
+				eager
+			/>
+			{#if status}
+				<!-- Before the title on phones, so a long one never runs under it -->
+				<span
+					class="relative mb-auto self-end rounded-full border border-current bg-black/55 px-2.5 py-0.5 text-xs font-semibold tablet-sm:absolute tablet-sm:top-4 tablet-sm:right-4 tablet-sm:rounded {status.color}"
+				>
+					{status.label()}
 				</span>
-				<span class="text-yellow-400 font-bold text-sm drop-shadow-md">
-					★ {displayBeatmap?.difficulty_rating?.toFixed(2) ?? '0.00'}
-				</span>
+			{/if}
+			<div class="relative min-w-0 tablet-sm:pr-24">
+				<h1
+					class="text-2xl leading-tight font-bold text-balance wrap-anywhere text-white tablet-sm:text-[30px]"
+				>
+					{beatmapset.title ?? m.unknown_title()}
+				</h1>
+				<p class="text-[13px] wrap-anywhere text-gray-200 tablet-sm:mt-1 tablet-sm:text-base">
+					{beatmapset.artist ?? ''}
+				</p>
+				<p class="mt-0.5 hidden text-sm text-gray-300 tablet-sm:block">
+					{m.beatmap_by({ creator: beatmapset.creator ?? m.unknown() })}
+				</p>
 			</div>
+			<div class="relative hidden items-center gap-4 tablet-sm:flex">
+				{#if availableBeatmaps.length > 1}{@render dots('')}{/if}
+				<p class="min-w-0 text-sm font-semibold wrap-anywhere text-yellow-400">
+					[{shown.version}] {shown.difficulty_rating.toFixed(2)}★
+				</p>
+			</div>
+		</div>
 
-			<div class="flex gap-1.5 overflow-x-auto no-scrollbar pl-1 py-1 items-center">
-				{#each availableBeatmaps as diff (diff.id)}
+		<div class="flex flex-col gap-3 p-3 tablet-sm:hidden">
+			<p class="flex items-baseline justify-between gap-3 text-sm">
+				<span class="min-w-0 font-semibold wrap-anywhere text-yellow-400">
+					[{shown.version}]
+					<span class="whitespace-nowrap text-white">{shown.difficulty_rating.toFixed(2)}★</span>
+				</span>
+				<span class="max-w-1/2 shrink-0 text-right text-xs wrap-anywhere text-gray-400">
+					{m.beatmap_by({ creator: beatmapset.creator ?? m.unknown() })}
+				</span>
+			</p>
+			<dl class="flex justify-between gap-2">
+				{#each stats as { label, value } (label)}
+					<div>
+						<dt class="text-[11px] text-gray-400">{label}</dt>
+						<dd class="text-[13px] font-bold text-white">{value}</dd>
+					</div>
+				{/each}
+			</dl>
+		</div>
+
+		<div
+			class="flex min-h-9.5 items-stretch bg-[#E5E5E5] text-[13px] font-semibold text-black tablet-sm:px-3"
+		>
+			<dl class="hidden flex-wrap items-center gap-x-5 px-3 font-medium tablet-sm:flex">
+				{#each stats as { label, value } (label)}
+					<div class="flex gap-1">
+						<dt>{label}</dt>
+						<dd class="font-bold">{value}</dd>
+					</div>
+				{/each}
+			</dl>
+			<div class="flex flex-1 tablet-sm:justify-end">
+				{#if beatmapset.preview_url}
 					<button
 						type="button"
-						onmouseenter={() => (hoveredBeatmap = diff)}
-						onmouseleave={() => (hoveredBeatmap = null)}
-						onclick={() => onDifficultyChange(diff.id)}
-						aria-label={diff.version}
-						class="size-[22px] shrink-0 rounded-full border-[2.5px] transition-all duration-200 {diff.id ===
-						numericBeatmapId
-							? 'border-white scale-110'
-							: 'border-transparent opacity-60 hover:opacity-100 hover:scale-110'}"
-						style="background-color: {getDifficultyColor(diff.difficulty_rating)};"
-					></button>
-				{/each}
+						onclick={togglePreview}
+						class="flex flex-1 cursor-pointer items-center justify-center gap-2 px-3 whitespace-nowrap hover:bg-[#D2D2D2] tablet-sm:flex-none"
+					>
+						{#if isPlaying}
+							<SquareIcon size={15} /> {m.preview_stop()}
+						{:else}
+							<PlayIcon size={15} /> {m.preview_play()}
+						{/if}
+					</button>
+				{/if}
+				{#if beatmap.url}
+					<a
+						href={beatmap.url}
+						target="_blank"
+						rel="external noopener noreferrer"
+						class="flex flex-1 items-center justify-center gap-2 px-3 whitespace-nowrap hover:bg-[#D2D2D2] tablet-sm:flex-none"
+					>
+						<ExternalLinkIcon size={15} />
+						{m.view_on_osu()}
+					</a>
+				{/if}
 			</div>
+		</div>
+	</section>
+
+	{#if availableBeatmaps.length > 1}
+		<div class="flex items-center justify-between gap-3 px-1 tablet-sm:hidden">
+			{@render dots('')}
+			<span class="shrink-0 text-[13px] text-gray-400">
+				{m.beatmap_difficulties({ count: availableBeatmaps.length })}
+			</span>
 		</div>
 	{/if}
-
-	<div class="relative z-10 p-6 tablet-sm:p-8">
-		<div class="flex flex-col tablet-sm:flex-row gap-4 items-start">
-			{#if beatmapset.covers?.cover}
-				<img
-					src={beatmapset.covers.cover}
-					alt={m.beatmap_cover_alt()}
-					class="w-full tablet-sm:w-48 h-32 tablet-sm:h-32 object-cover rounded-lg shadow-lg shrink-0"
-				/>
-			{:else}
-				<div
-					class="w-full tablet-sm:w-48 h-32 rounded-lg bg-[#2A2A2A] flex items-center justify-center shrink-0"
-				>
-					<TrophyIcon size={48} class="text-gray-500" />
-				</div>
-			{/if}
-
-			<div class="flex-1 min-w-0 space-y-3">
-				<div>
-					<h1 class="text-3xl tablet-sm:text-4xl font-extrabold text-white leading-tight">
-						{beatmapset.title ?? m.unknown_title()}
-					</h1>
-					<p class="text-gray-300 text-lg mt-1">{beatmapset.artist ?? ''}</p>
-					<p class="text-gray-400 text-sm mt-1">
-						{m.mapped_by()}
-						<span class="text-white font-medium">{beatmapset.creator ?? m.unknown()}</span>
-					</p>
-				</div>
-
-				<div class="flex flex-wrap items-center gap-4 text-sm mt-2">
-					<span class="text-gray-300">
-						{m.length_label()}
-						<span class="text-white font-medium">
-							{playUtils.formatLength(beatmap.total_length)}
-						</span>
-					</span>
-					<span class="text-gray-300">
-						BPM: <span class="text-white font-medium">{beatmap.bpm ?? m.not_available()}</span>
-					</span>
-					<span class="text-gray-300">
-						CS: <span class="text-white font-medium">{beatmap.cs}</span>
-					</span>
-					<span class="text-gray-300">
-						HP: <span class="text-white font-medium">{beatmap.drain}</span>
-					</span>
-					<span class="text-gray-300">
-						OD: <span class="text-white font-medium">{beatmap.accuracy}</span>
-					</span>
-					<span class="text-gray-300">
-						AR: <span class="text-white font-medium">{beatmap.ar}</span>
-					</span>
-
-					{#if beatmap.ranked !== undefined}
-						<div class="h-4 w-px bg-gray-600"></div>
-						<span
-							class="px-2 py-1 rounded text-xs font-bold {getStatusColor(
-								beatmap.ranked
-							)} bg-black/40 border border-current"
-						>
-							{getStatusLabel(beatmap.ranked)}
-						</span>
-					{/if}
-				</div>
-
-				<div class="flex flex-wrap items-center gap-3 mt-2">
-					{#if beatmapset.preview_url}
-						<button
-							type="button"
-							onclick={playPreview}
-							class="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-semibold transition-colors"
-						>
-							{#if isPlaying}
-								<SquareIcon size={16} /> {m.preview_stop()}
-							{:else}
-								<PlayIcon size={16} /> {m.preview_play()}
-							{/if}
-						</button>
-					{/if}
-					{#if beatmap.url}
-						<a href={beatmap.url} target="_blank" rel="noopener noreferrer">
-							<button
-								type="button"
-								class="flex items-center gap-2 px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-sm font-semibold transition-colors"
-							>
-								{m.view_on_osu()}
-								<ExternalLinkIcon size={16} />
-							</button>
-						</a>
-					{/if}
-				</div>
-			</div>
-		</div>
-	</div>
 </div>
