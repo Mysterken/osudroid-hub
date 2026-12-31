@@ -6,12 +6,15 @@
 		uid,
 		username,
 		alias,
+		whole = false,
 		class: className = ''
 	}: {
 		uid?: number;
 		username: string;
 		/** The other name a search found this player by. */
 		alias?: string;
+		/** In a table, whose columns make room for the longest word. */
+		whole?: boolean;
 		class?: string;
 	} = $props();
 
@@ -23,7 +26,7 @@
 	{#each parts as part, i (i)}{#if i}<wbr />{/if}{part}{/each}
 {/snippet}
 
-<span class="min-w-0 wrap-anywhere">
+<span class="min-w-0 {whole ? 'wrap-break-word' : 'wrap-anywhere'}">
 	{#if uid}
 		<a href={localHref(`/users/${uid}`)} class="hover:text-pink-300 hover:underline {className}">
 			{@render name()}

@@ -500,8 +500,8 @@ test.describe('tournament smoke suite', () => {
 
 		await page.locator('article a[href="/tournaments/oddt-17"]').click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
-		await expect(page.getByText('1st Place Champion')).toBeVisible();
-		await expect(page.getByRole('main').getByRole('list').first()).toContainText('Asore');
+		await expect(page.getByText('1st Place Champion')).toBeAttached();
+		await expect(page.locator('table tbody').first()).toContainText('Asore');
 
 		await page
 			.getByRole('button', { name: 'Format, scoring and rules' })
@@ -558,7 +558,7 @@ test.describe('tournament smoke suite', () => {
 
 		await page.locator('article a[href="/tournaments/oddt-18"]').click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-18$/);
-		await expect(page.getByText('1st Place Champion')).toBeVisible();
+		await expect(page.getByText('1st Place Champion')).toBeAttached();
 		await assertNoPageOverflow();
 
 		await page.getByRole('link', { name: 'Matches', exact: true }).click();

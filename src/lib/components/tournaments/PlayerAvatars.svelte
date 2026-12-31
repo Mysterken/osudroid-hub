@@ -6,17 +6,26 @@
 	let {
 		players,
 		large = false,
+		medium = false,
 		small = false
 	}: {
 		players: Pick<TournamentPlayer, 'uid' | 'username'>[];
 		/** Side by side for the top 3, else partly over each other. */
 		large?: boolean;
+		/** For a top 3 row of a table. */
+		medium?: boolean;
 		/** For a table row. */
 		small?: boolean;
 	} = $props();
 
 	const size = $derived(
-		large ? 'size-7 tablet-sm:size-9 desktop-sm:size-14' : small ? 'size-7' : 'size-9'
+		large
+			? 'size-7 tablet-sm:size-9 desktop-sm:size-14'
+			: medium
+				? 'size-11'
+				: small
+					? 'size-7'
+					: 'size-9'
 	);
 </script>
 

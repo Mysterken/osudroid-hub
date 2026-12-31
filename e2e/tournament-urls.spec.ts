@@ -185,7 +185,7 @@ test('older fragment links still select and highlight', async ({ page }) => {
 
 	await page.goto('about:blank');
 	await page.goto(`${CUP}#standings=Player28`);
-	await expect(page.locator('[data-highlight="true"]')).toBeInViewport();
+	await expect(page.locator('[data-highlight="true"]').filter({ visible: true })).toBeInViewport();
 });
 
 test('search fields are labelled and pages have one main landmark', async ({ page }) => {

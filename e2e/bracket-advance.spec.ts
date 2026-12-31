@@ -47,7 +47,7 @@ test('the standings of a running event start with who is still in', async ({ pag
 	expect(html).not.toContain('Final Standings');
 
 	await page.goto(cup);
-	const rows = page.getByRole('main').locator('section li');
+	const rows = page.locator('table tbody tr');
 	await expect(rows).toHaveText([
 		/Still in.*(AnnOne|DanTwo)/s,
 		/Still in.*(AnnOne|DanTwo)/s,

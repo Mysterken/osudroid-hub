@@ -678,5 +678,6 @@
 	"medals_view": "View",
 	"medals_view_icons": "Icons",
 	"medals_view_list": "List",
-	"medals_secret_note": "How to earn them is shown once you have them"
+	"medals_secret_note": "How to earn them is shown once you have them",
+	"standings_place": "Place"
 }

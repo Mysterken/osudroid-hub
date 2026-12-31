@@ -11,8 +11,8 @@
 	"links": {},
 	"standings": [
 		{
-			"placement": "1th",
-			"placementRank": 4,
+			"placement": "1st",
+			"placementRank": 1,
 			"players": [
 				{
 					"username": "Player1"
@@ -20,8 +20,8 @@
 			]
 		},
 		{
-			"placement": "2th",
-			"placementRank": 5,
+			"placement": "2nd",
+			"placementRank": 2,
 			"players": [
 				{
 					"username": "Player2"
@@ -29,8 +29,8 @@
 			]
 		},
 		{
-			"placement": "3th",
-			"placementRank": 6,
+			"placement": "3rd",
+			"placementRank": 3,
 			"players": [
 				{
 					"username": "Player3"
@@ -39,7 +39,7 @@
 		},
 		{
 			"placement": "4th",
-			"placementRank": 7,
+			"placementRank": 4,
 			"players": [
 				{
 					"username": "Player4"
@@ -47,8 +47,8 @@
 			]
 		},
 		{
-			"placement": "5th",
-			"placementRank": 8,
+			"placement": "Top 8",
+			"placementRank": 5,
 			"players": [
 				{
 					"username": "Player5"
@@ -56,8 +56,8 @@
 			]
 		},
 		{
-			"placement": "6th",
-			"placementRank": 9,
+			"placement": "Top 8",
+			"placementRank": 5,
 			"players": [
 				{
 					"username": "Player6"
@@ -65,8 +65,8 @@
 			]
 		},
 		{
-			"placement": "7th",
-			"placementRank": 10,
+			"placement": "Top 8",
+			"placementRank": 5,
 			"players": [
 				{
 					"username": "Player7"
@@ -74,8 +74,8 @@
 			]
 		},
 		{
-			"placement": "8th",
-			"placementRank": 11,
+			"placement": "Top 8",
+			"placementRank": 5,
 			"players": [
 				{
 					"username": "Player8"
@@ -83,8 +83,8 @@
 			]
 		},
 		{
-			"placement": "9th",
-			"placementRank": 12,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player9"
@@ -92,8 +92,8 @@
 			]
 		},
 		{
-			"placement": "10th",
-			"placementRank": 13,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player10"
@@ -101,8 +101,8 @@
 			]
 		},
 		{
-			"placement": "11th",
-			"placementRank": 14,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player11"
@@ -110,8 +110,8 @@
 			]
 		},
 		{
-			"placement": "12th",
-			"placementRank": 15,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player12"
@@ -119,8 +119,8 @@
 			]
 		},
 		{
-			"placement": "13th",
-			"placementRank": 16,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player13"
@@ -128,8 +128,8 @@
 			]
 		},
 		{
-			"placement": "14th",
-			"placementRank": 17,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player14"
@@ -137,8 +137,8 @@
 			]
 		},
 		{
-			"placement": "15th",
-			"placementRank": 18,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player15"
@@ -146,8 +146,8 @@
 			]
 		},
 		{
-			"placement": "16th",
-			"placementRank": 19,
+			"placement": "Top 16",
+			"placementRank": 9,
 			"players": [
 				{
 					"username": "Player16"
@@ -155,8 +155,8 @@
 			]
 		},
 		{
-			"placement": "17th",
-			"placementRank": 20,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player17"
@@ -164,8 +164,8 @@
 			]
 		},
 		{
-			"placement": "18th",
-			"placementRank": 21,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player18"
@@ -173,8 +173,8 @@
 			]
 		},
 		{
-			"placement": "19th",
-			"placementRank": 22,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player19"
@@ -182,8 +182,8 @@
 			]
 		},
 		{
-			"placement": "20th",
-			"placementRank": 23,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player20"
@@ -191,8 +191,8 @@
 			]
 		},
 		{
-			"placement": "21th",
-			"placementRank": 24,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player21"
@@ -200,8 +200,8 @@
 			]
 		},
 		{
-			"placement": "22th",
-			"placementRank": 25,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player22"
@@ -209,8 +209,8 @@
 			]
 		},
 		{
-			"placement": "23th",
-			"placementRank": 26,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player23"
@@ -218,8 +218,8 @@
 			]
 		},
 		{
-			"placement": "24th",
-			"placementRank": 27,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player24"
@@ -227,8 +227,8 @@
 			]
 		},
 		{
-			"placement": "25th",
-			"placementRank": 28,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player25"
@@ -236,8 +236,8 @@
 			]
 		},
 		{
-			"placement": "26th",
-			"placementRank": 29,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player26"
@@ -245,8 +245,8 @@
 			]
 		},
 		{
-			"placement": "27th",
-			"placementRank": 30,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player27"
@@ -254,8 +254,8 @@
 			]
 		},
 		{
-			"placement": "28th",
-			"placementRank": 31,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player28"
@@ -263,8 +263,8 @@
 			]
 		},
 		{
-			"placement": "29th",
-			"placementRank": 32,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player29"
@@ -272,8 +272,8 @@
 			]
 		},
 		{
-			"placement": "30th",
-			"placementRank": 33,
+			"placement": "Top 32",
+			"placementRank": 17,
 			"players": [
 				{
 					"username": "Player30"

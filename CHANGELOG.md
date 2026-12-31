@@ -23,8 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Top bar:** the same on every page, with the search and labelled links to the leaderboard, tournaments and medals. The page you are on is underlined.
 - **Leaderboard:** the first three players stand above the table, and you can jump straight to any page.
 - **Beatmap page:** the scores are one table under the beatmap's artwork, on phones too.
-- **Tournament list:** new cards with the artwork, the winners and the dates. The filters open on request on a phone, and the Hall of Fame opens from the same page.
-- **Tournament page:** a new header with the links and the rules. The top three stand above the standings, which can be sorted by placement, name, country or seed.
+- **Tournament list:** new cards with the winners, the dates and the artwork, which is darker behind the text. The filters open on request on a phone, and the Hall of Fame opens from the same page.
+- **Tournament page:** a new header with the links and the rules. The top three stand out at the start of the standings, which can be sorted by placement, name, country or seed.
+- **Tournament standings:** on tablets and desktops they are one table, best first, with each place written once beside those who share it. The place stays in view while a long group scrolls by.
 - **Tournament matches:** the bracket shows the winners and the losers rounds one at a time, and a phone moves through it round by round. The match list is grouped by round, and starts with the round being played while an event is running.
 - **Tournament maps:** one round at a time, by mod, on the map's artwork. The search looks through every round.
 - **Player not found and error pages:** a short message and nothing else.

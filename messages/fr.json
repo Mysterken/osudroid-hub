@@ -678,5 +678,6 @@
 	"medals_view": "Affichage",
 	"medals_view_icons": "Icônes",
 	"medals_view_list": "Liste",
-	"medals_secret_note": "La façon de les gagner s'affiche une fois obtenues"
+	"medals_secret_note": "La façon de les gagner s'affiche une fois obtenues",
+	"standings_place": "Place"
 }
