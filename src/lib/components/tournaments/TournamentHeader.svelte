@@ -72,7 +72,7 @@
 
 	<div class="overflow-hidden rounded-xl border border-[#3C3C3C] bg-[#2A2A2A]">
 		<div
-			class="relative flex min-h-30 flex-col justify-end gap-2 p-3 tablet-sm:min-h-47 tablet-sm:gap-3 tablet-sm:p-6"
+			class="relative flex min-h-30 overflow-hidden flex-col justify-end gap-2 p-3 tablet-sm:min-h-47 tablet-sm:gap-3 tablet-sm:p-6"
 		>
 			<TournamentArt bannerUrl={tournament.bannerUrl} accentColor={tournament.accentColor} eager />
 			<div class="relative">
@@ -82,7 +82,7 @@
 					status={tournament.status}
 				/>
 			</div>
-			<div class="relative min-w-0">
+			<div class="art-shade min-w-0">
 				<h1
 					class="text-[19px] leading-tight font-bold wrap-anywhere text-white phone-lg:text-2xl tablet-sm:text-3xl"
 				>

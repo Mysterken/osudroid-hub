@@ -43,7 +43,7 @@
 >
 	<a {href} class="group flex grow flex-col -outline-offset-2">
 		<span
-			class="relative flex min-h-19 grow flex-col-reverse justify-between gap-2 p-2.5 tablet-sm:gap-3 tablet-sm:p-3.5 {wide
+			class="relative flex min-h-19 overflow-hidden grow flex-col-reverse justify-between gap-2 p-2.5 tablet-sm:gap-3 tablet-sm:p-3.5 {wide
 				? 'tablet-sm:min-h-50 desktop-sm:min-h-55'
 				: 'tablet-sm:min-h-40'}"
 		>
@@ -53,7 +53,7 @@
 				small={!wide}
 				eager={wide}
 			/>
-			<span class="relative min-w-0">
+			<span class="art-shade min-w-0">
 				<span
 					class="block leading-tight font-bold wrap-anywhere text-white {wide
 						? 'text-[17px] tablet-sm:text-xl'

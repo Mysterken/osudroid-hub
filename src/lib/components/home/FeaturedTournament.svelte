@@ -32,13 +32,13 @@
 	class="group flex grow flex-col overflow-hidden rounded-xl border border-[#3C3C3C] transition-colors hover:border-pink-400/60"
 >
 	<div
-		class="relative flex min-h-25 grow flex-col justify-between gap-4 p-3 tablet-sm:min-h-41 tablet-sm:p-4 desktop-sm:min-h-35"
+		class="relative flex min-h-25 overflow-hidden grow flex-col justify-between gap-4 p-3 tablet-sm:min-h-41 tablet-sm:p-4 desktop-sm:min-h-35"
 	>
 		<TournamentArt bannerUrl={tournament.bannerUrl} accentColor={tournament.accentColor} eager />
 		<span class="relative">
 			<TournamentTags format={tournament.format} status={tournament.status} />
 		</span>
-		<span class="relative">
+		<span class="art-shade">
 			<span
 				class="block text-lg leading-tight font-bold text-white wrap-anywhere tablet-sm:text-xl"
 			>

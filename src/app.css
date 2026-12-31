@@ -76,3 +76,20 @@ textarea:focus-visible {
 	outline: 2px solid var(--color-pink-500);
 	outline-offset: -2px;
 }
+
+/* Text on artwork, which can hold letters of its own: a soft dark patch behind the text alone */
+@utility art-shade {
+	position: relative;
+	isolation: isolate;
+	width: fit-content;
+	max-width: 100%;
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: -0.75rem -1.25rem;
+		z-index: -1;
+		background: rgb(0 0 0 / 0.72);
+		filter: blur(0.75rem);
+	}
+}

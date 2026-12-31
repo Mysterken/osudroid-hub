@@ -14,10 +14,12 @@
 	href={localHref(`/tournaments/${tournament.slug}`)}
 	class="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#3C3C3C] transition-colors hover:border-pink-400/60"
 >
-	<span class="relative block min-h-17 grow p-2.5 tablet-sm:min-h-25 tablet-sm:p-3.5">
+	<span
+		class="relative block min-h-17 overflow-hidden grow p-2.5 tablet-sm:min-h-25 tablet-sm:p-3.5"
+	>
 		<TournamentArt bannerUrl={tournament.bannerUrl} accentColor={tournament.accentColor} small />
 		<span
-			class="relative block text-[13px] leading-snug font-bold text-white tablet-sm:text-[15px]"
+			class="art-shade block text-[13px] leading-snug font-bold text-white tablet-sm:text-[15px]"
 		>
 			{tournament.name}
 		</span>
