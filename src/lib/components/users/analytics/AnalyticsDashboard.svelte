@@ -6,6 +6,7 @@
 	import { RefreshCwIcon, RotateCcwIcon, SearchIcon, SquareIcon, ZapIcon } from '@lucide/svelte';
 	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
+	import { ICON_MODS } from '#lib/utils/modRow.ts';
 	import ModIcon from '#lib/components/ui/ModIcon.svelte';
 	import { formatRelativeTime } from '#lib/utils/time.ts';
 	import { tooltip } from '#lib/actions/tooltip.ts';
@@ -156,26 +157,6 @@
 		scanner.stats.firstPlaces.filter((fp) => Number(fp.MapPP) <= 0).length
 	);
 
-	const ICON_MODS = [
-		'AP',
-		'AT',
-		'CM',
-		'DT',
-		'EZ',
-		'FL',
-		'HD',
-		'HF',
-		'HR',
-		'HT',
-		'NC',
-		'NF',
-		'PF',
-		'PR',
-		'RX',
-		'SD',
-		'SO',
-		'TP'
-	];
 	const modsOf = (key: string): string[] =>
 		key === 'NM' ? [] : (key.match(/x\d+(?:\.\d+)?|[A-Z][A-Z0-9]/g) ?? [key]);
 	const mostUsed = $derived(Math.max(1, ...topMods.map(([, stats]) => stats.count)));
@@ -459,7 +440,7 @@
 							<div class="flex items-center justify-between gap-2 text-xs">
 								<span class="mods flex flex-wrap items-center gap-1 tablet-sm:gap-[5px]">
 									{#each icons as mod (mod)}
-										{#if ICON_MODS.includes(mod) || mod.startsWith('x')}
+										{#if ICON_MODS.has(mod) || mod.startsWith('x')}
 											<span class="contents [&>img]:w-7 tablet-sm:[&>img]:w-[34px]">
 												<ModIcon {mod} size={34} />
 											</span>

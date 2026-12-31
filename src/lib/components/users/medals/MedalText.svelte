@@ -56,7 +56,7 @@
 	</p>
 {/if}
 {#if medal.progress && !medal.earned}
-	{@const { current, target } = medal.progress}
+	{const { current, target } = $derived(medal.progress)}
 	<p class="mt-1 text-[11px] font-semibold tabular-nums {text}">
 		<span class="sr-only">{m.medals_progress_label()}: </span>
 		{formatNumber(current)} / {formatNumber(target)}

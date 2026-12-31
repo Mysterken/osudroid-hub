@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tooltip } from '#lib/actions/tooltip.ts';
+	import { ICON_MODS } from '#lib/utils/modRow.ts';
 	import { playUtils } from '#lib/utils/playUtils.ts';
 
 	let {
@@ -14,39 +15,11 @@
 		eager: true,
 		import: 'default'
 	});
-	const imgSrc = $derived(modIcons[`/src/lib/assets/modicons/${mod}.webp`] as string);
+	const imgSrc = $derived(modIcons[`/src/lib/assets/modicons/${normalizedMod}.webp`] as string);
 	let modName = $derived(playUtils.convertAliasToLongModName(normalizedMod));
-
-	const supportedMods = [
-		'AP',
-		'AT',
-		'CM',
-		'DT',
-		'EZ',
-		'FL',
-		'HD',
-		'HF',
-		'HR',
-		'HT',
-		'NC',
-		'NF',
-		'PF',
-		'PR',
-		'RX',
-		'SD',
-		'SO',
-		'TD',
-		'TP',
-		'NM',
-		'None'
-	];
-
-	function shouldDisplayModIcon(mod: string): boolean {
-		return supportedMods.includes(mod) && !mod.startsWith('x') && mod !== 'NM' && mod !== 'None';
-	}
 </script>
 
-{#if shouldDisplayModIcon(normalizedMod)}
+{#if ICON_MODS.has(normalizedMod)}
 	<img
 		class=" h-auto object-contain"
 		src={imgSrc}

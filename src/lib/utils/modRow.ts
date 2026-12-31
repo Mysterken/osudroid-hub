@@ -1,12 +1,15 @@
-/** What a row of mods draws: the icons, then the speed boxes. Others (NM, RV6) show nothing. */
-const ICONS = new Set('AP AT CM DT EZ FL HD HF HR HT NC NF PF PR RX SD SO TD TP'.split(' '));
+/** The mods that have an icon in `assets/modicons`. */
+export const ICON_MODS = new Set(
+	'AP AT CM DT EZ FL HD HF HR HT NC NF PF PR RX SD SO TP'.split(' ')
+);
 
 type Mod = string | { acronym: string };
 
+/** What a row of mods draws: the icons, then the speed boxes. Others (NM, RV6) show nothing. */
 export function shownMods(mods: Mod[]): string[] {
 	const names = mods.map((mod) => (typeof mod === 'string' ? mod : mod.acronym));
 	return [
-		...names.filter((name) => ICONS.has(name)),
+		...names.filter((name) => ICON_MODS.has(name)),
 		...names.filter((name) => name.startsWith('x'))
 	];
 }

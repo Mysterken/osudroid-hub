@@ -123,7 +123,7 @@
 			{@render heading(category, 'text-white')}
 			<ul class="relative mt-2 flex flex-wrap gap-2">
 				{#each category.shown as medal (medal.id)}
-					{@const expanded = open?.id === medal.id}
+					{const expanded = $derived(open?.id === medal.id)}
 					<li
 						class="max-tablet-sm:contents"
 						onpointerenter={(event) => hover(event, medal.id)}
