@@ -8,10 +8,8 @@
 		formatStaffRole
 	} from '#lib/utils/tournamentLabels.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import TournamentBanner from '#lib/components/tournaments/TournamentBanner.svelte';
 	import TournamentBracket from '#lib/components/tournaments/TournamentBracket.svelte';
 	import TournamentRanking from '#lib/components/tournaments/TournamentRanking.svelte';
@@ -443,8 +441,6 @@
 		{label}
 	</a>
 {/snippet}
-
-<SearchBar />
 
 <ContentLayout>
 	<MatchDetailModal
@@ -1112,5 +1108,3 @@
 		{/if}
 	</div>
 </ContentLayout>
-
-<Footer />

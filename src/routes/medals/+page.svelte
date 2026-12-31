@@ -2,9 +2,7 @@
 	import { ChevronRightIcon } from '@lucide/svelte';
 	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import Seo from '#lib/components/layouts/Seo.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import MedalCard from '#lib/components/users/medals/MedalCard.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localHref } from '#lib/utils/localHref.ts';
@@ -29,8 +27,6 @@
 	description={m.medals_page_description()}
 	noindex={data.uid !== null}
 />
-
-<SearchBar />
 
 <ContentLayout>
 	<ContentCard>
@@ -94,5 +90,3 @@
 		{/if}
 	{/each}
 </ContentLayout>
-
-<Footer />

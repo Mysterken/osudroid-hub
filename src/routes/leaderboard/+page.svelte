@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import LeaderboardFilters from '#lib/components/leaderboard/LeaderboardFilters.svelte';
 	import LeaderboardTable from '#lib/components/leaderboard/LeaderboardTable.svelte';
 	import LeaderboardRow from '#lib/components/leaderboard/LeaderboardRow.svelte';
@@ -146,8 +144,6 @@
 
 <Seo title="{m.leaderboard()} - osu!droid Hub" description={m.leaderboard_description()} />
 
-<SearchBar />
-
 <ContentLayout>
 	<div class="flex flex-col gap-6 py-6">
 		<div class="flex items-center gap-4">
@@ -202,5 +198,3 @@
 		</LeaderboardTable>
 	</div>
 </ContentLayout>
-
-<Footer />

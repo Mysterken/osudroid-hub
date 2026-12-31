@@ -5,9 +5,7 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { tooltip } from '#lib/actions/tooltip.ts';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import LetterRank from '#lib/components/ui/LetterRank.svelte';
 	import ModIcon from '#lib/components/ui/ModIcon.svelte';
 	import LeaderboardTable from '#lib/components/leaderboard/LeaderboardTable.svelte';
@@ -381,8 +379,6 @@
 	image={data.preview?.cover}
 />
 
-<SearchBar />
-
 <ContentLayout>
 	<div class="flex flex-col gap-6 py-6">
 		{#if isBeatmapsetLoading}
@@ -591,5 +587,3 @@
 		</LeaderboardTable>
 	</div>
 </ContentLayout>
-
-<Footer />

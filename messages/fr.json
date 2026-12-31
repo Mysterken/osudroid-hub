@@ -618,5 +618,49 @@
 				"countPlural=*": "{count} tournois"
 			}
 		}
-	]
+	],
+	"search_player_hint": "Rechercher un joueur",
+	"search_beatmap_hint": "Rechercher une beatmap",
+	"site_sections": "Sections du site",
+	"home_tagline": "Statistiques des joueurs, classements et tournois",
+	"home_ongoing": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Tournoi en cours",
+				"countPlural=*": "Tournois en cours"
+			}
+		}
+	],
+	"home_latest": "Dernier tournoi",
+	"home_latest_results": "Derniers résultats",
+	"home_earlier": "Tournois précédents",
+	"home_next_matches": "Prochains matchs",
+	"home_top_players": "Meilleurs joueurs",
+	"home_full_leaderboard": "Classement complet",
+	"home_top_players_unavailable": "Les meilleurs joueurs n'ont pas pu être chargés.",
+	"home_see_results": "Voir les résultats",
+	"home_see_tournament": "Voir le tournoi",
+	"home_round_under_way": "{round} en cours",
+	"tournament_ended": "Terminé le {date}",
+	"leaderboard_error": "Le classement n'a pas pu être chargé.",
+	"page_of": "Page {page} sur {total}",
+	"page_number": "Page {page}",
+	"pagination_label": "Pages",
+	"pagination_choose": "Choisir une page",
+	"beatmap_by": "par {creator}",
+	"combo": "Combo",
+	"date": "Date",
+	"beatmap_difficulties": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} difficulté",
+				"countPlural=*": "{count} difficultés"
+			}
+		}
+	],
+	"length": "Durée"
 }

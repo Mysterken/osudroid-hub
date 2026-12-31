@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import githubIcon from '#lib/assets/icons/github.svg';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { page } from '$app/state';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -13,48 +12,36 @@
 </script>
 
 <footer
-	class="
-		bg-[#2A2A2A]
-		text-gray-400 text-sm
-		flex flex-col items-center justify-center
-		py-4
-		border-t border-[#3C3C3C]
-	"
+	class="flex flex-col items-center gap-2 border-t border-[#3C3C3C] bg-[#1E1E1E] px-3 py-5 text-xs text-gray-400 tablet-sm:text-[13px]"
 >
-	<p>&copy; {year} osudroid-hub.</p>
-
-	<div class="flex flex-row mt-2 gap-6 tablet-sm:gap-10">
+	<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 tablet-sm:gap-x-6">
 		<a
 			href="https://github.com/Mysterken/osudroid-hub"
 			target="_blank"
 			rel="noopener noreferrer"
-			class="flex items-center gap-1 text-blue-400 hover:underline hover:text-blue-300"
+			class="transition-colors hover:text-white"
 		>
-			<img src={githubIcon} class="size-4 invert" alt={m.github_icon_alt()} />
-			<span>{m.view_on_github()}</span>
+			{m.view_on_github()}
 		</a>
-		<a
-			href={localHref('/changelog')}
-			class="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
-		>
-			<span>{m.changelog()}</span>
-		</a>
+		<a href={localHref('/changelog')} class="transition-colors hover:text-white">{m.changelog()}</a>
+		<nav aria-label={m.language()} class="flex gap-1">
+			{#each LANGUAGES as { locale, name }, i (locale)}
+				{#if i > 0}<span aria-hidden="true">/</span>{/if}
+				<!-- A full page load, because the language is fixed for the lifetime of a page -->
+				<a
+					href={localHref(`${page.url.pathname as `/${string}`}${page.url.search}`, locale)}
+					hreflang={locale}
+					lang={locale}
+					aria-current={locale === getLocale() ? 'true' : undefined}
+					data-sveltekit-reload
+					class="transition-colors hover:text-white {locale === getLocale()
+						? 'font-semibold text-gray-200'
+						: ''}"
+				>
+					{name}
+				</a>
+			{/each}
+		</nav>
 	</div>
-	<nav aria-label={m.language()} class="flex mt-2 gap-4 text-xs">
-		{#each LANGUAGES as { locale, name } (locale)}
-			<!-- A full page load, because the language is fixed for the lifetime of a page -->
-			<a
-				href={localHref(`${page.url.pathname as `/${string}`}${page.url.search}`, locale)}
-				hreflang={locale}
-				lang={locale}
-				aria-current={locale === getLocale() ? 'true' : undefined}
-				data-sveltekit-reload
-				class="hover:text-white transition-colors {locale === getLocale()
-					? 'text-white font-semibold'
-					: ''}"
-			>
-				{name}
-			</a>
-		{/each}
-	</nav>
+	<p>&copy; {year} osudroid-hub.</p>
 </footer>

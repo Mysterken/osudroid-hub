@@ -6,10 +6,8 @@
 		podiumColor
 	} from '#lib/utils/tournamentLabels.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ExternalLink from '#lib/components/ui/ExternalLink.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import TournamentBanner from '#lib/components/tournaments/TournamentBanner.svelte';
 	import HallOfFame from '#lib/components/tournaments/HallOfFame.svelte';
 	import type { PageData } from './$types';
@@ -234,8 +232,6 @@
 	image={seo.imageUrl}
 	jsonLd={seo.jsonLd}
 />
-
-<SearchBar />
 
 <ContentLayout>
 	<div class="flex flex-col gap-6 py-6">
@@ -516,5 +512,3 @@
 		{/if}
 	</div>
 </ContentLayout>
-
-<Footer />

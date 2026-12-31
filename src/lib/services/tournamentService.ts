@@ -26,6 +26,7 @@ import {
 	getStandingRank,
 	ordinal
 } from '#lib/utils/tournamentRanking.ts';
+import { pickHomeTournaments, type HomeTournaments } from '#lib/utils/homeTournaments.ts';
 import logger from '#lib/utils/logger.ts';
 
 const SCAN_THROTTLE_MS = 5_000;
@@ -507,6 +508,11 @@ export function listTournaments(filters?: {
 		formats: catalog.formats,
 		hallOfFame: catalog.hallOfFame
 	};
+}
+
+/** What the home page shows of the tournaments. */
+export function getHomeTournaments(now = Date.now()): HomeTournaments {
+	return pickHomeTournaments(loadAllTournaments(), resolveBannerUrl, now);
 }
 
 /** Own banner of an unofficial event, stored beside its data so that it is never committed. */

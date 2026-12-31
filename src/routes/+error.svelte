@@ -2,9 +2,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import { page } from '$app/state';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import { AlertCircleIcon } from '@lucide/svelte';
 	import { localHref } from '#lib/utils/localHref.ts';
 
@@ -21,8 +19,6 @@
 </script>
 
 <Seo title="{title} - osu!droid Hub" noindex />
-
-<SearchBar />
 
 <ContentLayout>
 	<div
@@ -58,8 +54,6 @@
 		</a>
 	</div>
 </ContentLayout>
-
-<Footer />
 
 <style>
 	@keyframes fade-in {

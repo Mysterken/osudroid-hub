@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Seo from '#lib/components/layouts/Seo.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import { FileTextIcon } from '@lucide/svelte';
 
 	// @ts-expect-error - md file
@@ -11,8 +9,6 @@
 </script>
 
 <Seo title="{m.changelog()} - osu!droid Hub" description={m.changelog_description()} />
-
-<SearchBar />
 
 <ContentLayout>
 	<div class="flex flex-col gap-6 py-6">
@@ -34,8 +30,6 @@
 		</div>
 	</div>
 </ContentLayout>
-
-<Footer />
 
 <style lang="postcss">
 	@reference "../../app.css";

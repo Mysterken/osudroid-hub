@@ -4,14 +4,12 @@
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '#lib/models/player.ts';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
 	import TopPlays from '#lib/components/users/top-plays/TopPlays.svelte';
 	import RecentPlays from '#lib/components/users/recent-plays/RecentPlays.svelte';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import type { Play, ScraperPlay } from '#lib/models/play.ts';
 	import UserIsLoading from '#lib/components/skeletons/UserIsLoading.svelte';
 	import UserNotFound from '#lib/components/users/not-found/UserNotFound.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -317,7 +315,7 @@
 	let cardHeight = $state(0);
 	let windowHeight = $state(0);
 	// The top bar and the gap under it, plus a margin below the card
-	const cardFits = $derived(cardHeight > 0 && cardHeight + 112 <= windowHeight);
+	const cardFits = $derived(cardHeight > 0 && cardHeight + 96 <= windowHeight);
 
 	const requested = $derived(parseProfileView(page.url.searchParams.get('tab')));
 	const hasMedals = $derived(!!medals?.enabled);
@@ -396,8 +394,6 @@
 
 <svelte:window bind:innerHeight={windowHeight} />
 
-<SearchBar />
-
 <ContentLayout>
 	{#if isLoading}
 		<UserIsLoading />
@@ -410,11 +406,11 @@
 		/>
 		{#key user.UserId}
 			<div
-				class="flex flex-col gap-4 px-3 py-3 tablet-sm:p-0 desktop-sm:grid desktop-sm:grid-cols-[360px_minmax(0,1fr)] desktop-sm:items-start desktop-sm:gap-6"
+				class="flex flex-col gap-4 desktop-sm:grid desktop-sm:grid-cols-[360px_minmax(0,1fr)] desktop-sm:items-start desktop-sm:gap-6"
 			>
 				<!-- Sticks only while the whole card fits under the top bar -->
 				<div
-					class={cardFits ? 'desktop-sm:sticky desktop-sm:top-24' : ''}
+					class={cardFits ? 'desktop-sm:sticky desktop-sm:top-20' : ''}
 					bind:offsetHeight={cardHeight}
 				>
 					<PlayerCard {user} {simulatedPP} {firstPlaces} badges={allBadges} />
@@ -503,5 +499,3 @@
 		<UserNotFound />
 	{/if}
 </ContentLayout>
-
-<Footer />

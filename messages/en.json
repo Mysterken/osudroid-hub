@@ -618,5 +618,49 @@
 				"countPlural=*": "{count} tournaments"
 			}
 		}
-	]
+	],
+	"search_player_hint": "Search a player",
+	"search_beatmap_hint": "Search a beatmap",
+	"site_sections": "Site sections",
+	"home_tagline": "Player stats, leaderboards and tournaments",
+	"home_ongoing": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Ongoing tournament",
+				"countPlural=*": "Ongoing tournaments"
+			}
+		}
+	],
+	"home_latest": "Latest tournament",
+	"home_latest_results": "Latest results",
+	"home_earlier": "Earlier tournaments",
+	"home_next_matches": "Next matches",
+	"home_top_players": "Top players",
+	"home_full_leaderboard": "Full leaderboard",
+	"home_top_players_unavailable": "The top players could not be loaded.",
+	"home_see_results": "See the results",
+	"home_see_tournament": "See the tournament",
+	"home_round_under_way": "{round} under way",
+	"tournament_ended": "Ended {date}",
+	"leaderboard_error": "The leaderboard could not be loaded.",
+	"page_of": "Page {page} of {total}",
+	"page_number": "Page {page}",
+	"pagination_label": "Pages",
+	"pagination_choose": "Choose a page",
+	"beatmap_by": "by {creator}",
+	"combo": "Combo",
+	"date": "Date",
+	"beatmap_difficulties": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} difficulty",
+				"countPlural=*": "{count} difficulties"
+			}
+		}
+	],
+	"length": "Length"
 }

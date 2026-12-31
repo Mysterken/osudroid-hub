@@ -52,7 +52,7 @@
 			tabindex={selected ? 0 : -1}
 			href={href(TABS[tab].view)}
 			data-sveltekit-reset="false"
-			data-sveltekit-preload-data="off"
+			data-sveltekit-preload-data="false"
 			onkeydown={keydown}
 			class="border-b-2 px-1 py-3 text-[13px] font-bold phone-lg:px-2 phone-lg:text-sm whitespace-nowrap {selected
 				? 'border-pink-600 text-white'
