@@ -61,7 +61,7 @@
 	>
 		<nav
 			aria-label={m.changelog_versions()}
-			class="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3 tablet-sm:mx-0 tablet-sm:px-0 tablet-lg:sticky tablet-lg:top-6 tablet-lg:flex-col tablet-lg:gap-1"
+			class="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3 tablet-sm:mx-0 tablet-sm:px-0 tablet-lg:sticky tablet-lg:top-22 tablet-lg:flex-col tablet-lg:gap-1"
 		>
 			{#each data.releases as release (idOf(release))}
 				{const id = $derived(idOf(release))}
@@ -98,7 +98,7 @@
 				<section
 					{id}
 					aria-labelledby="{id}-title"
-					class="scroll-mt-4 rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] px-3.5 tablet-sm:px-6 tablet-lg:scroll-mt-6"
+					class="scroll-mt-24 rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] px-3.5 tablet-sm:px-6"
 				>
 					<div
 						class="relative flex min-h-13 items-center gap-x-3 py-2.5 tablet-sm:border-b tablet-sm:border-[#3C3C3C] tablet-sm:py-4"
