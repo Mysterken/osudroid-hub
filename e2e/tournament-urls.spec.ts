@@ -203,6 +203,27 @@ test('search fields are labelled and pages have one main landmark', async ({ pag
 	}
 });
 
+for (const width of [390, 1280]) {
+	test(`the bracket only scrolls sideways at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(`${CUP}?tab=matches`);
+		const overflow = () =>
+			page
+				.locator('[data-round-col="0"]')
+				.locator('..')
+				.evaluate((panel) => panel.scrollHeight - panel.clientHeight);
+
+		await expect(page.locator('[data-round-col] ~ div svg path').first()).toBeAttached();
+		expect(await overflow()).toBe(0);
+		await page.getByRole('button', { name: 'Losers', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Losers', exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		expect(await overflow()).toBe(0);
+	});
+}
+
 test('the bracket is rendered once and desktop scrolling leaves the URL alone', async ({
 	page,
 	request

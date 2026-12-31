@@ -442,6 +442,7 @@
 		{/if}
 
 		<!-- One track for every screen: a swipeable round-by-round view on phones, the full tree from tablets up -->
+		<!-- The padding below holds the lowered lines (translate-y-2.5): any overflow adds a vertical scrollbar -->
 		{#key shownPart.part}
 			<div
 				bind:this={trackEl}
@@ -452,7 +453,7 @@
 					reportRoundWhenSettled();
 				}}
 				style="--phone-height: {phoneCount * 104}px; --tree-height: {maxCount * 96}px;"
-				class="flex snap-x snap-mandatory overflow-x-auto scroll-smooth pb-2 tablet-sm:snap-none tablet-sm:scroll-auto"
+				class="flex snap-x snap-mandatory overflow-x-auto scroll-smooth pb-3 tablet-sm:snap-none tablet-sm:scroll-auto"
 			>
 				{#each columns as column, idx (column.round)}
 					<div
