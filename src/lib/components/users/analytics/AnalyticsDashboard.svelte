@@ -1,38 +1,31 @@
 <script lang="ts">
+	import { fromAction } from 'svelte/attachments';
 	import { playUtils, type ModStats } from '#lib/utils/playUtils.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
-	import {
-		ActivityIcon,
-		ChartNoAxesColumn,
-		ChevronDownIcon,
-		MedalIcon,
-		RefreshCwIcon,
-		RotateCcwIcon,
-		SearchIcon,
-		SquareIcon,
-		TargetIcon,
-		ZapIcon
-	} from '@lucide/svelte';
+	import { RefreshCwIcon, RotateCcwIcon, SearchIcon, SquareIcon, ZapIcon } from '@lucide/svelte';
 	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
-	import { Collapsible } from '@skeletonlabs/skeleton-svelte';
+	import LetterRank from '#lib/components/ui/LetterRank.svelte';
+	import { ICON_MODS } from '#lib/utils/modRow.ts';
+	import ModIcon from '#lib/components/ui/ModIcon.svelte';
 	import { formatRelativeTime } from '#lib/utils/time.ts';
 	import { tooltip } from '#lib/actions/tooltip.ts';
 	import TimelineChart from '#lib/components/users/analytics/TimelineChart.svelte';
 	import type { Play } from '#lib/models/play.ts';
-	import { getColorFromRank } from '#lib/utils/colors.ts';
 
 	let {
 		scanner,
 		totalPlayCount = 0,
-		top50Plays = []
+		top50Plays = [],
+		visible = true
 	}: {
 		scanner: PlayerAnalyticsScanner;
 		totalPlayCount?: number;
 		top50Plays?: Play[];
+		/** False while another tab is open: the chart cannot be drawn hidden. */
+		visible?: boolean;
 	} = $props();
 
-	let open = $state(false);
 	let rankedOnly = $state(false);
 	let isScanning = $derived(
 		['scraping_profile', 'scanning_firsts', 'rate_limited'].includes(scanner.status)
@@ -164,6 +157,10 @@
 		scanner.stats.firstPlaces.filter((fp) => Number(fp.MapPP) <= 0).length
 	);
 
+	const modsOf = (key: string): string[] =>
+		key === 'NM' ? [] : (key.match(/x\d+(?:\.\d+)?|[A-Z][A-Z0-9]/g) ?? [key]);
+	const mostUsed = $derived(Math.max(1, ...topMods.map(([, stats]) => stats.count)));
+
 	let hits300 = $derived(scanner.stats.hits.perfect + scanner.stats.hits.geki);
 	let hits100 = $derived(scanner.stats.hits.good + scanner.stats.hits.katu);
 	let hits50 = $derived(scanner.stats.hits.bad);
@@ -171,88 +168,11 @@
 	let totalHits = $derived(hits300 + hits100 + hits50 + hitsMiss);
 </script>
 
-{#snippet scanControls()}
-	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div
-		class="flex items-center w-full xl:w-auto justify-end"
-		onclick={(e) => e.stopPropagation()}
-		onpointerdown={(e) => e.stopPropagation()}
-	>
-		{#if scanner.status === 'scraping_profile' || scanner.status === 'scanning_firsts' || scanner.status === 'rate_limited'}
-			<button
-				type="button"
-				onclick={() => {
-					scanner.stop();
-				}}
-				class="btn preset-filled-error-500 flex-1 xl:flex-none py-2 px-4 rounded-lg text-sm font-semibold transition-all hover:scale-[1.02] shadow-sm flex items-center justify-center gap-2 whitespace-nowrap"
-			>
-				<SquareIcon size={16} class="fill-current shrink-0" />
-				{m.analytics_stop()}
-			</button>
-		{:else}
-			<div class="flex flex-row w-full xl:w-auto gap-2.5">
-				<button
-					type="button"
-					onclick={() => {
-						open = true;
-						scanner.start(false, 'quick', top50Plays);
-					}}
-					class="btn preset-tonal-secondary flex-1 xl:flex-none py-2 px-3 rounded-lg text-sm font-medium transition-all hover:preset-filled-secondary-500 flex items-center justify-center gap-1.5 whitespace-nowrap"
-					title={scanner.stats.playCount > 0 ? m.analytics_sync_hint() : m.analytics_quick_hint()}
-				>
-					{#if scanner.stats.playCount > 0}
-						<RefreshCwIcon size={15} class="text-emerald-400 shrink-0" /> {m.analytics_sync()}
-					{:else}
-						<ZapIcon size={16} class="text-yellow-400 shrink-0" /> {m.analytics_quick()}
-					{/if}
-				</button>
-
-				<button
-					type="button"
-					onclick={() => {
-						open = true;
-						scanner.start(false, 'deep', top50Plays, { rankedOnly });
-					}}
-					class="btn preset-filled-primary-500 flex-1 xl:flex-none py-2 px-3 rounded-lg text-sm font-bold shadow-md shadow-pink-500/20 transition-all hover:scale-[1.02] flex items-center justify-center gap-1.5 whitespace-nowrap"
-					title={m.analytics_deep_hint()}
-				>
-					<SearchIcon size={16} class="shrink-0" />
-					{m.analytics_deep()}
-				</button>
-
-				{#if scanner.stats.playCount > 0}
-					<button
-						type="button"
-						onclick={() => {
-							open = true;
-							scanner.start(true, 'deep', top50Plays, { rankedOnly });
-						}}
-						class="btn preset-tonal-surface p-2 rounded-lg text-gray-300 hover:text-white transition-colors shrink-0"
-						title={m.analytics_rescan_hint()}
-						aria-label={m.analytics_rescan()}
-					>
-						<RotateCcwIcon size={16} />
-					</button>
-				{/if}
-			</div>
-		{/if}
-	</div>
-{/snippet}
-
-{#snippet uploadWarning()}
-	{#if scanner.uploadFailed}
-		<p role="alert" class="px-6 pb-4 text-left text-xs font-medium text-yellow-400">
-			{m.analytics_upload_failed()}
-		</p>
-	{/if}
-{/snippet}
-
 {#snippet progressBar()}
 	{#if scanner.status !== 'idle'}
-		<div class="mb-6">
+		<div>
 			<div
-				class="flex justify-between items-end text-xs mb-1.5 font-medium {scanner.status ===
+				class="mb-1.5 flex items-end justify-between text-xs font-medium {scanner.status ===
 				'failed'
 					? 'text-red-400'
 					: 'text-gray-400'}"
@@ -260,7 +180,7 @@
 				<span>
 					<span
 						class={scanner.status === 'rate_limited'
-							? 'text-yellow-400 animate-pulse'
+							? 'animate-pulse text-yellow-400'
 							: scanner.status.includes('ing')
 								? 'animate-pulse text-pink-400'
 								: ''}
@@ -268,7 +188,7 @@
 						{progressText}
 					</span>
 					{#if progressDetail}
-						<span class="text-gray-500 ml-2 block tablet-sm:inline">{progressDetail}</span>
+						<span class="ml-2 block text-gray-400 tablet-sm:inline">{progressDetail}</span>
 					{/if}
 				</span>
 				<span class="text-lg font-bold">{progressPercent}%</span>
@@ -286,262 +206,277 @@
 	{/if}
 {/snippet}
 
-{#snippet simpleList(items: [string, number][])}
-	<ul class="space-y-1">
-		{#each items as [name, count] (name)}
-			<li class="flex items-center justify-between text-xs gap-2 overflow-hidden">
-				<div class="text-scroll-container min-w-0 grow">
-					<span class="text-scroll-content text-white" title={name}>{name}</span>
-				</div>
-				<span class="text-gray-500 font-mono shrink-0 pl-1">{count}x</span>
-			</li>
-		{/each}
-	</ul>
+{#snippet simpleList(title: string, items: [string, number][])}
+	<section class="min-w-0 rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-3 tablet-sm:p-5">
+		<h3 class="mb-3 text-sm font-bold text-white">{title}</h3>
+		<ul class="space-y-2">
+			{#each items as [name, count] (name)}
+				<li class="flex items-center justify-between gap-2 text-sm">
+					<span class="min-w-0 wrap-anywhere text-gray-200">{name}</span>
+					<span class="shrink-0 font-semibold text-gray-300">{formatNumber(count)}</span>
+				</li>
+			{/each}
+		</ul>
+	</section>
 {/snippet}
 
-<Collapsible
-	class="w-full bg-[#1E1E1E] border border-[#3C3C3C] rounded-xl text-white overflow-hidden"
-	{open}
-	onOpenChange={(details) => (open = details.open)}
->
-	<div
-		class="flex flex-col xl:flex-row justify-between items-start xl:items-center w-full hover:bg-[#252525] transition-colors"
-	>
-		<Collapsible.Trigger
-			class="p-6 flex-1 flex w-full items-start xl:items-center gap-4 cursor-pointer text-left"
-		>
-			<div class="flex items-center gap-3">
-				<Collapsible.Indicator>
-					<ChevronDownIcon
-						size={20}
-						class="text-gray-400 transition-transform duration-200"
-						style="transform: rotate({open ? '180deg' : '0deg'})"
-					/>
-				</Collapsible.Indicator>
-				<div>
-					<h2 class="text-xl font-bold flex items-center gap-2">
-						<ChartNoAxesColumn class="text-pink-500" />
-						{m.analytics_title()}
-					</h2>
-					<p class="text-xs text-gray-400 mt-1">
-						{m.analytics_processed({
-							count: scanner.stats.playCount,
-							n: formatNumber(scanner.stats.playCount)
-						})} • {m.analytics_scanned({
-							count: scanner.hashesChecked,
-							n: formatNumber(scanner.hashesChecked)
+{#snippet highlight(label: string, value: string, colour: string)}
+	<p class="text-xs text-gray-400">{label}</p>
+	<p class="text-lg font-extrabold break-words phone-lg:text-xl {colour}">{value}</p>
+{/snippet}
+
+<h2 class="sr-only">{m.analytics_title()}</h2>
+<div class="flex flex-col gap-4 text-left">
+	<div class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-4">
+		<div class="flex flex-col gap-3 tablet-sm:flex-row tablet-sm:flex-wrap tablet-sm:items-center">
+			<p class="text-sm text-gray-300 tablet-sm:mr-auto">
+				{m.analytics_processed({
+					count: scanner.stats.playCount,
+					n: formatNumber(scanner.stats.playCount)
+				})}
+				· {m.analytics_scanned({
+					count: scanner.hashesChecked,
+					n: formatNumber(scanner.hashesChecked)
+				})}
+				{#if scanner.prunedCount > 0}
+					<span class="text-emerald-400">
+						· {m.analytics_skipped({
+							count: scanner.prunedCount,
+							n: formatNumber(scanner.prunedCount)
 						})}
-						{#if scanner.prunedCount > 0}
-							<span class="ml-2 text-emerald-400 hidden tablet-sm:inline">
-								• {m.analytics_skipped({
-									count: scanner.prunedCount,
-									n: formatNumber(scanner.prunedCount)
-								})}
-							</span>
-						{/if}
-						{#if scanner.source === 'shared'}
-							<span class="ml-2 text-indigo-400 hidden phone-sm:inline">
-								• {m.analytics_shared()}
-							</span>
-						{/if}
-						{#if scanner.lastUpdated}
-							<span class="ml-2 hidden phone-sm:inline">
-								• {m.analytics_last_updated({ time: formatRelativeTime(scanner.lastUpdated) })}
-							</span>
-						{/if}
-					</p>
-				</div>
-			</div>
-		</Collapsible.Trigger>
+					</span>
+				{/if}
+				{#if scanner.source === 'shared'}
+					<span class="text-indigo-300">· {m.analytics_shared()}</span>
+				{/if}
+				{#if scanner.lastUpdated}
+					<span>
+						· {m.analytics_last_updated({ time: formatRelativeTime(scanner.lastUpdated) })}
+					</span>
+				{/if}
+			</p>
 
-		<div class="p-6 pt-0 xl:pt-6 xl:pl-0 flex items-center w-full xl:w-auto justify-end shrink-0">
-			{@render scanControls()}
-		</div>
-	</div>
-
-	<!-- Outside the content, so a folded dashboard still says it -->
-	{@render uploadWarning()}
-
-	<Collapsible.Content class="w-full p-6 pt-0 border-t border-[#3C3C3C]">
-		<div class="pt-6">
-			<div
-				class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-[#3C3C3C]/70 bg-[#252525]/70 px-3.5 py-2 text-xs text-gray-300"
+			<label
+				class="order-last flex cursor-pointer items-center gap-2 text-sm text-gray-200 select-none tablet-sm:order-none"
+				title={m.analytics_ranked_only_hint()}
 			>
-				<span class="font-semibold text-gray-400">{m.analytics_filters()}</span>
-				<label class="inline-flex items-center gap-2 cursor-pointer select-none">
-					<input
-						type="checkbox"
-						bind:checked={rankedOnly}
-						disabled={isScanning}
-						class="checkbox h-3.5 w-3.5 rounded border-[#4A4A4A] bg-[#1E1E1E] text-pink-500 disabled:opacity-50"
-					/>
-					<span>{m.analytics_ranked_only()}</span>
-				</label>
-				<span class="text-[11px] text-gray-500 ml-auto hidden tablet-sm:inline">
-					{m.analytics_ranked_only_hint()}
-				</span>
-			</div>
-			{@render progressBar()}
+				<input
+					type="checkbox"
+					bind:checked={rankedOnly}
+					disabled={isScanning}
+					class="checkbox size-4 rounded border-[#6A6A6A] bg-[#1E1E1E] text-pink-500 disabled:opacity-50"
+				/>
+				<span>{m.analytics_ranked_only()}</span>
+			</label>
 
-			{#if scanner.stats.playCount > 0}
-				<div class="grid grid-cols-1 tablet-sm:grid-cols-3 gap-4">
-					<div class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C]">
-						<h3 class="text-sm font-semibold text-gray-300 mb-3 flex items-center gap-2">
-							<MedalIcon size={16} class="text-yellow-400" />
-							{m.analytics_highlights()}
-						</h3>
-						<div class="space-y-3">
-							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
-								<div class="flex flex-col justify-end">
-									<span class="text-xs text-gray-400 leading-tight">
-										{m.analytics_total_firsts()}
-									</span>
-									<span class="text-[10px] text-gray-500 mt-1 leading-tight">
-										<span class="text-gray-300 font-semibold">{rankedFirstsCount}</span>
-										{m.analytics_ranked_unit({ count: rankedFirstsCount })}
-										<span class="mx-0.5 opacity-50">•</span>
-										<span class="text-gray-300 font-semibold">{unrankedFirstsCount}</span>
-										{m.analytics_unranked_unit({ count: unrankedFirstsCount })}
-									</span>
-								</div>
-								<span class="text-lg font-bold text-yellow-400">
-									{scanner.stats.firstPlaces.length}
-								</span>
-							</div>
-
-							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
-								<span class="text-xs text-gray-400">{m.analytics_highest_score()}</span>
-								<span class="text-lg font-bold text-white">
-									{scanner.stats.highestScore
-										? formatNumber(scanner.stats.highestScore.score)
-										: '—'}
-								</span>
-							</div>
-
-							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
-								<span class="text-xs text-gray-400">{m.analytics_highest_combo()}</span>
-								<span class="text-lg font-bold text-green-400">
-									{formatNumber(scanner.stats.maxCombo)}x
-								</span>
-							</div>
-
-							<div class="grid grid-cols-[1fr_auto] items-center gap-x-4">
-								<span class="text-xs text-gray-400">{m.analytics_total_hits()}</span>
-								<span class="text-lg font-bold text-white">{formatNumber(totalHits)}</span>
-							</div>
-						</div>
-					</div>
-
-					<div class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C]">
-						<h3 class="text-sm font-semibold text-gray-300 mb-3 flex items-center gap-2">
-							<TargetIcon size={16} class="text-blue-400" />
-							{m.analytics_grade_spread()}
-						</h3>
-						<div class="grid grid-cols-4 gap-2 text-center">
-							{#each ['XH', 'SH', 'X', 'S', 'A', 'B', 'C', 'D'] as grade (grade)}
-								<div class="bg-[#1E1E1E] rounded p-1.5 border border-[#3C3C3C]">
-									<div class="text-[10px] font-bold" style="color: {getColorFromRank(grade)}">
-										{grade}
-									</div>
-									<div class="text-xs font-semibold text-gray-300 mt-0.5">
-										{scanner.stats.grades[grade] > 999
-											? (scanner.stats.grades[grade] / 1000).toFixed(1) + 'k'
-											: scanner.stats.grades[grade]}
-									</div>
-								</div>
-							{/each}
-						</div>
-					</div>
-
-					<div class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C]">
-						<h3 class="text-sm font-semibold text-gray-300 mb-3 flex items-center gap-2">
-							<ActivityIcon size={16} class="text-green-400" />
-							{m.analytics_accuracy_breakdown()}
-						</h3>
-						{#if totalHits > 0}
-							<div class="space-y-2">
-								<div class="w-full h-3 flex rounded-full overflow-hidden mb-2">
-									<div style="width: {(hits300 / totalHits) * 100}%" class="bg-blue-400"></div>
-									<div style="width: {(hits100 / totalHits) * 100}%" class="bg-green-400"></div>
-									<div style="width: {(hits50 / totalHits) * 100}%" class="bg-yellow-500"></div>
-									<div style="width: {(hitsMiss / totalHits) * 100}%" class="bg-red-500"></div>
-								</div>
-								<div class="flex justify-between text-[11px] font-medium">
-									<span class="text-blue-400 cursor-help" use:tooltip={{ text: `${hits300}` }}>
-										300: {formatPercent((hits300 / totalHits) * 100, 1)}
-									</span>
-									<span class="text-green-400 cursor-help" use:tooltip={{ text: `${hits100}` }}>
-										100: {formatPercent((hits100 / totalHits) * 100, 1)}
-									</span>
-									<span class="text-yellow-500 cursor-help" use:tooltip={{ text: `${hits50}` }}>
-										50: {formatPercent((hits50 / totalHits) * 100, 1)}
-									</span>
-									<span class="text-red-400 cursor-help" use:tooltip={{ text: `${hitsMiss}` }}>
-										{m.miss()}: {formatPercent((hitsMiss / totalHits) * 100, 1)}
-									</span>
-								</div>
-							</div>
-						{/if}
-					</div>
-
-					<div class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C] tablet-sm:col-span-3">
-						<TimelineChart stats={scanner.stats} />
-					</div>
-
-					<div class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C] tablet-sm:col-span-1">
-						<div class="flex items-center justify-between gap-2 mb-3">
-							<h3 class="text-sm font-semibold text-gray-300">{m.analytics_top_mods()}</h3>
-							{#if !hasUsableHistoryMods && topMods.length > 0}
-								<span
-									class="text-[10px] font-medium text-gray-400 bg-[#1E1E1E] px-1.5 py-0.5 rounded border border-[#3C3C3C]"
-									title={m.analytics_top_50_hint()}
-								>
-									{m.analytics_top_50()}
-								</span>
-							{/if}
-						</div>
-						{#if hasPartialHistoryMods}
-							<p class="text-[11px] text-amber-300 mb-2">{m.analytics_mods_partial()}</p>
-						{/if}
-						<ul class="space-y-2">
-							{#each topMods as [modName, stats] (modName)}
-								<li class="flex justify-between items-center text-xs">
-									<span class="font-bold bg-[#1E1E1E] px-2 py-0.5 rounded border border-[#3C3C3C]">
-										{modName}
-									</span>
-									<div class="text-right">
-										<span class="text-gray-400">
-											{m.plays_count({ count: stats.count, n: formatNumber(stats.count) })}
-										</span>
-										<span class="text-pink-400 font-semibold ml-2">
-											{stats.avgPp > 0
-												? m.analytics_avg_pp({ pp: Math.round(stats.avgPp) })
-												: m.unranked()}
-										</span>
-									</div>
-								</li>
-							{/each}
-						</ul>
-					</div>
-
-					<div
-						class="bg-[#2A2A2A] rounded-lg p-4 border border-[#3C3C3C] tablet-sm:col-span-2 desktop-sm:col-span-2 grid grid-cols-2 gap-4"
+			{#if isScanning}
+				<button
+					type="button"
+					onclick={() => scanner.stop()}
+					class="btn preset-filled-error-500 flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap"
+				>
+					<SquareIcon size={16} class="shrink-0 fill-current" />
+					{m.analytics_stop()}
+				</button>
+			{:else}
+				<div class="flex flex-wrap gap-2.5">
+					<button
+						type="button"
+						onclick={() => scanner.start(false, 'quick', top50Plays)}
+						class="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold whitespace-nowrap text-white hover:bg-emerald-600"
+						title={scanner.stats.playCount > 0 ? m.analytics_sync_hint() : m.analytics_quick_hint()}
 					>
-						<div class="min-w-0">
-							<h3 class="text-sm font-semibold text-gray-300 mb-2">{m.analytics_top_artists()}</h3>
-							{@render simpleList(topArtists)}
-						</div>
-						<div class="min-w-0">
-							<h3 class="text-sm font-semibold text-gray-300 mb-2">{m.analytics_top_mappers()}</h3>
-							{@render simpleList(topMappers)}
-						</div>
-					</div>
-				</div>
-			{:else if scanner.status === 'idle'}
-				<div class="text-center py-8 text-gray-500 text-sm">
-					{m.analytics_empty()}
+						{#if scanner.stats.playCount > 0}
+							<RefreshCwIcon size={15} class="shrink-0" /> {m.analytics_sync()}
+						{:else}
+							<ZapIcon size={16} class="shrink-0" /> {m.analytics_quick()}
+						{/if}
+					</button>
+					<button
+						type="button"
+						onclick={() => scanner.start(false, 'deep', top50Plays, { rankedOnly })}
+						class="btn preset-filled-primary-500 flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold whitespace-nowrap"
+						title={m.analytics_deep_hint()}
+					>
+						<SearchIcon size={16} class="shrink-0" />
+						{m.analytics_deep()}
+					</button>
+					{#if scanner.stats.playCount > 0}
+						<button
+							type="button"
+							onclick={() => scanner.start(true, 'deep', top50Plays, { rankedOnly })}
+							class="shrink-0 cursor-pointer rounded-lg border border-[#4A4A4A] p-2.5 text-gray-200 hover:text-white"
+							title={m.analytics_rescan_hint()}
+							aria-label={m.analytics_rescan()}
+						>
+							<RotateCcwIcon size={16} />
+						</button>
+					{/if}
 				</div>
 			{/if}
 		</div>
-	</Collapsible.Content>
-</Collapsible>
+
+		{#if scanner.uploadFailed}
+			<p role="alert" class="pt-3 text-xs font-medium text-yellow-400">
+				{m.analytics_upload_failed()}
+			</p>
+		{/if}
+	</div>
+
+	{@render progressBar()}
+
+	{#if scanner.stats.playCount > 0}
+		<section class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-4 tablet-sm:p-5">
+			<h3 class="mb-3 text-sm font-bold text-white">{m.analytics_highlights()}</h3>
+			<div class="grid grid-cols-2 gap-3 tablet-sm:grid-cols-4">
+				<div class="min-w-0 rounded-lg bg-[#1E1E1E] p-3">
+					{@render highlight(
+						m.analytics_total_firsts(),
+						formatNumber(scanner.stats.firstPlaces.length),
+						'text-yellow-400'
+					)}
+					<p class="text-xs text-gray-400">
+						{rankedFirstsCount}
+						{m.analytics_ranked_unit({ count: rankedFirstsCount })} · {unrankedFirstsCount}
+						{m.analytics_unranked_unit({ count: unrankedFirstsCount })}
+					</p>
+				</div>
+				<div class="min-w-0 rounded-lg bg-[#1E1E1E] p-3">
+					{@render highlight(
+						m.analytics_highest_combo(),
+						`${formatNumber(scanner.stats.maxCombo)}x`,
+						'text-green-400'
+					)}
+				</div>
+				<div class="min-w-0 rounded-lg bg-[#1E1E1E] p-3">
+					{@render highlight(
+						m.analytics_highest_score(),
+						scanner.stats.highestScore ? formatNumber(scanner.stats.highestScore.score) : '—',
+						'text-white'
+					)}
+				</div>
+				<div class="min-w-0 rounded-lg bg-[#1E1E1E] p-3">
+					{@render highlight(m.analytics_total_hits(), formatNumber(totalHits), 'text-white')}
+				</div>
+			</div>
+		</section>
+
+		<div class="grid grid-cols-1 gap-4 tablet-sm:grid-cols-2">
+			<section class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-4 tablet-sm:p-5">
+				<h3 class="mb-3 text-sm font-bold text-white">{m.analytics_grade_spread()}</h3>
+				<ul class="grid grid-cols-4 gap-2.5 text-center">
+					{#each ['XH', 'SH', 'X', 'S', 'A', 'B', 'C', 'D'] as grade (grade)}
+						<li class="rounded-lg bg-[#1E1E1E] py-2.5">
+							<LetterRank bright rank={grade} sx="text-xl font-extrabold" />
+							<div class="text-xs font-semibold text-gray-200">
+								{formatNumber(scanner.stats.grades[grade] ?? 0)}
+							</div>
+						</li>
+					{/each}
+				</ul>
+			</section>
+
+			<section class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-4 tablet-sm:p-5">
+				<h3 class="mb-3 text-sm font-bold text-white">{m.analytics_accuracy_breakdown()}</h3>
+				{#if totalHits > 0}
+					{const hits = $derived([
+						{ label: '300', count: hits300, bar: 'bg-blue-500' },
+						{ label: '100', count: hits100, bar: 'bg-green-500' },
+						{ label: '50', count: hits50, bar: 'bg-orange-500' },
+						{ label: m.miss(), count: hitsMiss, bar: 'bg-red-500' }
+					])}
+					<div class="flex h-4 w-full overflow-hidden rounded-full" aria-hidden="true">
+						{#each hits as hit (hit.label)}
+							<div style="width: {(hit.count / totalHits) * 100}%" class={hit.bar}></div>
+						{/each}
+					</div>
+					<ul
+						class="mt-3 flex flex-wrap justify-between gap-x-2 gap-y-2.5 text-xs tablet-sm:flex-col tablet-sm:text-sm"
+					>
+						{#each hits as hit (hit.label)}
+							<li
+								class="flex cursor-help items-center justify-between gap-1.5"
+								{@attach fromAction(tooltip, () => ({ text: formatNumber(hit.count) }))}
+							>
+								<span class="flex items-center gap-1.5 text-gray-200">
+									<span class="size-2.5 rounded-full {hit.bar}"></span>{hit.label}
+								</span>
+								<span class="font-bold text-white">
+									{formatPercent((hit.count / totalHits) * 100, 1)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+		</div>
+
+		{#if visible}
+			<TimelineChart stats={scanner.stats} />
+		{/if}
+
+		<div class="grid grid-cols-2 gap-4 tablet-sm:grid-cols-3">
+			<section
+				class="col-span-2 min-w-0 rounded-xl border border-[#3C3C3C] bg-[#2A2A2A] p-4 tablet-sm:col-span-1 tablet-sm:p-5"
+			>
+				<div class="mb-3 flex items-center justify-between gap-2">
+					<h3 class="text-sm font-bold text-white">{m.analytics_top_mods()}</h3>
+					{#if !hasUsableHistoryMods && topMods.length > 0}
+						<span
+							class="rounded border border-[#3C3C3C] bg-[#1E1E1E] px-1.5 py-0.5 text-[10px] font-medium text-gray-300"
+							title={m.analytics_top_50_hint()}
+						>
+							{m.analytics_top_50()}
+						</span>
+					{/if}
+				</div>
+				{#if hasPartialHistoryMods}
+					<p class="mb-2 text-[11px] text-amber-300">{m.analytics_mods_partial()}</p>
+				{/if}
+				<ul class="space-y-3">
+					{#each topMods as [modName, stats] (modName)}
+						{const icons = $derived(modsOf(modName))}
+						<li>
+							<div class="flex items-center justify-between gap-2 text-xs">
+								<span class="mods flex flex-wrap items-center gap-1 tablet-sm:gap-[5px]">
+									{#each icons as mod (mod)}
+										{#if ICON_MODS.has(mod) || mod.startsWith('x')}
+											<span class="contents [&>img]:w-7 tablet-sm:[&>img]:w-[34px]">
+												<ModIcon {mod} size={34} />
+											</span>
+										{:else}
+											<span class="font-bold text-gray-200">{mod}</span>
+										{/if}
+									{:else}
+										<span class="text-gray-300">{m.analytics_no_mod()}</span>
+									{/each}
+								</span>
+								<span class="shrink-0 text-right">
+									<span class="block text-gray-200">
+										{m.plays_count({ count: stats.count, n: formatNumber(stats.count) })}
+									</span>
+									<span class="block font-semibold text-pink-400">
+										{stats.avgPp > 0
+											? m.analytics_avg_pp({ pp: Math.round(stats.avgPp) })
+											: m.unranked()}
+									</span>
+								</span>
+							</div>
+							<div class="mt-1 h-1.5 overflow-hidden rounded-full bg-[#1E1E1E]" aria-hidden="true">
+								<div
+									class="h-full rounded-full bg-indigo-500"
+									style="width: {(stats.count / mostUsed) * 100}%"
+								></div>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			</section>
+
+			{@render simpleList(m.analytics_top_artists(), topArtists)}
+			{@render simpleList(m.analytics_top_mappers(), topMappers)}
+		</div>
+	{:else if scanner.status === 'idle'}
+		<div class="py-8 text-center text-sm text-gray-400">{m.analytics_empty()}</div>
+	{/if}
+</div>

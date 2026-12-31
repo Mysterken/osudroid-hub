@@ -1,20 +1,14 @@
-import { Medal } from '@lucide/svelte';
-import type { Component } from 'svelte';
-
+/** Text colour of a rank: gold, silver and bronze, then grey. */
 export function getRankColor(rank: number): string {
 	if (rank === 1) return 'text-yellow-400';
-	if (rank === 2) return 'text-gray-300';
-	if (rank === 3) return 'text-amber-600';
+	if (rank === 2) return 'text-gray-100';
+	if (rank === 3) return 'text-orange-400';
 	return 'text-gray-400';
 }
 
-export function getRankIcon(rank: number): Component | null {
-	return rank <= 3 ? (Medal as unknown as Component) : null;
-}
-
-/**
- * Computes the absolute rank of a player at `index` within `currentPage`.
- */
-export function computeRank(currentPage: number, playersPerPage: number, index: number): number {
-	return (currentPage - 1) * playersPerPage + index + 1;
+/** The number square in the corner of a top 3 card. */
+export function getRankSquare(rank: number): string {
+	if (rank === 1) return 'bg-[#FFD43B] text-black';
+	if (rank === 2) return 'bg-[#E5E7EB] text-black';
+	return 'bg-[#FDBA74] text-black';
 }

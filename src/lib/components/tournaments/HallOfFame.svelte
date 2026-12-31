@@ -1,185 +1,131 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
-	import { formatPlacement } from '#lib/utils/tournamentLabels.ts';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
 	import type { HallOfFameEntry } from '#lib/models/tournament.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getRankColor } from '#lib/utils/leaderboard.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
+	import { formatPlacement } from '#lib/utils/tournamentLabels.ts';
 	import { getPlayerAvatarUrl } from '#lib/utils/user.ts';
-	import { ChevronDownIcon, CrownIcon, MedalIcon } from '@lucide/svelte';
+	import { ChevronRightIcon, CrownIcon } from '@lucide/svelte';
 
-	type HofSortKey = 'titles' | 'podiums' | 'appearances';
+	type SortKey = 'titles' | 'podiums' | 'appearances';
+	const SHOWN = 8;
 
-	let { entries = [] }: { entries: HallOfFameEntry[] } = $props();
-	let sortBy = $state<HofSortKey>('titles');
-	let isOpen = $state(typeof window !== 'undefined' ? window.innerWidth >= 640 : true);
-	let showAllMobile = $state(false);
+	let { entries }: { entries: HallOfFameEntry[] } = $props();
+	let isOpen = $state(false);
+	let sortBy = $state<SortKey>('titles');
 
-	const SORT_OPTIONS: { key: HofSortKey; label: string }[] = [
-		{ key: 'titles', label: m.hof_titles() },
-		{ key: 'podiums', label: m.hof_podiums() },
-		{ key: 'appearances', label: m.hof_played() }
-	];
+	/** The chosen count first, the others for players who share it. */
+	const ORDER: Record<SortKey, SortKey[]> = {
+		titles: ['titles', 'podiums', 'appearances'],
+		podiums: ['podiums', 'titles', 'appearances'],
+		appearances: ['appearances', 'titles', 'podiums']
+	};
+	const COUNT = {
+		titles: m.titles_count,
+		podiums: m.podiums_count,
+		appearances: m.hof_editions_played
+	};
 
-	let sortedEntries = $derived.by(() => {
-		const copy = [...entries];
-		copy.sort((a, b) => {
-			if (sortBy === 'podiums') {
-				return b.podiums - a.podiums || b.titles - a.titles || b.appearances - a.appearances;
-			}
-			if (sortBy === 'appearances') {
-				return b.appearances - a.appearances || b.titles - a.titles || b.podiums - a.podiums;
-			}
-			return b.titles - a.titles || b.podiums - a.podiums || b.appearances - a.appearances;
-		});
-		return copy;
-	});
+	const shown = $derived(
+		[...entries]
+			.sort((a, b) => ORDER[sortBy].reduce((difference, key) => difference || b[key] - a[key], 0))
+			.slice(0, SHOWN)
+	);
+	const faces = $derived(entries.filter((entry) => entry.uid).slice(0, 3));
 </script>
 
-{#if entries.length > 0}
-	<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl p-5">
-		<div class="flex flex-wrap items-center justify-between gap-3 {isOpen ? 'mb-4' : ''}">
-			<button
-				type="button"
-				onclick={() => (isOpen = !isOpen)}
-				aria-expanded={isOpen}
-				class="flex items-center gap-2.5 text-left cursor-pointer group"
-			>
-				<span
-					class="flex items-center justify-center size-8 rounded-lg bg-amber-500/20 text-amber-400 shrink-0"
-				>
-					<CrownIcon size={18} />
-				</span>
-				<div>
-					<h2
-						class="text-lg font-bold text-white leading-tight flex items-center gap-1.5 group-hover:text-pink-300 transition-colors"
-					>
-						<span>{m.hof_title()}</span>
-						<ChevronDownIcon
-							size={16}
-							class="text-gray-400 transition-transform duration-200 {isOpen ? 'rotate-180' : ''}"
-						/>
-					</h2>
-					<p class="text-xs text-gray-400">
-						{m.hof_subtitle()}
-					</p>
-				</div>
-			</button>
+<section class="rounded-xl border border-[#3C3C3C] bg-[#2A2A2A]">
+	<h2>
+		<button
+			type="button"
+			onclick={() => (isOpen = !isOpen)}
+			aria-expanded={isOpen}
+			class="flex min-h-11.5 w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 text-left text-sm font-semibold text-white hover:bg-[#333] tablet-sm:min-h-13 tablet-sm:px-4 tablet-sm:text-[15px]"
+		>
+			<CrownIcon size={18} class="shrink-0 text-yellow-400" aria-hidden="true" />
+			<span class="grow">{m.hof_title()}</span>
+			<span class="flex gap-1 tablet-sm:gap-1.5" aria-hidden="true">
+				{#each faces as { uid } (uid)}
+					<img
+						src={getPlayerAvatarUrl(uid!, 128)}
+						alt=""
+						class="size-6 rounded bg-[#3C3C3C] object-cover tablet-sm:size-7"
+					/>
+				{/each}
+			</span>
+			<ChevronRightIcon
+				size={18}
+				class="shrink-0 text-gray-400 transition-transform {isOpen ? 'rotate-90' : ''}"
+				aria-hidden="true"
+			/>
+		</button>
+	</h2>
 
-			{#if isOpen}
-				<div class="flex items-center gap-1 bg-[#1D1D1D] border border-[#353535] rounded-xl p-1">
-					{#each SORT_OPTIONS as opt (opt.key)}
-						<button
-							type="button"
-							onclick={() => (sortBy = opt.key)}
-							class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer {sortBy ===
-							opt.key
-								? 'bg-pink-600 text-white'
-								: 'text-gray-400 hover:text-white'}"
-						>
-							{opt.label}
-						</button>
-					{/each}
-				</div>
-			{/if}
-		</div>
-
-		{#if isOpen}
-			<div class="grid grid-cols-1 tablet-sm:grid-cols-2 desktop-sm:grid-cols-4 gap-3">
-				{#each sortedEntries.slice(0, 8) as entry, idx (`${entry.uid ?? 'nouid'}:${entry.username}:${idx}`)}
-					<div
+	{#if isOpen}
+		<div class="flex flex-col gap-3 border-t border-[#3C3C3C] p-3 tablet-sm:p-4">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="text-xs text-gray-400 tablet-sm:text-[13px]">{m.hof_subtitle()}</p>
+				<Segmented
+					label={m.archive_sort_by()}
+					value={sortBy}
+					options={[
+						{ value: 'titles', label: m.hof_titles() },
+						{ value: 'podiums', label: m.hof_podiums() },
+						{ value: 'appearances', label: m.hof_played() }
+					]}
+					onchange={(key) => (sortBy = key)}
+					class="max-tablet-sm:w-full"
+				/>
+			</div>
+			<ol class="grid gap-x-6 tablet-sm:grid-flow-col tablet-sm:grid-cols-2 tablet-sm:grid-rows-4">
+				{#each shown as entry, i (`${entry.uid ?? ''}:${entry.username}`)}
+					<li
 						title={m.hof_summary({
 							titles: entry.titles,
 							podiums: entry.podiums,
 							appearances: entry.appearances,
 							best: formatPlacement(entry.bestPlacement)
 						})}
-						class="{idx >= 3 && !showAllMobile
-							? 'hidden tablet-sm:flex'
-							: 'flex'} items-center gap-3 p-3 rounded-xl bg-[#1F1F1F] border {idx === 0
-							? 'border-amber-500/50'
-							: 'border-[#353535]'} hover:border-pink-500/40 transition-colors"
+						class="flex min-h-11 items-center gap-2.5 border-[#3C3C3C] py-1.5 text-sm not-first:border-t tablet-sm:nth-[5]:border-t-0"
 					>
-						<span
-							class="text-sm font-extrabold w-5 text-center shrink-0 {idx === 0
-								? 'text-amber-400'
-								: idx === 1
-									? 'text-slate-300'
-									: idx === 2
-										? 'text-orange-400'
-										: 'text-gray-500'}"
-						>
-							#{idx + 1}
-						</span>
-
+						<span class="w-6 shrink-0 text-center font-bold {getRankColor(i + 1)}">{i + 1}</span>
 						{#if entry.uid}
 							<img
 								src={getPlayerAvatarUrl(entry.uid, 128)}
-								alt={entry.username}
-								class="size-10 rounded-xl object-cover bg-gray-800 shrink-0"
+								alt=""
 								loading="lazy"
+								class="size-8 shrink-0 rounded-md bg-[#3C3C3C] object-cover"
 							/>
+						{:else}
+							<span
+								class="grid size-8 shrink-0 place-items-center rounded-md bg-[#3C3C3C] text-xs font-bold text-gray-300"
+								aria-hidden="true"
+							>
+								{entry.username.slice(0, 1).toUpperCase()}
+							</span>
 						{/if}
-
-						<div class="min-w-0 flex-1">
-							<div class="flex items-center gap-1.5">
-								{#if entry.countryCode}
-									<span class="fi fi-{entry.countryCode.toLowerCase()} rounded-xs shrink-0"></span>
-								{/if}
-								{#if entry.uid}
-									<a
-										href={localHref(`/users/${entry.uid}`)}
-										class="text-sm font-bold text-white hover:text-pink-300 truncate"
-									>
-										{entry.username}
-									</a>
-								{:else}
-									<span class="text-sm font-bold text-white truncate">{entry.username}</span>
-								{/if}
-							</div>
-
-							<div class="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5 whitespace-nowrap">
-								{#if sortBy === 'podiums'}
-									<span class="text-slate-200 font-semibold flex items-center gap-1">
-										<MedalIcon size={12} class="text-slate-300" />
-										{m.podiums_count({ count: entry.podiums })}
-									</span>
-								{:else if sortBy === 'appearances'}
-									<span class="text-pink-300 font-semibold">
-										{m.hof_editions_played({ count: entry.appearances })}
-									</span>
-								{:else}
-									<span class="text-amber-300 font-semibold flex items-center gap-1">
-										<CrownIcon size={12} />
-										{m.titles_count({ count: entry.titles })}
-									</span>
-								{/if}
-							</div>
-						</div>
-					</div>
-				{/each}
-			</div>
-
-			{#if sortedEntries.length > 3}
-				<div class="mt-3 flex justify-center tablet-sm:hidden">
-					<button
-						type="button"
-						onclick={() => (showAllMobile = !showAllMobile)}
-						aria-expanded={showAllMobile}
-						class="inline-flex items-center gap-1.5 h-[28px] px-3 rounded-full bg-white/[0.06] hover:bg-pink-500/15 border border-white/15 hover:border-pink-400/40 text-[11px] font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
-					>
-						<span>
-							{showAllMobile
-								? m.hof_show_top()
-								: m.hof_show_all({ count: Math.min(8, sortedEntries.length) })}
+						{#if entry.countryCode}
+							<span class="fi fi-{entry.countryCode.toLowerCase()} shrink-0 rounded-xs"></span>
+						{/if}
+						{#if entry.uid}
+							<a
+								href={localHref(`/users/${entry.uid}`)}
+								class="min-w-0 grow font-semibold wrap-anywhere text-white hover:text-pink-300"
+							>
+								{entry.username}
+							</a>
+						{:else}
+							<span class="min-w-0 grow font-semibold wrap-anywhere text-white">
+								{entry.username}
+							</span>
+						{/if}
+						<span class="shrink-0 text-right text-[13px] font-semibold text-gray-200">
+							{COUNT[sortBy]({ count: entry[sortBy] })}
 						</span>
-						<ChevronDownIcon
-							size={13}
-							class="text-pink-400 transition-transform duration-200 {showAllMobile
-								? 'rotate-180'
-								: ''}"
-						/>
-					</button>
-				</div>
-			{/if}
-		{/if}
-	</section>
-{/if}
+					</li>
+				{/each}
+			</ol>
+		</div>
+	{/if}
+</section>

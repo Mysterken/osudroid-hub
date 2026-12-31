@@ -29,7 +29,7 @@ test.describe('medals', () => {
 	test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/140.0' });
 
 	test('the medals page lists every medal by category and hides secret ones', async ({ page }) => {
-		await page.goto(`${BASE}/medals`);
+		await page.goto(`${BASE}/medals?view=list`);
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Medals' })).toBeVisible();
 		await expect(page.getByRole('heading', { level: 2, name: 'Getting started' })).toBeVisible();
@@ -39,8 +39,34 @@ test.describe('medals', () => {
 		await expect(icon).toHaveJSProperty('naturalWidth', 64);
 	});
 
-	test('a category can be folded away', async ({ page }) => {
+	test('an icon shows its medal in its own category, and the view is part of the address', async ({
+		page
+	}) => {
 		await page.goto(`${BASE}/medals`);
+
+		// One medal is open from the start, to show what the icons do
+		const text = page.getByRole('article');
+		await expect(text).toHaveCount(1);
+		await page.getByRole('button', { name: 'Example: riddle' }).click();
+		await expect(text).toHaveCount(1);
+		await expect(text).toContainText('Count down.');
+		await expect(text).not.toContainText('exactly');
+
+		// Locked secrets without a hint share one icon, which says how many they are
+		await page.getByRole('button', { name: 'Secret medal' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(text).toContainText('Still locked: 1');
+
+		await page.getByRole('button', { name: 'List', exact: true }).click();
+		await expect(page).toHaveURL(`${BASE}/medals?view=list`);
+		await expect(text).not.toHaveCount(1);
+		await page.getByRole('button', { name: 'Icons', exact: true }).click();
+		await expect(page).toHaveURL(`${BASE}/medals`);
+		await expect(text).toHaveCount(1);
+	});
+
+	test('a category can be folded away', async ({ page }) => {
+		await page.goto(`${BASE}/medals?view=list`);
 
 		const secret = page.getByRole('heading', { name: 'Secret medal' });
 		const category = page.locator('details').filter({ has: secret });
@@ -50,7 +76,7 @@ test.describe('medals', () => {
 	});
 
 	test('a locked hinted medal keeps its condition closed until asked', async ({ page }) => {
-		await page.goto(`${BASE}/medals`);
+		await page.goto(`${BASE}/medals?view=list`);
 
 		const card = page.getByRole('article').filter({ hasText: 'Example: warming up' });
 		await expect(card).toContainText('Keep coming back.');
@@ -65,7 +91,7 @@ test.describe('medals', () => {
 		page,
 		request
 	}) => {
-		await page.goto(`${BASE}/medals`);
+		await page.goto(`${BASE}/medals?view=list`);
 		const card = page.getByRole('article').filter({ hasText: 'Example: riddle' });
 		await expect(card).toContainText('Count down.');
 		await expect(card.locator('summary')).toHaveCount(0);
@@ -87,7 +113,7 @@ test.describe('medals', () => {
 	});
 
 	test('an earned secret keeps its condition closed until asked', async ({ page }) => {
-		await page.goto(`${BASE}/medals?uid=${PLAYER}`);
+		await page.goto(`${BASE}/medals?view=list&uid=${PLAYER}`);
 
 		const card = page.getByRole('article').filter({ hasText: 'Example: the invitation' });
 		await expect(card).toContainText('Earned by');
@@ -98,7 +124,7 @@ test.describe('medals', () => {
 	});
 
 	test('a player sees earned and locked medals, with a date for earned ones', async ({ page }) => {
-		await page.goto(`${BASE}/medals?uid=${PLAYER}`);
+		await page.goto(`${BASE}/medals?view=list&uid=${PLAYER}`);
 
 		const earned = page.getByRole('article').filter({ hasText: 'Example: took part' });
 		await expect(earned).toContainText('Earned by');
@@ -110,7 +136,7 @@ test.describe('medals', () => {
 		).toBeVisible();
 	});
 
-	test('the profile shows a medal card linking to the full list', async ({ page }) => {
+	test('the profile has a medals tab linking to the full list', async ({ page }) => {
 		await mockProfile(page);
 		let asked = 0;
 		page.on('request', (request) => {
@@ -118,23 +144,14 @@ test.describe('medals', () => {
 		});
 
 		await page.goto(`${BASE}/users/${PLAYER}`);
+		const count = page.getByText(/\d of 6 earned/);
+		await expect(count).toBeHidden();
 
-		await expect(page.getByText(/\d of 6 earned/).first()).toBeVisible();
+		await page.getByRole('tab', { name: 'Medals' }).click();
+		await expect(count).toBeVisible();
 		expect(asked).toBe(1);
 
-		// The card closes the profile, below every list of plays, on desktop and on a phone
-		for (const size of [
-			{ width: 1440, height: 900 },
-			{ width: 390, height: 844 }
-		]) {
-			await page.setViewportSize(size);
-			const top = async (name: string) => {
-				const heading = page.getByRole('heading', { name }).filter({ visible: true });
-				return (await heading.boundingBox())?.y ?? Number.NaN;
-			};
-			await expect.poll(async () => (await top('Medals')) > (await top('Recent Plays'))).toBe(true);
-		}
-		await page.getByRole('link', { name: 'View all medals' }).first().click();
+		await page.getByRole('link', { name: 'View all medals' }).click();
 		await expect(page).toHaveURL(`${BASE}/medals?uid=${PLAYER}`);
 	});
 
@@ -147,7 +164,7 @@ test.describe('medals', () => {
 			});
 			const page = await context.newPage();
 			await mockProfile(page);
-			await page.goto(`${BASE}/users/${PLAYER}`);
+			await page.goto(`${BASE}/users/${PLAYER}?tab=medals`);
 
 			const earned = page.getByRole('button', { name: 'Example: took part' });
 			const locked = page.getByRole('button', { name: 'Example: riddle (Locked)' });
@@ -164,7 +181,7 @@ test.describe('medals', () => {
 			expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
 			// Tapping or moving elsewhere closes it
-			const heading = page.getByRole('heading', { level: 2, name: 'Medals' });
+			const heading = page.getByText(/\d of 6 earned/);
 			if (hasTouch) await heading.tap();
 			else await heading.hover();
 			await expect(card).toHaveCount(0);
@@ -254,7 +271,7 @@ test.describe('medals', () => {
 		await page.route(`**/api/users/${PLAYER}/analytics`, (route) =>
 			route.fulfill({ status: route.request().method() === 'POST' ? 500 : 404, json: {} })
 		);
-		await page.goto(`${BASE}/users/${PLAYER}`);
+		await page.goto(`${BASE}/users/${PLAYER}?tab=analytics`);
 
 		await page.getByRole('button', { name: 'Quick Scan' }).filter({ visible: true }).click();
 		await expect(
@@ -264,7 +281,7 @@ test.describe('medals', () => {
 
 	test('French page, navigation link, sitemap and phone width', async ({ page, request }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto(`${BASE}/fr/medals?uid=${PLAYER}`);
+		await page.goto(`${BASE}/fr/medals?view=list&uid=${PLAYER}`);
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Médailles' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Exemple : participation' })).toBeVisible();

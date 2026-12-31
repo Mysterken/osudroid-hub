@@ -2,10 +2,10 @@
 	import GradeBadge from '#lib/components/tournaments/GradeBadge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatDecimal } from '#lib/utils/format.ts';
+	import { getRankColor } from '#lib/utils/leaderboard.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
 	import { getRankingGrades, getRankingProfileUid } from '#lib/utils/tournamentRanking.ts';
 	import type { TournamentRankingEntry } from '#lib/models/tournament.ts';
-	import { TrophyIcon } from '@lucide/svelte';
 
 	let {
 		ranking,
@@ -35,49 +35,51 @@
 			(name) => name.toLowerCase() === highlightedTarget
 		);
 	}
-
-	function rankClass(rank: number): string {
-		if (rank === 1) return 'text-amber-300';
-		if (rank === 2) return 'text-slate-200';
-		if (rank === 3) return 'text-orange-300';
-		return 'text-pink-300';
-	}
 </script>
 
 {#snippet value(amount: number | undefined, classes: string)}
-	<td class="px-2 py-2.5 tablet-sm:px-4 text-right whitespace-nowrap tabular-nums {classes}">
+	<td
+		class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 text-right whitespace-nowrap tabular-nums {classes}"
+	>
 		{amount === undefined ? '—' : formatDecimal(amount)}
 	</td>
 {/snippet}
 
-<section class="bg-[#2A2A2A] border border-[#3C3C3C] rounded-2xl overflow-hidden">
-	<div class="p-4 border-b border-[#383838] flex flex-col gap-1.5">
-		<h2 class="text-lg font-bold text-white flex items-center gap-2">
-			<TrophyIcon size={18} class="text-pink-400" />
+<section class="flex flex-col gap-2.5 tablet-sm:gap-3">
+	<div class="flex flex-col gap-1">
+		<h2 class="text-[15px] font-semibold text-gray-200 tablet-sm:text-base">
 			{m.ranking_title()}
 		</h2>
 		{#if isPartial}
-			<p class="text-sm font-semibold text-amber-300">
+			<p class="text-[13px] font-semibold text-yellow-300">
 				{m.ranking_partial({ count: ranking.length, total: participantCount ?? 0 })}
 			</p>
 		{/if}
 		{#if summary}
-			<p class="text-xs text-gray-400 whitespace-pre-line">{summary}</p>
+			<p class="text-[13px] text-gray-300 whitespace-pre-line">{summary}</p>
 		{/if}
 	</div>
 
-	<div class="overflow-x-auto">
-		<table class="w-full text-sm">
-			<thead class="bg-[#1A1A1A] text-gray-400 border-b border-gray-700">
+	<div class="relative overflow-x-auto rounded-xl border border-[#3C3C3C] bg-[#2A2A2A]">
+		<table class="w-full text-[13px] tablet-sm:text-sm">
+			<thead class="border-b border-[#3C3C3C] text-[13px] text-gray-300">
 				<tr>
-					<th class="px-2 py-2.5 tablet-sm:px-4 text-left font-semibold w-px">#</th>
-					<th class="px-2 py-2.5 tablet-sm:px-4 text-left font-semibold w-full">{m.player()}</th>
-					<th class="px-2 py-2.5 tablet-sm:px-4 text-right font-semibold">{m.ranking_score()}</th>
+					<th class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 text-left font-semibold w-px">#</th>
+					<th class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 text-left font-semibold w-full">
+						{m.player()}
+					</th>
+					<th class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 text-right font-semibold">
+						{m.ranking_score()}
+					</th>
 					{#if hasBest5}
-						<th class="px-2 py-2.5 tablet-sm:px-4 text-right font-semibold">Best5</th>
+						<th class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 text-right font-semibold">
+							Best5
+						</th>
 					{/if}
 					{#if hasRecent10}
-						<th class="px-2 py-2.5 tablet-sm:px-4 text-right font-semibold">Recent10</th>
+						<th class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 text-right font-semibold">
+							Recent10
+						</th>
 					{/if}
 				</tr>
 			</thead>
@@ -87,16 +89,20 @@
 					{@const highlighted = isHighlighted(entry)}
 					<tr
 						data-highlight={highlighted ? 'true' : undefined}
-						class="border-b border-gray-800 transition-colors {highlighted
+						class="not-last:border-b border-[#3C3C3C] {highlighted
 							? 'bg-pink-500/15 ring-1 ring-inset ring-pink-400/70'
-							: 'hover:bg-[#333333]'}"
+							: 'hover:bg-[#333]'}"
 					>
-						<td class="px-2 py-2.5 tablet-sm:px-4 font-bold {rankClass(entry.rank)}">
+						<td
+							class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 font-bold {getRankColor(
+								entry.rank
+							)}"
+						>
 							{entry.rank}
 						</td>
-						<td class="px-2 py-2.5 tablet-sm:px-4 break-all">
+						<td class="px-1.5 phone-lg:px-2 py-2.5 tablet-sm:px-4 break-all">
 							<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-								<span class="inline-flex items-center gap-2">
+								<span class="inline-flex items-center gap-1.5 tablet-sm:gap-2">
 									{#if entry.countryCode}
 										<span class="fi fi-{entry.countryCode.toLowerCase()} rounded-xs shrink-0"
 										></span>

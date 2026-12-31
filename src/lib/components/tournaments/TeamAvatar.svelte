@@ -9,14 +9,15 @@
 	interface Props {
 		players?: AvatarPlayer[];
 		teamName?: string;
-		size?: 'xs' | 'sm' | 'md' | 'lg';
+		size?: 'xs' | 'card' | 'sm' | 'md' | 'lg';
 		highlight?: boolean;
 	}
 
 	let { players = [], teamName, size = 'md', highlight = false }: Props = $props();
 
 	const SIZE_CLASS: Record<NonNullable<Props['size']>, string> = {
-		xs: 'h-5 w-5 rounded text-[8px]',
+		xs: 'size-5.5 rounded text-[8px]',
+		card: 'size-7 rounded-md text-[10px]',
 		sm: 'h-8 w-8 rounded-md text-[10px]',
 		md: 'h-10 w-10 rounded-lg text-xs',
 		lg: 'h-14 w-14 rounded-xl text-sm'

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
-import { formatDate } from './format.ts';
+import { formatDate, formatDateRange } from './format.ts';
 
 const originalTimeZone = process.env.TZ;
 
@@ -30,5 +30,17 @@ describe('formatDate', () => {
 
 	it('shows text that is not a date as it is', () => {
 		expect(formatDate('TBA')).toBe('TBA');
+	});
+});
+
+describe('formatDateRange', () => {
+	afterEach(() => overwriteGetLocale(() => 'en'));
+
+	it('shares what both days have in common and shows a lone start', () => {
+		expect(formatDateRange('2026-05-15', '2026-06-28')).toMatch(/^May 15\s–\sJun 28, 2026$/);
+		expect(formatDateRange('2026-12-01')).toBe('Dec 1, 2026');
+		expect(formatDateRange('TBA', '2026-06-28')).toBe('TBA');
+		overwriteGetLocale(() => 'fr');
+		expect(formatDateRange('2026-05-15', '2026-06-28')).toMatch(/^15 mai\s–\s28 juin 2026$/);
 	});
 });

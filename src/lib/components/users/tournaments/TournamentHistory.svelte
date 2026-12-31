@@ -2,20 +2,14 @@
 	import GradeBadge from '#lib/components/tournaments/GradeBadge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
-		formatPlacement,
+		formatPlacementFull,
 		formatStaffRole,
 		formatTournamentFormat
 	} from '#lib/utils/tournamentLabels.ts';
-	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
+	import { byNewestEvent } from '#lib/utils/eventDate.ts';
 	import { localHref } from '#lib/utils/localHref.ts';
-	import {
-		CalendarIcon,
-		ChevronDownIcon,
-		ChevronRightIcon,
-		ShieldIcon,
-		TrophyIcon
-	} from '@lucide/svelte';
+	import { ChevronRightIcon, ShieldIcon } from '@lucide/svelte';
 
 	let {
 		entries = [],
@@ -25,15 +19,19 @@
 		username?: string;
 	} = $props();
 
-	let isOpen = $state(false);
+	const played = $derived(entries.filter((e) => e.kind === 'player').sort(byNewestEvent));
+	const staffed = $derived(entries.filter((e) => e.kind === 'staff').sort(byNewestEvent));
+	const tournamentCount = $derived(new Set(entries.map((e) => e.slug)).size);
 
-	const titleCount = $derived(
-		entries.filter((e) => e.kind === 'player' && e.placementRank === 1).length
+	const titleCount = $derived(played.filter((e) => e.placementRank === 1).length);
+	const podiumCount = $derived(played.filter((e) => (e.placementRank ?? 999) <= 3).length);
+
+	const groups = $derived(
+		[
+			{ id: 'played', title: m.tournament_group_played(), entries: played },
+			{ id: 'staff', title: m.tournament_group_staff(), entries: staffed }
+		].filter((group) => group.entries.length)
 	);
-	const podiumCount = $derived(
-		entries.filter((e) => e.kind === 'player' && (e.placementRank ?? 999) <= 3).length
-	);
-	const staffCount = $derived(entries.filter((e) => e.kind === 'staff').length);
 
 	function buildEntryHref(entry: PlayerTournamentEntry): string {
 		const base = localHref(`/tournaments/${entry.slug}`);
@@ -61,90 +59,63 @@
 	}
 </script>
 
-{#if entries.length > 0}
-	<ContentCard sx="text-left">
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<button
-				type="button"
-				onclick={() => (isOpen = !isOpen)}
-				aria-expanded={isOpen}
-				class="flex-1 min-w-0 flex items-center justify-between gap-3 text-left cursor-pointer group"
-			>
-				<div class="flex items-center gap-2.5 min-w-0">
-					<span
-						class="flex items-center justify-center size-8 rounded-lg bg-amber-500/15 text-amber-400 shrink-0"
-					>
-						<TrophyIcon size={18} />
+<div class="text-left">
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<div>
+			<h2 class="text-lg font-bold text-white">
+				{m.tournaments_count({ count: tournamentCount })}
+			</h2>
+			<p class="text-xs text-gray-400">
+				{m.tournaments_played_count({ count: played.length })}, {m.tournaments_as_staff_count({
+					count: staffed.length
+				})}
+				{#if titleCount > 0}
+					· <span class="font-semibold text-amber-300">
+						{m.titles_count({ count: titleCount })}
 					</span>
-					<div class="min-w-0">
-						<div class="flex flex-wrap items-center gap-2">
-							<h2
-								class="text-lg font-bold text-white leading-tight group-hover:text-pink-300 transition-colors"
-							>
-								{m.tournament_history()}
-							</h2>
-							<span class="px-2 py-0.5 rounded-md bg-white/10 text-xs font-bold text-gray-200">
-								{entries.length}
-							</span>
-						</div>
-						<p class="text-xs text-gray-400 truncate mt-0.5">
-							{m.appearances_count({ count: entries.length })}
-							{#if titleCount > 0}
-								· <span class="text-amber-300 font-semibold">
-									{m.titles_count({ count: titleCount })}
-								</span>
-							{/if}
-							{#if podiumCount > 0}
-								· {m.podiums_count({ count: podiumCount })}
-							{/if}
-							{#if staffCount > 0}
-								· {m.staff_count({ count: staffCount })}
-							{/if}
-						</p>
-					</div>
-				</div>
-				<ChevronDownIcon
-					size={18}
-					class="text-gray-400 group-hover:text-white shrink-0 transition-transform duration-200 {isOpen
-						? 'rotate-180'
-						: ''}"
-				/>
-			</button>
-
-			<a
-				href={localHref('/tournaments')}
-				class="text-xs font-semibold text-pink-400 hover:text-pink-300 hover:underline flex items-center gap-1 shrink-0"
-			>
-				{m.all_tournaments()}
-				<ChevronRightIcon size={14} />
-			</a>
+				{/if}
+				{#if podiumCount > 0}
+					· {m.podiums_count({ count: podiumCount })}
+				{/if}
+			</p>
 		</div>
+		<a
+			href={localHref('/tournaments')}
+			class="flex items-center gap-1 text-sm font-semibold text-pink-400 hover:text-pink-300"
+		>
+			{m.all_tournaments()}
+			<ChevronRightIcon size={16} aria-hidden="true" />
+		</a>
+	</div>
 
-		{#if isOpen}
-			<div
-				class="grid grid-cols-1 tablet-sm:grid-cols-2 gap-2.5 mt-4 pt-4 border-t border-white/10"
-			>
-				{#each entries as entry (`${entry.slug}-${entry.kind}-${entry.staffRole ?? entry.placement ?? ''}`)}
+	{#each groups as group (group.id)}
+		<h3 class="mt-4 mb-2 text-xs font-bold tracking-wider text-gray-400 uppercase">
+			{group.title}
+			<span class="font-normal">{group.entries.length}</span>
+		</h3>
+		<ul class="grid grid-cols-1 gap-2.5 tablet-sm:grid-cols-2">
+			{#each group.entries as entry (`${entry.slug}-${entry.kind}-${entry.staffRole ?? entry.placement ?? ''}`)}
+				<li class="min-w-0">
 					<a
 						href={buildEntryHref(entry)}
-						class="group relative overflow-hidden flex items-center justify-between gap-3 p-3 rounded-lg bg-[#1F1F1F] hover:bg-[#262626] border border-[#363636] hover:border-pink-500/40 transition-colors"
+						class="group relative flex h-full items-center gap-3 overflow-hidden rounded-lg border border-[#3C3C3C] bg-[#222] p-3 transition-colors hover:border-pink-500/50"
 					>
 						{#if entry.bannerUrl}
 							<img
 								src={entry.bannerUrl}
 								alt=""
 								aria-hidden="true"
-								class="absolute inset-0 w-full h-full object-cover object-center opacity-20 group-hover:opacity-30 transition-opacity duration-200"
+								class="absolute inset-0 size-full object-cover opacity-45 transition-opacity group-hover:opacity-55"
 								loading="lazy"
 							/>
 							<div
-								class="absolute inset-0 bg-gradient-to-r from-[#1F1F1F] via-[#1F1F1F]/90 to-[#1F1F1F]/50"
+								class="absolute inset-0 bg-linear-to-r from-black/85 via-black/60 to-black/20"
 							></div>
 						{/if}
-						<div class="relative z-10 min-w-0 flex-1">
-							<div class="flex flex-wrap items-center gap-2 mb-1">
+						<div class="relative min-w-0 flex-1">
+							<div class="mb-1 flex flex-wrap items-center gap-2">
 								<span
-									class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold border {placementBadgeClasses(
+									class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold {placementBadgeClasses(
 										entry
 									)}"
 								>
@@ -154,38 +125,35 @@
 									{:else}
 										{entry.participantCount
 											? m.placement_of_field({
-													placement: formatPlacement(entry.placement ?? ''),
+													placement: formatPlacementFull(entry.placement ?? ''),
 													total: entry.participantCount
 												})
-											: formatPlacement(entry.placement ?? '')}
+											: formatPlacementFull(entry.placement ?? '')}
 									{/if}
 								</span>
 								{#if entry.grade}
 									<GradeBadge grade={entry.grade} tier={entry.gradeTier ?? 0} />
 								{/if}
 								{#if entry.teamName}
-									<span class="text-xs text-gray-400 truncate">({entry.teamName})</span>
+									<span class="min-w-0 text-xs wrap-anywhere text-gray-300">
+										{m.tournament_with_team({ team: entry.teamName })}
+									</span>
 								{/if}
 							</div>
-							<p
-								class="text-sm font-semibold text-white group-hover:text-pink-300 transition-colors truncate"
-							>
+							<p class="text-sm font-bold wrap-anywhere text-white group-hover:text-pink-300">
 								{entry.name}
 							</p>
-							<p class="text-xs text-gray-500 flex items-center gap-1.5 mt-0.5">
-								<CalendarIcon size={11} />
-								<span>{entry.year}</span>
-								<span>•</span>
-								<span class="uppercase">{formatTournamentFormat(entry.format)}</span>
+							<p class="mt-0.5 text-xs text-gray-200">
+								{entry.year} · {formatTournamentFormat(entry.format)}
 							</p>
 						</div>
 						<ChevronRightIcon
-							size={16}
-							class="relative z-10 text-gray-500 group-hover:text-pink-400 shrink-0 transition-colors"
+							size={18}
+							class="relative shrink-0 text-gray-300 group-hover:text-pink-400"
 						/>
 					</a>
-				{/each}
-			</div>
-		{/if}
-	</ContentCard>
-{/if}
+				</li>
+			{/each}
+		</ul>
+	{/each}
+</div>

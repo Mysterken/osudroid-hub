@@ -33,9 +33,15 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page).toHaveTitle('osu!droid Hub');
 		await expect(page.getByRole('heading', { level: 1, name: 'osu!droid Hub' })).toBeVisible();
 
-		const leaderboardLink = page.getByRole('link', { name: 'Global Leaderboard' });
-		await expect(leaderboardLink).toBeVisible();
-		await expect(leaderboardLink).toHaveAttribute('href', '/leaderboard');
+		const nav = page.getByRole('navigation', { name: 'Site sections' });
+		for (const name of ['Leaderboard', 'Tournaments', 'Medals']) {
+			await expect(nav.getByRole('link', { name })).toHaveAttribute(
+				'href',
+				`/${name.toLowerCase()}`
+			);
+		}
+		// This server has no tournaments, and no panel stands in for them
+		await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Top players']);
 
 		await expect(page.getByRole('contentinfo')).toBeVisible();
 	});
@@ -48,6 +54,16 @@ test.describe('osudroid-hub smoke suite', () => {
 			const type = url.searchParams.get('type') ?? 'pp';
 			const country = url.searchParams.get('country') ?? 'all';
 
+			// The first three have cards of their own, above the table
+			const podium = ['One', 'Two', 'Three'].map((name, i) => ({
+				userId: i + 1,
+				username: `Podium${name}`,
+				country: 'US',
+				pp: 9000 - i,
+				score: 1_000_000_000 - i,
+				accuracy: 0.99,
+				playcount: 10
+			}));
 			const players =
 				type === 'score' && country === 'FR'
 					? [
@@ -76,7 +92,7 @@ test.describe('osudroid-hub smoke suite', () => {
 			await route.fulfill({
 				status: 200,
 				contentType: 'application/json',
-				body: JSON.stringify({ players, totalPages: 3 })
+				body: JSON.stringify({ players: [...podium, ...players], totalPages: 3 })
 			});
 		});
 
@@ -85,12 +101,23 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByRole('heading', { level: 1, name: 'Leaderboard' })).toBeVisible();
 		await expect(page.locator('table tbody')).toContainText('MockTopPlayer');
 
-		await page.locator('#ranking-type').selectOption('score');
+		await expect(page.locator('main ol li')).toHaveCount(3);
+		await page.getByRole('button', { name: 'Score' }).click();
+		await expect(page.getByRole('button', { name: 'Score' })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 		await page.locator('#country-filter').selectOption('FR');
 
 		await expect(page).toHaveURL(/type=score/);
 		await expect(page).toHaveURL(/country=FR/);
 		await expect(page.locator('table tbody')).toContainText('FrenchScoreAce');
+
+		await page.getByRole('button', { name: 'Next' }).click();
+		await expect(page).toHaveURL(/page=2/);
+		await expect(page.locator('#page')).toHaveValue('2');
+		await expect(page.locator('main ol li')).toHaveCount(0);
+		await expect(page.locator('table tbody')).toContainText('#51');
 	});
 
 	test('player profile renders mocked user data and runs deterministic quick analytics scan', async ({
@@ -262,9 +289,8 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(avatarImg).toHaveAttribute('src', /\/api2\/frontend\/avatar\/userid\/42/);
 
 		await expect(page.getByText('1ST • ODDT 17').first()).toBeVisible();
-		const historyToggle = page.locator('button:visible', { hasText: 'Tournament History' }).first();
-		await expect(historyToggle).toBeVisible();
-		await historyToggle.click();
+		await page.getByRole('tab', { name: 'Tournaments' }).click();
+		await expect(page).toHaveURL(/tab=tournaments/);
 		const historyEntry = page
 			.locator('a:visible', { hasText: 'osu!droid 17th Discord Tournament' })
 			.first();
@@ -274,6 +300,7 @@ test.describe('osudroid-hub smoke suite', () => {
 			/\/tournaments\/oddt-17#standings=TestDroidPlayer$/
 		);
 
+		await page.getByRole('tab', { name: 'Analytics' }).click();
 		const quickScanButton = page.locator('button:visible', { hasText: 'Quick Scan' }).first();
 		await quickScanButton.click();
 
@@ -365,7 +392,11 @@ test.describe('osudroid-hub smoke suite', () => {
 		await expect(page.getByText('Test Song').first()).toBeVisible();
 		await expect(page.locator('table tbody')).toContainText('ScoreLeaderboardHero');
 
-		await page.locator('#score-order').selectOption('pp');
+		await expect(page.getByRole('columnheader', { name: 'Score' })).toHaveAttribute(
+			'aria-sort',
+			'descending'
+		);
+		await page.getByRole('button', { name: 'PP' }).click();
 
 		await expect(page).toHaveURL(/order=pp/);
 		await expect(page.locator('table tbody')).toContainText('PpLeaderboardHero');
@@ -389,18 +420,37 @@ test.describe('osudroid-hub smoke suite', () => {
 		expect((await request.get('/og-image.png')).status()).toBe(200);
 	});
 
-	test('changelog page renders MDsveX markdown content', async ({ page }) => {
+	test('changelog page lists the versions, folded on a phone', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/changelog');
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Changelog' }).first()).toBeVisible();
-		await expect(page.locator('article.changelog-prose')).toBeVisible();
+		// The current version comes first, already open, with nothing announced above it
+		const current = page.getByRole('region').first();
+		await expect(current).toHaveAccessibleName(/^\d+\.\d+\.\d+/);
+		await expect(current.getByRole('listitem').first()).toBeVisible();
+
+		const release = page.getByRole('region', { name: /^1\.4\.0/ });
+		const change = release.getByRole('listitem').first();
+		await expect(change).toBeHidden();
+		await page
+			.getByRole('navigation', { name: 'Versions' })
+			.getByRole('link', { name: '1.4.0' })
+			.click();
+		await expect(change).toBeVisible();
+		await expect(page).toHaveURL(/#v1\.4\.0$/);
+
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await expect(
+			page.getByRole('region', { name: /^1\.0\.0/ }).getByRole('heading', { name: 'Added' })
+		).toBeVisible();
 	});
 
 	test('user not found page renders helpful fallback', async ({ page }) => {
 		await page.goto('/users/not-found');
 
-		await expect(page.getByRole('heading', { level: 2, name: 'User Not Found' })).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
+		await expect(page.getByRole('heading', { level: 1, name: 'Player not found' })).toBeVisible();
+		await expect(page.getByRole('searchbox')).toHaveCount(1);
 	});
 });
 
@@ -408,18 +458,44 @@ test.describe('osudroid-hub smoke suite', () => {
 test.describe('tournament smoke suite', () => {
 	test.use({ baseURL: 'http://127.0.0.1:4174' });
 
+	test('home shows the running event, its next match and the latest results', async ({ page }) => {
+		await mockExternalMedia(page);
+		await page.goto('/');
+		await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+			'Ongoing tournament',
+			'Next matches',
+			'Top players',
+			'Latest results'
+		]);
+		const featured = page.locator('main a[href="/tournaments/oddt-19"]').first();
+		await expect(featured).toContainText('Advance Cup');
+		const next = page.locator('main a', { hasText: 'EveOne' });
+		await expect(next).toContainText('FayTwo');
+		await expect(next).toHaveAttribute('href', /^\/tournaments\/oddt-19\?tab=matches/);
+		await expect(page.locator('main a[href^="/tournaments/oddt-18"]')).toHaveCount(1);
+	});
+
 	test('tournaments archive, hall of fame, interactive bracket, match modal, mappools, and qualifiers render', async ({
 		page
 	}) => {
 		await mockExternalMedia(page);
 
 		await page.goto('/tournaments');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
-		).toBeVisible();
-		await expect(page.getByText('All-Time Hall of Fame')).toBeVisible();
-		await expect(page.locator('#tournament-sort')).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Tournaments' })).toBeVisible();
+		await page.getByRole('button', { name: 'All-Time Hall of Fame' }).click();
 		await page.getByRole('button', { name: 'Podiums' }).click();
+		await expect(
+			page
+				.getByRole('listitem')
+				.filter({ hasText: /podium/ })
+				.first()
+		).toBeVisible();
+		await page.getByRole('button', { name: 'Filters' }).click();
+		await page.locator('#tournament-sort').selectOption('oldest');
+		await expect(page.locator('article').first()).not.toContainText('Ongoing');
+		await page.locator('#tournament-year').selectOption('2025');
+		await expect(page.locator('article')).toHaveCount(1);
+		await page.locator('#tournament-year').selectOption('all');
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 
 		await page.locator('#tournament-search').fill('Seasons');
@@ -427,16 +503,18 @@ test.describe('tournament smoke suite', () => {
 		await expect(page.getByText('osu!droid 17th Discord Tournament')).toBeVisible();
 		await page.locator('#tournament-search').fill('');
 
-		await page.locator('a[href="/tournaments/oddt-17"]', { hasText: 'View Details' }).click();
+		await page.locator('article a[href="/tournaments/oddt-17"]').click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-17$/);
-		await expect(page.getByText('1st Place Champion')).toBeVisible();
-		await expect(page.locator('table tbody')).toContainText('Asore');
-		await page.getByRole('button', { name: 'Player', exact: true }).click();
+		await expect(page.getByText('1st Place Champion')).toBeAttached();
+		await expect(page.locator('table tbody').first()).toContainText('Asore');
 
-		await page.getByRole('button', { name: /Format, Scoring & Rules/ }).click();
+		await page
+			.getByRole('button', { name: 'Format, scoring and rules' })
+			.filter({ visible: true })
+			.click();
 		await expect(page.getByText('Modified ScoreV2')).toBeVisible();
 
-		await page.getByRole('link', { name: /Bracket & Matches \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Matches', exact: true }).click();
 		await expect(page.locator('button:visible', { hasText: '2 maps' }).first()).toBeVisible();
 		await page.locator('button:visible', { hasText: 'GF-1' }).first().click();
 		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
@@ -450,18 +528,16 @@ test.describe('tournament smoke suite', () => {
 		await expect(page.getByRole('link', { name: /Watch Stream VOD/ })).toBeVisible();
 		await page.getByRole('button', { name: 'Close match details' }).click();
 
-		await page.getByRole('link', { name: /Mappools \(1\)/ }).click();
-		await expect(page.getByRole('link', { name: /Download Mappool Pack/ })).toBeVisible();
-		await expect(
-			page.getByRole('link', { name: 'Camellia - Kizuitara Shunkashuutou [Seasons]' })
-		).toBeVisible();
+		await page.getByRole('link', { name: 'Maps', exact: true }).click();
+		await expect(page.getByRole('link', { name: 'Download pack' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Kizuitara Shunkashuutou' })).toBeVisible();
 
-		await page.getByRole('link', { name: /Qualifiers \(1\)/ }).click();
-		await expect(page.getByText('10,134,022')).toBeVisible();
+		await page.getByRole('link', { name: 'Qualifiers', exact: true }).click();
+		await expect(page.getByText('10,134,022').filter({ visible: true })).toBeVisible();
 		await page.getByRole('link', { name: /Team \(1\)/ }).click();
-		await expect(page.getByText('Team Alpha')).toBeVisible();
+		await expect(page.getByText('Team Alpha').filter({ visible: true })).toBeVisible();
 
-		await page.getByRole('link', { name: /Staff \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Staff', exact: true }).click();
 		await expect(page.getByRole('link', { name: 'SiXiG' })).toBeVisible();
 
 		await page.goto('/tournaments/oddt-17#staff=SiXiG');
@@ -482,17 +558,15 @@ test.describe('tournament smoke suite', () => {
 		};
 
 		await page.goto('/tournaments');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Tournaments Archive' })
-		).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Tournaments' })).toBeVisible();
 		await assertNoPageOverflow();
 
-		await page.locator('a[href="/tournaments/oddt-18"]', { hasText: 'View Details' }).click();
+		await page.locator('article a[href="/tournaments/oddt-18"]').click();
 		await expect(page).toHaveURL(/\/tournaments\/oddt-18$/);
-		await expect(page.getByText('1st Place Champion')).toBeVisible();
+		await expect(page.getByText('1st Place Champion')).toBeAttached();
 		await assertNoPageOverflow();
 
-		await page.getByRole('link', { name: /Bracket & Matches \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Matches', exact: true }).click();
 		await assertNoPageOverflow();
 		await page.locator('button', { hasText: 'GF-1' }).first().click();
 		await expect(page.getByText('Map-by-Map Results')).toBeVisible();
@@ -500,10 +574,10 @@ test.describe('tournament smoke suite', () => {
 		await expect(page.getByRole('dialog')).toContainText('AugustoDroid');
 		await page.getByRole('button', { name: 'Close match details' }).click();
 
-		await page.getByRole('link', { name: /Mappools \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Maps', exact: true }).click();
 		await assertNoPageOverflow();
 
-		await page.getByRole('link', { name: /Qualifiers \(1\)/ }).click();
+		await page.getByRole('link', { name: 'Qualifiers', exact: true }).click();
 		await expect(page.getByRole('link', { name: /Team \(1\)/ })).toBeVisible();
 		await assertNoPageOverflow();
 	});

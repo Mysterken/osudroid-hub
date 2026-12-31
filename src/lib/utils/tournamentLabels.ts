@@ -1,4 +1,3 @@
-import type { TournamentMappoolRound } from '#lib/models/tournament.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
@@ -22,23 +21,26 @@ export function formatPlacement(placement: string, locale: Locale = getLocale())
 	}
 }
 
-/** Gold, silver or bronze by rank: an event may know its 2nd place but not its 1st. */
-export function podiumColor(rank: number): string {
-	if (rank === 1) return 'text-amber-400';
-	if (rank === 2) return 'text-slate-300';
-	return 'text-orange-400';
-}
+// The short codes of the archived sheets. "P'" is left as written: nothing says what it means.
+const PLACEMENT_CODES: [RegExp, (inputs: object, options: { locale: Locale }) => string][] = [
+	[/^(q|ql|qlf|qualify|qualifiers?)$/, m.placement_qualifiers],
+	[/^qualified$/, m.placement_qualified],
+	[/^unqualified$/, m.placement_unqualified],
+	[/^ro?64$/, m.placement_round_of_64],
+	[/^ro?32$/, m.placement_round_of_32],
+	[/^ro?16$/, m.placement_round_of_16],
+	[/^qf$/, m.placement_quarterfinals],
+	[/^sf$/, m.placement_semifinals],
+	[/^f$/, m.placement_finals],
+	[/^p$/, m.placement_participation],
+	[/^(ff|forfeit)$/, m.placement_forfeited],
+	[/^dq$/, m.placement_disqualified]
+];
 
-/** Some archived events kept their packs but no map lists: "(0)" would call the tab empty. */
-export function formatMappoolTab(rounds: TournamentMappoolRound[]): string {
-	const count = rounds.reduce((sum, round) => sum + round.maps.length, 0);
-	if (!count && rounds.some((round) => round.packUrl)) return m.tab_mappools_packs();
-	return m.tab_mappools({ count });
-}
-
-/** A round with no known maps only has its pack, so it is named without a count. */
-export function formatRoundChip({ round, maps }: TournamentMappoolRound): string {
-	return maps.length ? `${round} (${maps.length})` : round;
+/** A placement with its code written out, where a player reads their own results. */
+export function formatPlacementFull(placement: string, locale: Locale = getLocale()): string {
+	const known = PLACEMENT_CODES.find(([pattern]) => pattern.test(placement.trim().toLowerCase()));
+	return known ? known[1]({}, { locale }) : formatPlacement(placement, locale);
 }
 
 const STAFF_ROLES: [RegExp, (inputs: object, options: { locale: Locale }) => string][] = [

@@ -19,10 +19,10 @@ const openMatch = (page: Page, id: string) =>
 
 const SECTIONS = [
 	{ query: '', tab: 'Standings', text: 'Final Standings' },
-	{ query: '?tab=matches', tab: 'Bracket', text: 'Upper Bracket &amp; Finals' },
-	{ query: '?tab=matches&view=list', tab: 'Bracket', text: 'Referee</th>' },
-	{ query: '?tab=mappools', tab: 'Mappools', text: 'All Rounds (3)' },
-	{ query: '?tab=mappools&round=round-of-32', tab: 'Mappools', text: 'Round of 32 Song' },
+	{ query: '?tab=matches', tab: 'Matches', text: 'Losers' },
+	{ query: '?tab=matches&view=list', tab: 'Matches', text: 'All rounds' },
+	{ query: '?tab=mappools', tab: 'Maps', text: 'All rounds' },
+	{ query: '?tab=mappools&round=round-of-32', tab: 'Maps', text: 'Round of 32 Song' },
 	{ query: '?tab=qualifiers', tab: 'Qualifiers', text: 'SoloSeed' },
 	{ query: '?tab=qualifiers&view=team', tab: 'Qualifiers', text: 'Team Seed' },
 	{ query: '?tab=staff', tab: 'Staff', text: 'RefOne' }
@@ -52,14 +52,16 @@ test('switching tabs updates the URL, keeps scroll, and works with back and forw
 	page.on('request', (r) => {
 		if (r.url().includes('__data.json')) dataRequests.push(r.url());
 	});
+	// Low enough for every tab to be longer than the window
+	await page.setViewportSize({ width: 1280, height: 400 });
 	await page.goto(CUP);
-	await tab(page, 'Mappools').scrollIntoViewIfNeeded();
+	await tab(page, 'Maps').scrollIntoViewIfNeeded();
 	await page.evaluate(() => window.scrollTo(0, 120));
 
-	await tab(page, 'Mappools').click();
+	await tab(page, 'Maps').click();
 	await expectPath(page, `${CUP}?tab=mappools`);
 	expect(await page.evaluate(() => window.scrollY)).toBe(120);
-	await page.getByRole('link', { name: 'Round of 32 (1)' }).click();
+	await page.getByRole('link', { name: 'Round of 32' }).click();
 	await expectPath(page, `${CUP}?tab=mappools&round=round-of-32`);
 	await expect(page.getByText('Round of 32 Song')).toBeVisible();
 	await tab(page, 'Qualifiers').click();
@@ -68,9 +70,9 @@ test('switching tabs updates the URL, keeps scroll, and works with back and forw
 	await expectPath(page, `${CUP}?tab=qualifiers&view=team`);
 
 	await page.goBack();
-	await expect(page.getByText('SoloSeed')).toBeVisible();
+	await expect(page.getByText('SoloSeed').filter({ visible: true })).toBeVisible();
 	await page.goBack();
-	await expectTab(page, 'Mappools');
+	await expectTab(page, 'Maps');
 	await expect(page.getByText('Round of 32 Song')).toBeVisible();
 	await page.goForward();
 	await expectTab(page, 'Qualifiers');
@@ -91,9 +93,9 @@ for (const [name, close] of Object.entries(CLOSERS)) {
 	test(`closing a match with ${name} restores the previous URL in one step`, async ({ page }) => {
 		await page.goto('/tournaments');
 		await page.goto(CUP);
-		await tab(page, 'Bracket').click();
-		await page.getByRole('link', { name: 'Match List' }).click();
-		await page.getByRole('cell', { name: 'GF-1' }).click();
+		await tab(page, 'Matches').click();
+		await page.getByRole('link', { name: 'Match list' }).click();
+		await openMatch(page, 'GF-1');
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await expectPath(page, `${CUP}?tab=matches&view=list&match=GF-1`);
 		await expect(page).toHaveTitle(/^GF-1/);
@@ -137,7 +139,7 @@ for (const [link, afterClose] of [
 
 test('closing after a reload still returns to the entry before the match', async ({ page }) => {
 	await page.goto(CUP);
-	await tab(page, 'Bracket').click();
+	await tab(page, 'Matches').click();
 	await openMatch(page, 'GF-1');
 	await expectPath(page, `${CUP}?tab=matches&match=GF-1`);
 	await page.reload();
@@ -151,7 +153,7 @@ test('closing after a reload still returns to the entry before the match', async
 
 test('matches in the list can be opened with the keyboard', async ({ page }) => {
 	await page.goto(`${CUP}?tab=matches&view=list`);
-	const match = page.getByRole('button', { name: /^View match GF-1/ });
+	const match = page.getByRole('button', { name: /^GF-1/ });
 	await match.focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('dialog')).toBeVisible();
@@ -164,7 +166,7 @@ test('a localized path is kept when switching tabs and closing a match', async (
 	await page.goto(`/fr${CUP}`);
 	await page
 		.getByRole('navigation', { name: 'Sections du tournoi' })
-		.getByRole('link', { name: /^Bracket et/ })
+		.getByRole('link', { name: /^Matc/ })
 		.click();
 	await expectPath(page, `/fr${CUP}?tab=matches`);
 	await openMatch(page, 'GF-1');
@@ -183,7 +185,7 @@ test('older fragment links still select and highlight', async ({ page }) => {
 
 	await page.goto('about:blank');
 	await page.goto(`${CUP}#standings=Player28`);
-	await expect(page.locator('[data-highlight="true"]')).toBeInViewport();
+	await expect(page.locator('[data-highlight="true"]').filter({ visible: true })).toBeInViewport();
 });
 
 test('search fields are labelled and pages have one main landmark', async ({ page }) => {
@@ -200,6 +202,27 @@ test('search fields are labelled and pages have one main landmark', async ({ pag
 		await expect(page.getByRole('main')).toHaveCount(1);
 	}
 });
+
+for (const width of [390, 1280]) {
+	test(`the bracket only scrolls sideways at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(`${CUP}?tab=matches`);
+		const overflow = () =>
+			page
+				.locator('[data-round-col="0"]')
+				.locator('..')
+				.evaluate((panel) => panel.scrollHeight - panel.clientHeight);
+
+		await expect(page.locator('[data-round-col] ~ div svg path').first()).toBeAttached();
+		expect(await overflow()).toBe(0);
+		await page.getByRole('button', { name: 'Losers', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Losers', exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		expect(await overflow()).toBe(0);
+	});
+}
 
 test('the bracket is rendered once and desktop scrolling leaves the URL alone', async ({
 	page,
@@ -235,8 +258,10 @@ test.describe('mobile', () => {
 			})
 			.toBe(true);
 
+		await round('Losers').click();
 		await round('L. Finals').click();
 		await expectPath(page, `${CUP}?tab=matches&round=losers-finals`);
+		await round('Winners').click();
 		await round('Semi Finals').click();
 		await expectPath(page, `${CUP}?tab=matches&round=semifinals`);
 		await expect(round('Semi Finals')).toHaveAttribute('aria-current', 'true');

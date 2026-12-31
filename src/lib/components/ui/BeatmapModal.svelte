@@ -20,11 +20,14 @@
 		dialog = $bindable(),
 		beatmap,
 		play,
+		weighted,
 		isLoading = false
 	}: {
 		dialog?: HTMLDialogElement;
 		beatmap?: BeatmapExtended | null;
 		play?: Play | null;
+		/** What the play counts for in the total, known for a top play. */
+		weighted?: number;
 		isLoading?: boolean;
 	} = $props();
 
@@ -68,6 +71,8 @@
 	let displayVersion = $derived(
 		beatmap?.version || fallbackMeta?.difficulty || m.unknown_difficulty()
 	);
+
+	let mapper = $derived(beatmap?.beatmapset?.creator || fallbackMeta?.mapper);
 
 	// SAFELY check if it's a real map or a fallback map (id === 0)
 	let leaderboardLink = $derived(
@@ -131,11 +136,12 @@
 {/if}
 
 {#snippet metadata()}
-	<h1 class="text-base font-bold leading-tight truncate" title={displayTitle}>
-		{displayTitle}
-	</h1>
-	<h2 class="text-sm text-gray-400 truncate">{displayArtist}</h2>
-	<h2 class="text-sm text-gray-300 mt-1">{displayVersion}</h2>
+	<h1 class="text-base font-bold leading-tight wrap-anywhere">{displayTitle}</h1>
+	<h2 class="text-sm text-gray-400 wrap-anywhere">{displayArtist}</h2>
+	<h2 class="text-sm text-gray-300 mt-1 wrap-anywhere">{displayVersion}</h2>
+	{#if mapper}
+		<p class="text-xs text-gray-400 wrap-anywhere">{m.mapped_by()} {mapper}</p>
+	{/if}
 
 	{#if beatmap !== undefined}
 		{#if beatmap && beatmap.id !== 0}
@@ -226,7 +232,7 @@
 								{/if}
 							</button>
 						</div>
-						<div class="ml-4 overflow-hidden flex flex-col justify-center">
+						<div class="ml-4 min-w-0 flex flex-col justify-center">
 							{@render metadata()}
 						</div>
 					</div>
@@ -304,6 +310,11 @@
 									value: play.MapPP != null ? `${Math.round(play.MapPP)}pp` : '—'
 								}
 							])}
+							{#if weighted !== undefined}
+								<p class="text-xs text-gray-300 mt-2">
+									{m.weighted_pp({ pp: Math.round(weighted) })}
+								</p>
+							{/if}
 							{#if formattedPlayDate}
 								<p class="text-[10px] text-gray-500 mt-2 leading-tight">
 									{m.modal_played_on({ date: formattedPlayDate })}

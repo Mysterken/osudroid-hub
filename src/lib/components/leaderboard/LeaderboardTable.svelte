@@ -2,127 +2,113 @@
 	export interface ColumnDef {
 		key: string;
 		label: string;
-		align?: 'left' | 'center' | 'right';
-		width?: string;
+		/** Alignment, width and the screen sizes it shows at. */
+		class?: string;
+		/** The order of the rows is this column's. */
+		sorted?: boolean;
+		/** Orders the rows by this column. */
+		onSort?: () => void;
+		/** On phones, a second sort button before this one. */
+		phoneBefore?: ColumnDef;
 	}
 </script>
 
 <script lang="ts" generics="TRow">
-	import { m } from '#lib/paraglide/messages.js';
-	import { LoaderCircle } from '@lucide/svelte';
+	import { ArrowDownIcon, LoaderCircle } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
-	import LeaderboardPagination from './LeaderboardPagination.svelte';
 
 	interface Props {
+		label: string;
 		rows: TRow[];
 		columns: ColumnDef[];
 		isLoading: boolean;
-		hasError?: boolean;
-		currentPage: number;
-		totalPages: number;
-		pageSize: number;
-		totalCount: number;
-		emptyMessage?: string;
-		loadingMessage?: string;
-		onPageChange: (page: number) => void;
+		error?: string | null;
+		emptyMessage: string;
+		loadingMessage: string;
+		/** On phones the header is only read out, unless rows can be sorted there. */
+		phoneHeader?: boolean;
 		row: Snippet<[TRow, number]>;
-		card: Snippet<[TRow, number]>;
-		error?: Snippet;
-		getRowKey?: (row: TRow, index: number) => string | number;
+		getRowKey: (row: TRow) => string | number;
 	}
 
 	let {
+		label,
 		rows,
 		columns,
 		isLoading,
-		hasError = false,
-		currentPage,
-		totalPages,
-		pageSize,
-		totalCount,
-		emptyMessage = m.table_empty(),
-		loadingMessage = m.table_loading(),
-		onPageChange,
+		error = null,
+		emptyMessage,
+		loadingMessage,
+		phoneHeader = false,
 		row: rowSnippet,
-		card: cardSnippet,
-		error: errorSnippet,
-		getRowKey = (_row, i) => i
+		getRowKey
 	}: Props = $props();
 
-	const hasRows = $derived(!isLoading && rows.length > 0 && !hasError);
-	const colSpan = $derived(columns.length);
-
-	function alignClass(align: ColumnDef['align'] = 'left'): string {
-		return align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left';
-	}
+	const hasRows = $derived(rows.length > 0 && !error);
 </script>
 
-{#snippet loadingIndicator(label: string)}
-	<div class="flex items-center justify-center gap-3 py-16">
-		<LoaderCircle size={24} class="animate-spin text-pink-600" />
-		<span class="text-gray-400">{label}</span>
-	</div>
+{#snippet sortButton(col: ColumnDef)}
+	<button
+		type="button"
+		onclick={col.onSort}
+		class="inline-flex h-9 cursor-pointer items-center gap-1 border-b-2 pt-0.5 {col.sorted
+			? 'border-pink-600 text-white'
+			: 'border-transparent hover:text-white'}"
+	>
+		{col.label}
+		{#if col.sorted}<ArrowDownIcon size={13} aria-hidden="true" />{/if}
+	</button>
 {/snippet}
 
-<div class="bg-[#2A2A2A] rounded-2xl overflow-hidden">
-	<div class="hidden md:block overflow-x-auto">
-		<table class="w-full">
-			<thead class="bg-[#1A1A1A] border-b border-gray-700">
-				<tr>
-					{#each columns as col (col.key)}
-						<th
-							class="px-6 py-4 text-sm font-semibold text-gray-400 {alignClass(
-								col.align
-							)} {col.width ?? ''}"
-						>
+<div class="overflow-hidden rounded-xl border border-[#3C3C3C] bg-[#2A2A2A]" aria-busy={isLoading}>
+	<table class="w-full transition-opacity {isLoading && hasRows ? 'opacity-50' : ''}">
+		<caption class="sr-only">{label}</caption>
+		<thead class={phoneHeader ? '' : 'max-tablet-sm:sr-only'}>
+			<tr class="border-b border-[#3C3C3C] text-xs text-gray-400 tablet-sm:text-[13px]">
+				{#each columns as col (col.key)}
+					<th
+						scope="col"
+						aria-sort={col.sorted ? 'descending' : undefined}
+						class="h-9 px-1.5 font-semibold whitespace-nowrap tablet-sm:h-10 {col.class ??
+							'text-left'}"
+					>
+						{#if col.onSort}
+							{#if col.phoneBefore}
+								<span class="mr-3 tablet-sm:hidden">{@render sortButton(col.phoneBefore)}</span>
+							{/if}
+							{@render sortButton(col)}
+						{:else if col.sorted}
+							<span class="inline-flex items-center gap-1 text-white">
+								{col.label}<ArrowDownIcon size={13} aria-hidden="true" />
+							</span>
+						{:else}
 							{col.label}
-						</th>
-					{/each}
-				</tr>
-			</thead>
-			<tbody>
-				{#if isLoading}
-					<tr>
-						<td colspan={colSpan} class="px-6 py-16 text-center">
-							{@render loadingIndicator(loadingMessage)}
-						</td>
-					</tr>
-				{:else if hasError && errorSnippet}
-					<tr>
-						<td colspan={colSpan} class="px-6 py-16 text-center">
-							{@render errorSnippet()}
-						</td>
-					</tr>
-				{:else if rows.length === 0}
-					<tr>
-						<td colspan={colSpan} class="px-6 py-16 text-center text-gray-400">
+						{/if}
+					</th>
+				{/each}
+			</tr>
+		</thead>
+		<tbody>
+			{#if hasRows}
+				{#each rows as r, i (getRowKey(r))}
+					{@render rowSnippet(r, i)}
+				{/each}
+			{:else}
+				<tr>
+					<td colspan={columns.length} class="px-4 py-16 text-center text-sm text-gray-400">
+						{#if isLoading}
+							<span class="inline-flex items-center gap-3">
+								<LoaderCircle size={20} class="animate-spin text-pink-400" />
+								{loadingMessage}
+							</span>
+						{:else if error}
+							<span class="text-red-400">{error}</span>
+						{:else}
 							{emptyMessage}
-						</td>
-					</tr>
-				{:else}
-					{#each rows as r, i (getRowKey(r, i))}
-						{@render rowSnippet(r, i)}
-					{/each}
-				{/if}
-			</tbody>
-		</table>
-	</div>
-
-	<div class="md:hidden">
-		{#if isLoading}
-			{@render loadingIndicator(loadingMessage)}
-		{:else if hasError && errorSnippet}
-			{@render errorSnippet()}
-		{:else if rows.length === 0}
-			<div class="py-16 text-center text-gray-400">{emptyMessage}</div>
-		{:else}
-			{#each rows as r, i (getRowKey(r, i))}
-				{@render cardSnippet(r, i)}
-			{/each}
-		{/if}
-	</div>
-
-	{#if hasRows}
-		<LeaderboardPagination {currentPage} {totalPages} {pageSize} {totalCount} {onPageChange} />
-	{/if}
+						{/if}
+					</td>
+				</tr>
+			{/if}
+		</tbody>
+	</table>
 </div>

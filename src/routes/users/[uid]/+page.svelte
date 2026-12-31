@@ -1,23 +1,27 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatPercent } from '#lib/utils/format.ts';
+	import { formatNumber, formatPercent } from '#lib/utils/format.ts';
 	import Seo from '#lib/components/layouts/Seo.svelte';
 	import type { ApiPlayer, MergedPlayer, ScraperPlayer } from '#lib/models/player.ts';
 	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
-	import ProfileInfoMobile from '#lib/components/users/profile-info/ProfileInfoMobile.svelte';
-	import ProfileInfoDesktop from '#lib/components/users/profile-info/ProfileInfoDesktop.svelte';
 	import TopPlays from '#lib/components/users/top-plays/TopPlays.svelte';
 	import RecentPlays from '#lib/components/users/recent-plays/RecentPlays.svelte';
-	import RankingPanel from '#lib/components/users/side-stats/RankingPanel.svelte';
-	import StatisticsPanel from '#lib/components/users/side-stats/StatisticsPanel.svelte';
-	import UserInfoPanel from '#lib/components/users/side-stats/UserInfoPanel.svelte';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import type { Play, ScraperPlay } from '#lib/models/play.ts';
 	import UserIsLoading from '#lib/components/skeletons/UserIsLoading.svelte';
 	import UserNotFound from '#lib/components/users/not-found/UserNotFound.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import PlayerCard from '#lib/components/users/profile-info/PlayerCard.svelte';
+	import ProfileTabs from '#lib/components/users/ProfileTabs.svelte';
+	import {
+		parseProfileView,
+		profileTabOf,
+		profileViewSearch,
+		type ProfileTab,
+		type ProfileView
+	} from '#lib/utils/profileTabs.ts';
 	import BeatmapModal from '#lib/components/ui/BeatmapModal.svelte';
 	import type { PageProps } from './$types';
 	import { getPlayerAvatarUrl, getUserField } from '#lib/utils/user.ts';
@@ -27,7 +31,6 @@
 	import { PlayerAnalyticsScanner } from '#lib/stores/analyticsScanner.svelte.ts';
 	import FirstPlaces from '#lib/components/users/first-places/FirstPlaces.svelte';
 	import TournamentHistory from '#lib/components/users/tournaments/TournamentHistory.svelte';
-	import ProfileBadges from '#lib/components/users/badges/ProfileBadges.svelte';
 	import { buildRoleBadges, type ProfileBadge } from '#lib/models/badge.ts';
 	import type { PlayerTournamentEntry } from '#lib/models/tournament.ts';
 	import type { MedalPageView } from '#lib/models/medal.ts';
@@ -37,29 +40,29 @@
 
 	let { data }: PageProps = $props();
 
-	let user = $derived<ApiPlayer | ScraperPlayer | MergedPlayer | null>(data?.user);
-
 	let userId = $derived(page.params.uid);
-	let globalRank = $derived(getUserField(data?.user, 'GlobalRank', 0)) as number;
-	let countryRank = $derived(getUserField(data?.user, 'CountryRank', 0)) as number;
-	let scoreRank = $derived(getUserField(data?.user, 'ScoreRank', 0)) as number;
-	let ppRank = $derived(getUserField(data?.user, 'PPRank', 0)) as number;
-	let registered = $derived(getUserField(data?.user, 'Registered', '')) as string;
-	let lastLogin = $derived(getUserField(data?.user, 'LastLogin', '')) as string;
-	let bannerHash = $derived(user && 'BannerHash' in user ? user.BannerHash : undefined) as
-		string | null | undefined;
+	// Fetched in the browser; kept apart from `data`, which a tab change must not reset
+	let fetched = $state.raw<{
+		uid: string;
+		user: ApiPlayer | ScraperPlayer | MergedPlayer | null;
+	} | null>(null);
+	let user = $derived<ApiPlayer | ScraperPlayer | MergedPlayer | null>(
+		data?.user ?? (fetched && fetched.uid === userId ? fetched.user : null)
+	);
 
-	let simulatedPP = $state(0);
+	// For a player without official pp: the estimate, or how far it is from being known
+	let simulatedPP = $state<number | 'pending' | 'failed'>('pending');
 
 	let beatmaps = new SvelteMap<string, BeatmapExtended | null>();
 
-	let isLoading = $derived(!data?.user);
+	let isLoading = $derived(!data?.user && fetched?.uid !== userId);
 	let topPlaysToShow = $state(5);
 	let recentPlaysToShow = $state(5);
 	let isFetchingMore = false;
 
 	let selectedBeatmap: BeatmapExtended | null | undefined = $state();
 	let selectedPlay: Play | null = $state(null);
+	let selectedWeighted: number | undefined = $state();
 	let dialog: HTMLDialogElement | undefined = $state();
 
 	let scanner: PlayerAnalyticsScanner | null = $state(null);
@@ -141,15 +144,22 @@
 		if (start >= 25) isFetchingMore = false;
 	}
 
-	function openModal(beatmap: BeatmapExtended | null | undefined, play?: Play | null) {
+	function openModal(
+		beatmap: BeatmapExtended | null | undefined,
+		play?: Play | null,
+		weighted?: number
+	) {
 		selectedBeatmap = beatmap;
 		selectedPlay = play ?? null;
+		selectedWeighted = weighted;
 		dialog?.showModal();
 	}
 
 	function getDescription() {
 		if (!user) return '';
 
+		const globalRank = getUserField(user, 'GlobalRank', 0) as number;
+		const countryRank = getUserField(user, 'CountryRank', 0) as number;
 		const rank = globalRank
 			? m.profile_global_rank({ rank: globalRank })
 			: countryRank
@@ -178,45 +188,20 @@
 	}
 
 	$effect(() => {
+		const uid = userId ?? '';
+		if (untrack(() => data?.user?.UserId?.toString() === uid)) return;
+
 		async function loadUser() {
-			if (userId && user?.UserId?.toString() === userId) return;
-
-			isLoading = true;
-
-			const loadedUser = await fetchUser(userId ?? '').catch(() => null);
-
-			if (loadedUser?.Source === 'merged') {
-				({
-					GlobalRank: globalRank,
-					CountryRank: countryRank,
-					Registered: registered,
-					LastLogin: lastLogin,
-					ScoreRank: scoreRank,
-					PPRank: ppRank
-				} = loadedUser);
-			} else if (loadedUser?.Source === 'api') {
-				({
-					GlobalRank: globalRank,
-					CountryRank: countryRank,
-					Registered: registered,
-					LastLogin: lastLogin
-				} = loadedUser);
-			} else if (loadedUser?.Source === 'scraper') {
-				({ ScoreRank: scoreRank, PPRank: ppRank } = loadedUser);
-			}
-
-			user = loadedUser;
-
-			if (user?.Top50Plays) {
+			const loaded = await fetchUser(uid).catch(() => null);
+			if (loaded?.Top50Plays) {
 				beatmaps.clear();
-				await fetchBeatmapsInRange(user.Top50Plays, 0, 5);
-				fetchBeatmapsInRange(user.Top50Plays, 5, 25).then((r) => void r);
+				await fetchBeatmapsInRange(loaded.Top50Plays, 0, 5);
+				fetchBeatmapsInRange(loaded.Top50Plays, 5, 25).then((r) => void r);
 			}
-
-			isLoading = false;
+			fetched = { uid, user: loaded };
 		}
 
-		loadUser();
+		untrack(loadUser);
 	});
 
 	$effect(() => {
@@ -225,30 +210,37 @@
 		}
 	});
 
+	// The top 50 alone would give too low a figure, so nothing is shown until the server answers
 	$effect(() => {
 		const targetUid = user?.UserId;
 		const top50 = user?.Top50Plays;
-		const baseSimulated = top50 ? playUtils.getSimulatedPerformancePoints(top50) : 0;
-		simulatedPP = baseSimulated;
+		simulatedPP = 'pending';
 
 		if (!targetUid || (user?.OverallPP ?? 0) > 0) return;
 
 		let cancelled = false;
-		fetch(`/api/users/${targetUid}/simulated-pp`)
+		fetch(`/api/users/${targetUid}/simulated-pp`, { signal: AbortSignal.timeout(20_000) })
 			.then((r) => (r.ok ? r.json() : null))
 			.then((res) => {
-				if (!cancelled && typeof res?.simulatedPP === 'number' && res.simulatedPP > baseSimulated) {
-					simulatedPP = res.simulatedPP;
-				}
+				if (cancelled) return;
+				simulatedPP =
+					typeof res?.simulatedPP === 'number'
+						? Math.max(res.simulatedPP, playUtils.getSimulatedPerformancePoints(top50 ?? []))
+						: 'failed';
 			})
-			.catch(() => {});
+			.catch(() => {
+				if (!cancelled) simulatedPP = 'failed';
+			});
 
 		return () => {
 			cancelled = true;
 		};
 	});
 
+	let tournamentsSettled = $state(false);
+
 	$effect(() => {
+		tournamentsSettled = false;
 		if (!user?.UserId) {
 			serverBadges = [];
 			tournamentHistory = [];
@@ -270,11 +262,13 @@
 				tournamentHistory = Array.isArray(tournamentsData?.tournaments)
 					? tournamentsData.tournaments
 					: [];
+				tournamentsSettled = true;
 			})
 			.catch(() => {
 				if (!cancelled) {
 					serverBadges = [];
 					tournamentHistory = [];
+					tournamentsSettled = true;
 				}
 			});
 
@@ -283,19 +277,26 @@
 		};
 	});
 
-	// Asked for here, once: the desktop and mobile layouts both show the card
+	// Asked for with the page, so the tab is there only when the deployment has medals
 	let medals = $state<MedalPageView | null>(null);
+	let medalsSettled = $state(false);
 	const medalUid = $derived(user?.UserId);
 
 	$effect(() => {
 		const uid = medalUid;
 		medals = null;
+		medalsSettled = false;
 		if (!uid) return;
 		const controller = new AbortController();
 		fetch(`/api/users/${uid}/medals?locale=${getLocale()}`, { signal: controller.signal })
 			.then((r) => (r.ok ? r.json() : null))
-			.then((data: MedalPageView | null) => (medals = data))
-			.catch(() => {});
+			.then((data: MedalPageView | null) => {
+				medals = data;
+				medalsSettled = true;
+			})
+			.catch(() => {
+				if (!controller.signal.aborted) medalsSettled = true;
+			});
 		return () => controller.abort();
 	});
 
@@ -310,6 +311,66 @@
 		}
 		return () => scanner?.stop();
 	});
+
+	let cardHeight = $state(0);
+	let windowHeight = $state(0);
+	// The top bar and the gap under it, plus a margin below the card
+	const cardFits = $derived(cardHeight > 0 && cardHeight + 96 <= windowHeight);
+
+	const requested = $derived(parseProfileView(page.url.searchParams.get('tab')));
+	const hasMedals = $derived(!!medals?.enabled);
+	const hasTournaments = $derived(tournamentHistory.length > 0);
+	/** A linked tab with nothing in it falls back to the top plays. */
+	const view = $derived(
+		(requested === 'medals' && medalsSettled && !hasMedals) ||
+			(requested === 'tournaments' && tournamentsSettled && !hasTournaments)
+			? 'top'
+			: requested
+	);
+	const tab = $derived(profileTabOf(view));
+	const tabs = $derived(
+		(
+			[
+				'scores',
+				'analytics',
+				hasMedals || tab === 'medals' ? 'medals' : null,
+				hasTournaments || tab === 'tournaments' ? 'tournaments' : null
+			] satisfies (ProfileTab | null)[]
+		).filter((id) => id !== null)
+	);
+
+	// A view is built when first opened and then kept, with what was chosen in it
+	const visited = new SvelteSet<string>();
+	$effect(() => {
+		visited.add(`${userId}:${view}`);
+	});
+	const isBuilt = (name: ProfileView) => view === name || visited.has(`${userId}:${name}`);
+
+	const firstPlaces = $derived.by(() => {
+		if (!scanner) return null;
+		const found = scanner.stats.firstPlaces;
+		// Before a full scan, no first places means not looked for yet
+		if (!found.length && !(scanner.mode === 'deep' && scanner.status === 'done')) return null;
+		return found.filter((fp) => Number(fp.MapPP) > 0).length;
+	});
+
+	function openView(next: ProfileView) {
+		goto(`${page.url.pathname}${profileViewSearch(next, page.url.searchParams)}`, {
+			reset: false
+		});
+	}
+
+	const scoreViews = $derived([
+		{ id: 'top' as const, label: m.profile_view_top() },
+		{ id: 'recent' as const, label: m.profile_view_recent() },
+		{
+			id: 'first' as const,
+			label:
+				firstPlaces === null
+					? m.profile_view_first()
+					: `${m.profile_view_first()} ${formatNumber(firstPlaces)}`
+		}
+	]);
 </script>
 
 {#if isLoading}
@@ -331,134 +392,110 @@
 	{/if}
 </svelte:head>
 
-<SearchBar />
+<svelte:window bind:innerHeight={windowHeight} />
 
 <ContentLayout>
 	{#if isLoading}
 		<UserIsLoading />
 	{:else if user}
-		<BeatmapModal bind:dialog beatmap={selectedBeatmap} play={selectedPlay} />
-		<!-- Desktop Layout -->
-		<div class="hidden desktop-sm:grid grid-cols-[1fr_3fr] gap-8">
-			<!-- Sidebar -->
-			<div class="flex flex-col gap-4 w-75 sticky top-28 self-start">
-				<RankingPanel
-					source={user.Source}
-					globalRanking={globalRank}
-					countryRanking={countryRank}
-					scoreRanking={scoreRank}
-					ppRanking={ppRank}
-				/>
-				<StatisticsPanel
-					source={user.Source}
-					performancePoints={user.OverallPP}
-					simulatedPerformancePoints={simulatedPP}
-					score={user.OverallScore}
-					accuracy={user.OverallAccuracy}
-					playcount={user.OverallPlaycount}
-				/>
-				{#if user.Source === 'api' || user.Source === 'merged'}
-					<UserInfoPanel {registered} {lastLogin} />
-				{/if}
-			</div>
-
-			<!-- Main Content -->
-			<div class="flex flex-col gap-8">
-				<div class="flex flex-col">
-					<ProfileInfoDesktop
-						id={user.UserId}
-						username={user.Username}
-						country={user.Region}
-						{bannerHash}
-						hasBadges={allBadges.length > 0}
-					/>
-					<ProfileBadges badges={allBadges} />
+		<BeatmapModal
+			bind:dialog
+			beatmap={selectedBeatmap}
+			play={selectedPlay}
+			weighted={selectedWeighted}
+		/>
+		{#key user.UserId}
+			<div
+				class="flex flex-col gap-4 desktop-sm:grid desktop-sm:grid-cols-[360px_minmax(0,1fr)] desktop-sm:items-start desktop-sm:gap-6"
+			>
+				<!-- Sticks only while the whole card fits under the top bar -->
+				<div
+					class={cardFits ? 'desktop-sm:sticky desktop-sm:top-20' : ''}
+					bind:offsetHeight={cardHeight}
+				>
+					<PlayerCard {user} {simulatedPP} {firstPlaces} badges={allBadges} />
 				</div>
-				{#if scanner}
-					<AnalyticsDashboard
-						{scanner}
-						totalPlayCount={user.OverallPlaycount}
-						top50Plays={user.Top50Plays}
-					/>
-				{/if}
-				<TournamentHistory entries={tournamentHistory} username={user.Username} />
-				<TopPlays
-					topPlays={user.Top50Plays}
-					bind:itemsToShow={topPlaysToShow}
-					{beatmaps}
-					{openModal}
-				/>
-				<RecentPlays
-					recentPlays={user.Last50Scores}
-					bind:itemsToShow={recentPlaysToShow}
-					{openModal}
-				/>
-				{#if scanner}
-					<FirstPlaces {scanner} {beatmaps} {openModal} />
-				{/if}
-				<ProfileMedals uid={user.UserId} view={medals} />
-			</div>
-		</div>
 
-		<!-- Mobile/Tablet Layout -->
-		<div
-			class="
-				desktop-sm:hidden
-				flex flex-col
-				phone-sm:gap-2.5 phone-sm:py-2.5
-				phone-lg:gap-3.5 phone-lg:py-3.5
-				tablet-sm:gap-5 tablet-sm:p-5
-				tablet-lg:gap-6 tablet-lg:p-6"
-		>
-			<div class="flex flex-col">
-				<ProfileInfoMobile
-					id={user.UserId}
-					source={user.Source}
-					username={user.Username}
-					country={user.Region}
-					{bannerHash}
-					hasBadges={allBadges.length > 0}
-					globalRanking={globalRank}
-					countryRanking={countryRank}
-					scoreRanking={scoreRank}
-					ppRanking={ppRank}
-					performancePoints={user.OverallPP}
-					simulatedPerformancePoints={simulatedPP}
-					score={user.OverallScore}
-					accuracy={user.OverallAccuracy}
-					playcount={user.OverallPlaycount}
-					{registered}
-					{lastLogin}
-				/>
-				<ProfileBadges badges={allBadges} />
+				<div class="flex min-w-0 flex-col gap-4">
+					<ProfileTabs {tabs} active={tab} />
+
+					{#if tab === 'scores'}
+						<div
+							class="grid grid-cols-[1fr_1fr_auto] gap-2 tablet-sm:flex"
+							role="group"
+							aria-label={m.profile_scores_label()}
+						>
+							{#each scoreViews as item (item.id)}
+								<button
+									type="button"
+									aria-pressed={view === item.id}
+									onclick={() => openView(item.id)}
+									class="cursor-pointer rounded-lg border px-3 py-2 text-sm font-bold whitespace-nowrap tablet-sm:px-5 {view ===
+									item.id
+										? 'border-transparent bg-[#E5E5E5] text-black'
+										: 'border-[#3C3C3C] bg-[#2A2A2A] text-gray-200 hover:border-pink-400/60'}"
+								>
+									{item.label}
+								</button>
+							{/each}
+						</div>
+					{/if}
+
+					<div id="profile-panel-{tab}" role="tabpanel" aria-labelledby="profile-tab-{tab}">
+						{#if isBuilt('top')}
+							<div hidden={view !== 'top'}>
+								<TopPlays
+									topPlays={user.Top50Plays}
+									bind:itemsToShow={topPlaysToShow}
+									{beatmaps}
+									{openModal}
+								/>
+							</div>
+						{/if}
+						{#if isBuilt('recent')}
+							<div hidden={view !== 'recent'}>
+								<RecentPlays
+									recentPlays={user.Last50Scores}
+									bind:itemsToShow={recentPlaysToShow}
+									showPp={user.Source !== 'scraper'}
+									{beatmaps}
+									{openModal}
+								/>
+							</div>
+						{/if}
+						{#if scanner && isBuilt('first')}
+							<div hidden={view !== 'first'}>
+								<FirstPlaces {scanner} {beatmaps} {openModal} />
+							</div>
+						{/if}
+						{#if scanner && isBuilt('analytics')}
+							<div hidden={view !== 'analytics'}>
+								<AnalyticsDashboard
+									{scanner}
+									totalPlayCount={user.OverallPlaycount}
+									top50Plays={user.Top50Plays}
+									visible={view === 'analytics'}
+								/>
+							</div>
+						{/if}
+						{#if medals?.enabled && isBuilt('medals')}
+							<div hidden={view !== 'medals'}>
+								<ProfileMedals uid={user.UserId} view={medals} />
+							</div>
+						{/if}
+						{#if hasTournaments && isBuilt('tournaments')}
+							<div hidden={view !== 'tournaments'}>
+								<TournamentHistory entries={tournamentHistory} username={user.Username} />
+							</div>
+						{/if}
+						{#if (view === 'medals' && !medalsSettled) || (view === 'tournaments' && !tournamentsSettled)}
+							<div class="placeholder h-40 w-full animate-pulse rounded-xl"></div>
+						{/if}
+					</div>
+				</div>
 			</div>
-			{#if scanner}
-				<AnalyticsDashboard
-					{scanner}
-					totalPlayCount={user.OverallPlaycount}
-					top50Plays={user.Top50Plays}
-				/>
-			{/if}
-			<TournamentHistory entries={tournamentHistory} username={user.Username} />
-			<TopPlays
-				topPlays={user.Top50Plays}
-				bind:itemsToShow={topPlaysToShow}
-				{beatmaps}
-				{openModal}
-			/>
-			<RecentPlays
-				recentPlays={user.Last50Scores}
-				bind:itemsToShow={recentPlaysToShow}
-				{openModal}
-			/>
-			{#if scanner}
-				<FirstPlaces {scanner} {beatmaps} {openModal} />
-			{/if}
-			<ProfileMedals uid={user.UserId} view={medals} />
-		</div>
+		{/key}
 	{:else}
 		<UserNotFound />
 	{/if}
 </ContentLayout>
-
-<Footer />

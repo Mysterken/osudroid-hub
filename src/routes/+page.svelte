@@ -1,45 +1,84 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
+	import FeaturedTournament from '#lib/components/home/FeaturedTournament.svelte';
+	import FinalStandings from '#lib/components/home/FinalStandings.svelte';
+	import NextMatches from '#lib/components/home/NextMatches.svelte';
+	import ResultCard from '#lib/components/home/ResultCard.svelte';
+	import TopPlayers from '#lib/components/home/TopPlayers.svelte';
+	import ContentLayout from '#lib/components/layouts/ContentLayout.svelte';
 	import Seo from '#lib/components/layouts/Seo.svelte';
-	import SearchBar from '#lib/components/ui/SearchBar.svelte';
-	import Footer from '#lib/components/layouts/Footer.svelte';
+	import SectionTitle from '#lib/components/ui/SectionTitle.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { localHref } from '#lib/utils/localHref.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const tournaments = $derived(data.tournaments);
+	const latest = $derived(tournaments.isOngoing ? undefined : tournaments.featured[0]);
 </script>
 
 <Seo title="osu!droid Hub" description={m.home_description()} />
 
-<SearchBar />
-
-<main class="bg-linear-to-b from-[#1A1A1A] to-[#101010] flex flex-col justify-between grow">
-	<section class="flex flex-col items-center justify-center text-center px-6 py-16 grow">
-		<h1 class="text-4xl tablet-sm:text-5xl font-extrabold text-white mb-4">osu!droid Hub</h1>
-
-		<p class="text-lg text-gray-400 max-w-lg">
-			{m.home_intro_start()} <span class="text-white font-bold">osu!droid</span>. {m.home_intro_middle()}
-			<span
-				class="bg-linear-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent font-semibold"
-			>
-				{m.home_intro_end()}
-			</span>.
-		</p>
-
-		<div class="mt-8 flex flex-wrap justify-center gap-4">
-			<a
-				href={localHref('/leaderboard')}
-				class="px-6 py-3 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-xl transition-colors shadow-lg"
-			>
-				{m.home_global_leaderboard()}
-			</a>
-			<a
-				href={localHref('/tournaments')}
-				class="px-6 py-3 bg-[#2A2A2A] hover:bg-[#353535] border border-[#3C3C3C] text-white font-semibold rounded-xl transition-colors shadow-lg"
-			>
-				{m.archive_title()}
-			</a>
+<ContentLayout>
+	<div class="flex flex-col gap-6 tablet-sm:gap-8">
+		<div>
+			<h1 class="text-[26px] leading-tight font-bold text-white">osu!droid Hub</h1>
+			<p class="mt-1 text-sm text-gray-400 tablet-sm:text-[15px]">{m.home_tagline()}</p>
 		</div>
 
-		<p class="text-sm text-gray-500 mt-8">{m.home_search_hint()}</p>
-	</section>
-</main>
+		<div
+			class="grid gap-6 tablet-sm:gap-8 {tournaments.featured.length
+				? 'desktop-sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] desktop-sm:gap-6'
+				: ''}"
+		>
+			{#if tournaments.featured.length}
+				<div class="flex min-w-0 flex-col gap-3 tablet-sm:gap-8 desktop-sm:gap-3">
+					<section class="flex grow flex-col gap-3">
+						<SectionTitle
+							title={tournaments.isOngoing
+								? m.home_ongoing({ count: tournaments.featured.length })
+								: m.home_latest()}
+						/>
+						{#each tournaments.featured as tournament (tournament.slug)}
+							<FeaturedTournament {tournament} />
+						{/each}
+					</section>
+					{#if tournaments.nextMatches.length}
+						<NextMatches matches={tournaments.nextMatches} />
+					{:else if latest?.podium.length}
+						<FinalStandings tournament={latest} />
+					{/if}
+				</div>
+			{/if}
 
-<Footer />
+			<section class="flex min-w-0 flex-col gap-3">
+				<SectionTitle
+					title={m.home_top_players()}
+					href={localHref('/leaderboard')}
+					linkLabel={m.home_full_leaderboard()}
+				/>
+				<TopPlayers players={data.topPlayers} wide={!tournaments.featured.length} />
+			</section>
+		</div>
+
+		{#if tournaments.results.length}
+			<section class="flex flex-col gap-3">
+				<SectionTitle
+					title={tournaments.isOngoing ? m.home_latest_results() : m.home_earlier()}
+					href={localHref('/tournaments')}
+					linkLabel={m.all_tournaments()}
+				/>
+				<!-- Two on a phone, three wider -->
+				<div
+					class="grid grid-cols-2 gap-2.5 tablet-sm:grid-cols-3 tablet-sm:gap-3 desktop-sm:gap-6"
+				>
+					{#each tournaments.results as tournament (tournament.slug)}
+						<div class="flex min-w-0 nth-[3]:max-tablet-sm:hidden *:grow">
+							<ResultCard {tournament} />
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+	</div>
+</ContentLayout>

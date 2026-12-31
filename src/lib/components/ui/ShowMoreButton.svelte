@@ -15,9 +15,11 @@
 </script>
 
 {#if itemsToShow < totalItems}
-	<div class="flex justify-center mt-2">
-		<button type="button" class="text-sm font-bold btn preset-filled" onclick={showMore}>
-			{m.show_more()}
-		</button>
-	</div>
+	<button
+		type="button"
+		class="mt-1 w-full cursor-pointer rounded-lg border border-[#3C3C3C] bg-[#2A2A2A] py-3 text-sm font-bold text-gray-100 transition-colors hover:border-pink-400/60 hover:text-white"
+		onclick={showMore}
+	>
+		{m.show_more()}
+	</button>
 {/if}

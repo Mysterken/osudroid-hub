@@ -1,90 +1,86 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import ContentCard from '#lib/components/layouts/ContentCard.svelte';
-	import { Disc3Icon } from '@lucide/svelte';
-	import RecentPlayCardSmall from '#lib/components/users/recent-plays/RecentPlayCardSmall.svelte';
-	import RecentPlayCardLarge from '#lib/components/users/recent-plays/RecentPlayCardLarge.svelte';
-	import type { ApiPlay, Play, ScraperPlay } from '#lib/models/play.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import PlayRow from '#lib/components/users/recent-plays/PlayRow.svelte';
+	import type { ApiPlay, Play, ScraperPlay } from '#lib/models/play.ts';
 	import ShowMoreButton from '#lib/components/ui/ShowMoreButton.svelte';
 	import type { BeatmapExtended } from '#lib/models/osuApi/beatmap.ts';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { beatmapKey, loadBeatmaps } from '#lib/utils/loadBeatmaps.ts';
+	import { untrack } from 'svelte';
 
 	let {
 		recentPlays,
 		itemsToShow = $bindable(5),
-		openModal
+		openModal,
+		showPp = true,
+		beatmaps = new SvelteMap<string, BeatmapExtended | null>()
 	}: {
 		recentPlays: ApiPlay[] | ScraperPlay[];
 		itemsToShow: number;
+		/** False where the plays' pp cannot be trusted. */
+		showPp?: boolean;
 		openModal: (beatmap: BeatmapExtended | null | undefined, play?: Play | null) => void;
+		beatmaps?: Map<string, BeatmapExtended | null>;
 	} = $props();
 
-	let beatmaps = new SvelteMap<string, BeatmapExtended | null>();
+	const monthFormat = new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' });
+
+	function monthOf(play: Play): string {
+		const date = play.PlayedDate ? new Date(play.PlayedDate) : null;
+		return date && !Number.isNaN(date.getTime()) ? monthFormat.format(date) : m.unknown_date();
+	}
+
+	/** Neighbouring plays of the same month, in the order the plays came. */
+	const months = $derived.by(() => {
+		const groups: { month: string; plays: Play[] }[] = [];
+		for (const play of recentPlays.slice(0, itemsToShow)) {
+			const month = monthOf(play);
+			const last = groups.at(-1);
+			if (last?.month === month) last.plays.push(play);
+			else groups.push({ month, plays: [play] });
+		}
+		return groups;
+	});
+
+	// The artwork of the rows on screen; only once this list is opened
+	$effect(() => {
+		const shown = recentPlays.slice(0, itemsToShow);
+		untrack(() => loadBeatmaps(shown, beatmaps));
+	});
+
+	async function open(play: Play) {
+		const key = play.Hash ?? play.Filename;
+		const cached = beatmaps.get(key);
+		openModal(cached, play);
+		if (cached !== undefined) return;
+
+		const response = await fetch('/api/beatmaps', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ lookups: [{ filename: play.Filename, hash: play.Hash }] })
+		});
+		if (!response.ok) return;
+
+		const data = await response.json();
+		const beatmap: BeatmapExtended | null = data.length > 0 ? data[0].beatmap : null;
+		beatmaps.set(key, beatmap);
+		openModal(beatmap, play);
+	}
 </script>
 
-<ContentCard
-	sx="
-		flex flex-col gap-1
-		phone-sm:gap-3
-		phone-lg:gap-4
-		tablet-sm:gap-5
-		tablet-lg:gap-6"
->
-	<!-- Header -->
-	<div
-		class="
-			flex items-center gap-1
-			phone-sm:gap-3
-			phone-lg:gap-4
-			tablet-sm:gap-5
-			tablet-lg:gap-6"
-	>
-		<Disc3Icon class="tablet-sm:size-8" />
-		<h1 class="font-bold text-lg">{m.recent_plays()}</h1>
-	</div>
+<h2 class="sr-only">{m.recent_plays()}</h2>
+<div class="@container/list flex flex-col gap-2">
+	{#each months as group, g (g)}
+		<h3
+			class="pt-1 text-xs font-semibold text-gray-400 first-letter:uppercase desktop-sm:uppercase"
+		>
+			{group.month}
+		</h3>
+		{#each group.plays as play, i (i)}
+			<PlayRow {play} {showPp} beatmap={beatmaps.get(beatmapKey(play))} onopen={() => open(play)} />
+		{/each}
+	{/each}
 
-	<!-- Recent Plays -->
-	<div class="flex flex-col gap-1 phone-sm:gap-1.5">
-		<!-- Small Screen -->
-		<div class="tablet-sm:hidden flex flex-col gap-1 phone-sm:gap-1.5">
-			{#each recentPlays.slice(0, itemsToShow) as recentPlay, index (index)}
-				<RecentPlayCardSmall
-					filename={recentPlay.Filename}
-					hash={recentPlay.Hash}
-					mods={recentPlay.Mods}
-					score={recentPlay.MapScore}
-					combo={recentPlay.MapCombo}
-					rank={recentPlay.MapRank}
-					miss={recentPlay.MapMiss}
-					accuracy={recentPlay.MapAccuracy}
-					date={recentPlay.PlayedDate ?? null}
-					play={recentPlay}
-					{openModal}
-					{beatmaps}
-				/>
-			{/each}
-		</div>
-
-		<!-- Large Screen -->
-		<div class="hidden tablet-sm:flex flex-col gap-2">
-			{#each recentPlays.slice(0, itemsToShow) as recentPlay, index (index)}
-				<RecentPlayCardLarge
-					filename={recentPlay.Filename}
-					hash={recentPlay.Hash}
-					mods={recentPlay.Mods}
-					score={recentPlay.MapScore}
-					combo={recentPlay.MapCombo}
-					rank={recentPlay.MapRank}
-					miss={recentPlay.MapMiss}
-					accuracy={recentPlay.MapAccuracy}
-					date={recentPlay.PlayedDate ?? null}
-					play={recentPlay}
-					{openModal}
-					{beatmaps}
-				/>
-			{/each}
-		</div>
-
-		<ShowMoreButton bind:itemsToShow steps={[5, 25, 50]} totalItems={recentPlays.length} />
-	</div>
-</ContentCard>
+	<ShowMoreButton bind:itemsToShow steps={[5, 25, 50]} totalItems={recentPlays.length} />
+</div>

@@ -32,6 +32,16 @@ export function formatDate(date: string | number | Date): string {
 	return format(date, { dateStyle: 'medium', ...(isDay ? { timeZone: 'UTC' } : {}) });
 }
 
+/** "May 15 – Jun 28, 2026", or the first day alone while the end is not known. */
+export function formatDateRange(start: string, end?: string): string {
+	const [from, to] = [new Date(start), new Date(end ?? start)];
+	if (!end || isNaN(from.getTime()) || isNaN(to.getTime())) return formatDate(start);
+	return new Intl.DateTimeFormat(getLocale(), {
+		dateStyle: 'medium',
+		timeZone: 'UTC'
+	}).formatRange(from, to);
+}
+
 export function formatDateTime(date: string | number | Date): string {
 	return format(date, { dateStyle: 'medium', timeStyle: 'short' });
 }
@@ -41,4 +51,12 @@ function format(date: string | number | Date, options: Intl.DateTimeFormatOption
 	// Upstream dates are not always valid; show them as they are rather than fail
 	if (Number.isNaN(parsed.getTime())) return String(date);
 	return new Intl.DateTimeFormat(getLocale(), options).format(parsed);
+}
+
+/** `17234574134` as "17.23B" in English and "17,23 Md" in French. */
+export function formatCompact(value: number): string {
+	return new Intl.NumberFormat(getLocale(), {
+		notation: 'compact',
+		maximumFractionDigits: 2
+	}).format(value);
 }
