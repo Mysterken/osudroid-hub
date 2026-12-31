@@ -425,6 +425,11 @@ test.describe('osudroid-hub smoke suite', () => {
 		await page.goto('/changelog');
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Changelog' }).first()).toBeVisible();
+		// The current version comes first, already open, with nothing announced above it
+		const current = page.getByRole('region').first();
+		await expect(current).toHaveAccessibleName(/^\d+\.\d+\.\d+/);
+		await expect(current.getByRole('listitem').first()).toBeVisible();
+
 		const release = page.getByRole('region', { name: /^1\.4\.0/ });
 		const change = release.getByRole('listitem').first();
 		await expect(change).toBeHidden();

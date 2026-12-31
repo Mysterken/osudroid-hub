@@ -116,22 +116,26 @@ App will be available at `http://127.0.0.1:3000`
 
 - Search for osu!droid players by **UID** or **username**
 - View comprehensive player statistics (PP, accuracy, playcount, etc.)
-- Track top 50 plays and recent scores
+- **Scores** - Top plays, recent plays by month, and first places
+- **Analytics** - Scan a player's history for progression charts and mod statistics
+- **Medals and tournament history** - In their own tabs, each with an address to share
 
 ### 🎵 Beatmap Discovery
 
 - **Global Leaderboards** - See top players ranked by PP or score
-- **Advanced Filtering** - Filter by region/country and ranking type
+- **Advanced Filtering** - Filter by region/country and ranking type, and jump to any page
 - **Beatmap Leaderboards** - Individual beatmap scoreboards with order by score or PP
 
 ### 🎖️ Medals
 
-- **Medals** earned from plays, ranks and tournament results, on profiles and on `/medals`
+- **Medals** earned from plays, ranks and tournament results, on profiles and on `/medals`, as icons or as a list
 - The medal set is yours to write: see [examples/medals](examples/medals/README.md)
 
 ### 🏆 Tournaments Archive
 
+- **Home Page** - The tournament being played, or the latest one with its final standings
 - **Official (ODDT) & Unofficial Tabs** - Browse archived official osu!droid Discord Tournaments alongside community/unofficial events
+- **Tournament Pages** - Standings, qualifiers, bracket and match details, and mappools, plus a Hall of Fame across editions
 - **Adding an Unofficial Tournament:** Developers can drop a validated JSON file into `data/tournaments/unofficial/<slug>.json`:
 
 ```bash
@@ -168,7 +172,10 @@ The application implements a two-tier caching system:
 src/
 ├── routes/                # SvelteKit pages and API endpoints
 │   ├── api/               # Backend API routes
+│   ├── changelog/         # Release notes, from CHANGELOG.md
 │   ├── leaderboard/       # Global and beatmap leaderboards
+│   ├── medals/            # Medals and what a player has earned
+│   ├── tournaments/       # Tournament archive and event pages
 │   └── users/             # Player profile pages
 ├── lib/
 │   ├── services/          # Business logic & API communication

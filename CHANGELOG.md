@@ -7,50 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-31 (The "Redesign" Update)
+
+Every page has a new layout, made for phones first, then for tablets and desktops.
+
 ### Added
 
 - **Home page:** shows the tournament being played, or the latest one with its final standings, along with the top players and the results of earlier tournaments.
+- **Current standings:** while an official event is running, its standings start with the players or teams still in, then those knocked out, furthest round first, then those out in the qualifiers and the forfeits. Each one shows where they went out.
 - **Tournament qualifiers:** can be sorted by total, by a whole mod or by one map, on every screen. The three best scores of each map are marked in gold, silver and bronze, and on a phone each player opens to show all their maps.
-- **Medals page:** an icon view that fits on a few screens, next to the list. Choose an icon to read what it is for. The view is part of the address.
+- **Score ranking tournaments:** an event decided by score, without matches, has a ranking tab with the size of the whole field, country flags and, where the event had them, grades. Every ranked player sees the event and their place in their profile's tournament history.
+- **Unofficial tournaments:** an older event can be shown even when little of it was kept: a match with only its winner, a round with only its map pack, or a podium alone. An event can also have its own banner and description.
+- **Tournament brackets:** in ODDT 19, the winner of a finished match moves on to the next match, and the loser to the lower bracket, without waiting for the sheet to list them.
+- **Match details:** miss counts for more matches, from the referee bot's messages, the match rooms and the scores osu!droid still holds. In medals, an S or SS rank now counts as a match map played without a miss, and qualifiers lobbies do not count.
+- **Medals page:** an icon view that fits on a few screens, next to the list. Choose an icon to read what it is for.
 - **Changelog page:** a list of versions to jump to. On a phone, each version opens on request.
-- **Tournament standings:** while an official event is running, its list is titled "Current Standings" and starts with the players or teams still in, then those knocked out, furthest round first, then those out in the qualifiers and the forfeits. Each one shows where they went out, worked out from the matches until the sheet gives a placement. Finished events, medals, the Hall of Fame and profiles are unchanged.
-- **Score ranking tournaments:** an event decided by score, without matches, has its own `ranking` format, with a ranking tab and the size of the whole field even when only its top is known. Every ranked player sees the event and their place in their profile's tournament history, and the ranking shows country flags and, where the event had them, grades.
-- **Tournament brackets:** in ODDT 19, the winner of a finished match now shows in the next match, and the loser in its lower bracket match, without waiting for the sheet to list them. A player the sheet lists is never replaced.
-- **Tournament data:** miss counts can be imported from the referee bot's messages, match room histories and the scores osu!droid still holds, and match rooms keep them for 1v1 matches too. An S or SS rank now counts as a match map played without a miss. Qualifiers lobbies do not count towards maps played without a miss.
 
 ### Changed
 
 - **Top bar:** the same on every page, with the search and labelled links to the leaderboard, tournaments and medals. The page you are on is underlined.
 - **Leaderboard:** the first three players stand above the table, and you can jump straight to any page.
 - **Beatmap page:** the scores are one table under the beatmap's artwork, on phones too.
-- **Tournament list:** new cards with the winners, the dates and the artwork, which is darker behind the text. The filters open on request on a phone, and the Hall of Fame opens from the same page.
-- **Tournament page:** a new header with the links and the rules. The top three stand out at the start of the standings, which can be sorted by placement, name, country or seed.
-- **Tournament standings:** on tablets and desktops they are one table, best first, with each place written once beside those who share it. The place stays in view while a long group scrolls by.
+- **Tournament list:** new cards with the winners, the dates and the artwork. The filters open on request on a phone, and the Hall of Fame opens from the same page.
+- **Tournament page:** a new header with the links and the rules.
+- **Tournament standings:** the top three stand out at the start, and the rest can be sorted by placement, name, country or seed. On tablets and desktops they are one table, best first, with each place written once beside those who share it.
 - **Tournament matches:** the bracket shows the winners and the losers rounds one at a time, and a phone moves through it round by round. The match list is grouped by round, and starts with the round being played while an event is running.
 - **Tournament maps:** one round at a time, by mod, on the map's artwork. The search looks through every round.
-- **Player not found and error pages:** a short message and nothing else.
 - **Profile page:** rebuilt around a player card with the profile cover, avatar, country, ranks, performance, accuracy, plays, total score, first places (once a scan has found them), join and last login dates and tournament badges. On a wide screen it stays beside the page while you scroll, when it fits.
 - **Profile tabs:** Scores, Analytics, Medals and Tournaments. The tab is part of the address, so it can be shared and the back button returns to the previous one. Medals shows when the site has medals, Tournaments when the player has a tournament history.
 - **Scores:** switches between Top plays, Recent plays and First places.
 - **Top plays:** new cards on the beatmap artwork with score, grade, mods, accuracy and pp, five at first with more on request.
 - **Recent plays and first places:** new rows with artwork and grade. Recent plays are grouped by month and show a play's pp when osu!droid gives it; it is never estimated.
+- **Player not found and error pages:** a short message and nothing else.
+- **Deploying 1.5.0:** back up the data volume first. There are no new settings. Update the app before copying newer tournament files to the data volume: 1.4.0 cannot read score ranking events.
 
 ### Fixed
 
+- **Medals:** a first place listed by a player's shared scan now counts without anyone opening the map's page. The server reads that leaderboard itself, in the background, when the player's medals are viewed or a scan is shared.
+- **Profiles:** first places, and recent plays on phones, no longer show the `RV6` replay version marker among a score's mods.
+- **Match details:** the map shown for each slot is now always from the pool the match used. Finals could show quarterfinal maps, and lower bracket rounds could show maps of another round; a match whose pool is not known now shows the slot alone.
 - **Match details:** a match time that already names UTC no longer shows it twice.
 - **Tournament qualifiers:** when an event seeds each region or tier separately, sorting by seed keeps each group together. A linked account is no longer given to a second entry of the same qualifiers.
-- **Tournament data:** the ODDT 4 and 11 first rounds, the ODDT 12 low seed qualifiers and the ODDT 10 tryouts can be imported from their sheets, and download links are no longer read as mappool maps.
+- **Tournament mappools:** Free Mod maps of ODDT 11 to 14 showed values such as AR 910, because the sheet lists each value without mods and with HardRock. They now show the one without mods, and a map with a BPM range shows its main BPM instead of the lowest one.
+- **Tournament data:** the ODDT 4 and 11 first rounds, the ODDT 12 low seed qualifiers and the ODDT 10 tryouts can be imported from their sheets. ODDT 14 keeps its qualifiers as team results when imported again. Download links are no longer read as maps, nor the summary rows under the ODDT 11 qualifiers as players.
 - **Tournament data:** an edition's override file can say who a name is in that edition only (`players`, by name, with `uid`, `username` and an optional `countryCode`). It wins over the shared player list, and holds through a new import and a forced match refresh.
-- **Tournament mappools:** Free Mod maps of ODDT 11 to 14 showed values such as AR 910, because the sheet lists each value without mods and with HardRock. They now show the one without mods. Importing a BPM range keeps the beatmap's main BPM instead of the lowest one, and the summary rows under the ODDT 11 qualifiers are no longer read as players.
-- **Tournament data:** importing ODDT 14 again keeps its qualifiers as team results. Its sheet has no individual results, and the teams were read as players with their members' names in the team name.
-- **Match details:** the map shown for each slot is now always from the pool the match used. Finals could show quarterfinal maps, and lower bracket rounds could show maps of another round; a match whose pool is not known now shows the slot alone.
-- **Tournament mappools:** on phones, round names are no longer cut off by the pack download button, which now moves to its own line when both do not fit.
-- **Profiles:** the First Place Ranks section, and Recent Plays on phones, no longer show the `RV6` replay version marker among a score's mods.
-- **Medals:** a first place listed by a player's shared scan now counts without anyone opening the map's page. The server reads that leaderboard itself, in the background, when the player's medals are viewed or a scan is shared.
+- **Security:** a dependency was updated to clear a published advisory.
 
 <br>
 
-## [1.4.0] - 2026-12-25 (The "Medals" Update)
+<details>
+<summary><b>[1.4.0] - 2026-12-25 (The "Medals" Update)</b></summary>
 
 ### Added
 
@@ -98,6 +104,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Analytics:** an improved score is no longer counted twice in that breakdown.
 - **Analytics:** a breakdown that covers only part of a player's history now says so and points to Full Rescan.
 - **Leaderboard API:** page sizes above 50, which osu!droid refuses, are now rejected.
+
+</details>
 
 <br>
 
